@@ -87,6 +87,80 @@ def _scan(args: argparse.Namespace) -> int:
     return 0
 
 
+def _probes(args: argparse.Namespace) -> int:
+    """Write the simulator probe file (handoff H5)."""
+    from pydantic import ValidationError
+
+    from pathtrace.iam_eval.probes import generate_probes, write_probes
+    from pathtrace.normalise import load_snapshot
+
+    try:
+        snapshot = load_snapshot(args.source)
+    except (OSError, ValidationError) as exc:
+        print(f"pathtrace: error: {_printable(str(exc))}", file=sys.stderr)
+        return 2
+    probes = generate_probes(snapshot, count=args.count, seed=args.seed)
+    write_probes(args.out, probes)
+    print(f"Wrote {len(probes)} probes to {args.out}")
+    if len(probes) < args.count:
+        print(
+            f"pathtrace: warning: this snapshot supports only {len(probes)} of {args.count} probes",
+            file=sys.stderr,
+        )
+    return 0
+
+
+def _simulate(args: argparse.Namespace) -> int:
+    """Run a probe file through iam:SimulatePrincipalPolicy. Calls AWS: Nishant only (task N4.5)."""
+    import boto3
+    from botocore.config import Config
+
+    from pathtrace.iam_eval.crosscheck import write_results
+    from pathtrace.iam_eval.probes import read_probes
+    from pathtrace.iam_eval.simulator import run_probes
+
+    try:
+        probes, context = read_probes(args.probes)
+    except (OSError, ValueError, KeyError, TypeError) as exc:
+        print(f"pathtrace: error: {_printable(str(exc))}", file=sys.stderr)
+        return 2
+    session = boto3.Session(profile_name=args.profile)
+    account = args.account or session.client("sts").get_caller_identity()["Account"]
+    iam = session.client("iam", config=Config(retries={"mode": "adaptive", "max_attempts": 10}))
+    results = run_probes(iam, probes, context, account)
+    write_results(args.out, results)
+    failed = sum(1 for r in results if r.error)
+    print(
+        f"Ran {len(results)} probes, {failed} failed. Results in {args.out} (no account id is stored in it)."
+    )
+    return 0
+
+
+def _crosscheck(args: argparse.Namespace) -> int:
+    """Compare the evaluator with the simulator's answers (metric M3)."""
+    from pydantic import ValidationError
+
+    from pathtrace.iam_eval import IamEvaluator
+    from pathtrace.iam_eval.crosscheck import compare, read_results
+    from pathtrace.iam_eval.probes import read_probes
+    from pathtrace.normalise import load_snapshot
+
+    try:
+        snapshot = load_snapshot(args.source)
+        probes, context = read_probes(args.probes)
+        results = read_results(args.results)
+        evaluator = IamEvaluator(snapshot)
+    except (OSError, ValueError, KeyError, TypeError, ValidationError) as exc:
+        print(f"pathtrace: error: {_printable(str(exc))}", file=sys.stderr)
+        return 2
+    check = compare(probes, results, evaluator, context)
+    print(check.summary())
+    if args.csv:
+        check.write_csv(args.csv)
+        print(f"Disagreements written to {args.csv}")
+    return 0 if check.meets_target() else 1
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="pathtrace", description=about)
     parser.add_argument("--version", action="version", version="pathtrace 0.1.0")
@@ -103,6 +177,43 @@ def build_parser() -> argparse.ArgumentParser:
     scan.add_argument("--only", metavar="C08,C09", help="run only these checks")
     scan.add_argument("--format", choices=("text", "json"), default="text")
     scan.set_defaults(handler=_scan)
+
+    probes = commands.add_parser(
+        "probes", help="write the simulator probe file for the evaluator cross-check (H5)"
+    )
+    probes.add_argument("--from", dest="source", required=True, metavar="FILE", help="snapshot JSON file")
+    probes.add_argument("--out", required=True, metavar="FILE", help="probe file to write")
+    probes.add_argument("--count", type=int, default=300, help="how many probes (default: 300)")
+    probes.add_argument(
+        "--seed", type=int, default=7, help="random seed, so the same snapshot gives the same probes"
+    )
+    probes.set_defaults(handler=_probes)
+
+    simulate = commands.add_parser(
+        "simulate", help="run a probe file through the AWS policy simulator (needs AWS)"
+    )
+    simulate.add_argument(
+        "--probes", required=True, metavar="FILE", help="probe file from `pathtrace probes`"
+    )
+    simulate.add_argument("--out", required=True, metavar="FILE", help="results file to write")
+    simulate.add_argument("--profile", default="pt-reader", help="AWS CLI profile (default: pt-reader)")
+    simulate.add_argument("--account", help="real account id; read from the profile when left out")
+    simulate.set_defaults(handler=_simulate)
+
+    crosscheck = commands.add_parser(
+        "crosscheck", help="compare the evaluator with the simulator's answers (M3)"
+    )
+    crosscheck.add_argument(
+        "--from", dest="source", required=True, metavar="FILE", help="snapshot the probes came from"
+    )
+    crosscheck.add_argument("--probes", required=True, metavar="FILE")
+    crosscheck.add_argument(
+        "--results", required=True, metavar="FILE", help="results file from `pathtrace simulate`"
+    )
+    crosscheck.add_argument(
+        "--csv", metavar="FILE", help="write the disagreements here (docs/evidence/m3_disagreements.csv)"
+    )
+    crosscheck.set_defaults(handler=_crosscheck)
     return parser
 
 
