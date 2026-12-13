@@ -1,0 +1,14 @@
+{
+  "patch_id": "patch-P1-baseline-1",
+  "target_path": "P1",
+  "ops": [
+    {
+      "op": "sg.revoke_ingress",
+      "sg": "sg-0a1b2c3d4e5f60718",
+      "port": 22,
+      "cidr": "0.0.0.0/0"
+    }
+  ],
+  "rationale": "Minimum cut of path P1: the world-open SSH rule is its cheapest edge to remove.",
+  "generator": "baseline"
+}

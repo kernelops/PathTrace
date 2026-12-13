@@ -1,0 +1,81 @@
+{
+  "path_id": "P1",
+  "entry": "internet",
+  "target": "s3:pt-customer-data-suffix",
+  "edges": [
+    {
+      "src": "internet",
+      "dst": "sg:pt-web",
+      "type": "reaches",
+      "key": "tcp/22",
+      "attrs": { "port": 22, "cidr": "0.0.0.0/0", "fix_cost": 1 },
+      "provenance": {
+        "confidence": "confirmed",
+        "evidence_source": "cloudtrail-s3",
+        "validated": true,
+        "event_id": "11111111-2222-3333-4444-555555555555",
+        "event_name": "AuthorizeSecurityGroupIngress",
+        "time": "2026-12-02T14:07:11Z",
+        "actor": "arn:aws:iam::111122223333:user/pathtrace/dev-priya",
+        "source_ip": "203.0.113.10",
+        "user_agent": "console.amazonaws.com",
+        "origin": "manual",
+        "drift": true
+      }
+    },
+    {
+      "src": "sg:pt-web",
+      "dst": "ec2:web-server",
+      "type": "attached-to",
+      "provenance": {
+        "confidence": "unknown",
+        "reason": "created before the trail started"
+      }
+    },
+    {
+      "src": "ec2:web-server",
+      "dst": "role:web-role",
+      "type": "uses",
+      "provenance": {
+        "confidence": "inferred",
+        "evidence_source": "config",
+        "reason": "found in Config history only; no CloudTrail event id"
+      }
+    },
+    {
+      "src": "role:web-role",
+      "dst": "s3:pt-customer-data-suffix",
+      "type": "can-access",
+      "attrs": { "actions": ["s3:*"], "fix_cost": 2 },
+      "provenance": {
+        "confidence": "confirmed",
+        "evidence_source": "cloudtrail-s3",
+        "validated": true,
+        "event_id": "66666666-7777-8888-9999-000000000000",
+        "event_name": "PutRolePolicy",
+        "time": "2026-12-01T09:00:00Z",
+        "actor": "arn:aws:iam::111122223333:role/pt-deployer",
+        "source_ip": "203.0.113.5",
+        "user_agent": "Terraform/1.10.0 (+https://www.terraform.io) terraform-provider-aws/5.80.0",
+        "origin": "iac"
+      }
+    }
+  ],
+  "score": 43.45,
+  "factors": { "E": 1.0, "I": 0.9, "A": 0.4828, "T": 0.0, "O": 0.0 },
+  "best_cut": [{ "src": "internet", "dst": "sg:pt-web", "type": "reaches", "key": "tcp/22" }],
+  "birth_time": "2026-12-02T14:07:11Z",
+  "completing_event": {
+    "confidence": "confirmed",
+    "evidence_source": "cloudtrail-s3",
+    "validated": true,
+    "event_id": "11111111-2222-3333-4444-555555555555",
+    "event_name": "AuthorizeSecurityGroupIngress",
+    "time": "2026-12-02T14:07:11Z",
+    "actor": "arn:aws:iam::111122223333:user/pathtrace/dev-priya",
+    "source_ip": "203.0.113.10",
+    "user_agent": "console.amazonaws.com",
+    "origin": "manual",
+    "drift": true
+  }
+}

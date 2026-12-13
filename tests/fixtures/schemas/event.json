@@ -1,0 +1,45 @@
+{
+  "event_id": "11111111-2222-3333-4444-555555555555",
+  "time": "2026-12-02T14:07:11Z",
+  "actor": {
+    "type": "IAMUser",
+    "arn": "arn:aws:iam::111122223333:user/pathtrace/dev-priya",
+    "access_key": null,
+    "session_issuer": null
+  },
+  "api": { "service": "ec2.amazonaws.com", "operation": "AuthorizeSecurityGroupIngress" },
+  "src_ip": "203.0.113.10",
+  "user_agent": "console.amazonaws.com",
+  "request": {
+    "groupId": "sg-0a1b2c3d4e5f60718",
+    "ipPermissions": {
+      "items": [
+        {
+          "ipProtocol": "tcp",
+          "fromPort": 22,
+          "toPort": 22,
+          "ipRanges": { "items": [{ "cidrIp": "0.0.0.0/0" }] }
+        }
+      ]
+    }
+  },
+  "response": {
+    "_return": true,
+    "securityGroupRuleSet": {
+      "items": [
+        {
+          "groupId": "sg-0a1b2c3d4e5f60718",
+          "securityGroupRuleId": "sgr-0123456789abcdef0",
+          "isEgress": false,
+          "ipProtocol": "tcp",
+          "fromPort": 22,
+          "toPort": 22,
+          "cidrIpv4": "0.0.0.0/0"
+        }
+      ]
+    }
+  },
+  "error": null,
+  "resources": ["arn:aws:ec2:us-east-1:111122223333:security-group/sg-0a1b2c3d4e5f60718"],
+  "untrusted_fields": ["src_ip", "user_agent", "request", "response", "error", "resources"]
+}

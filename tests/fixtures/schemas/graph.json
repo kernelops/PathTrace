@@ -1,0 +1,49 @@
+{
+  "nodes": [
+    { "id": "internet", "type": "internet" },
+    {
+      "id": "sg:pt-web",
+      "type": "security-group",
+      "attrs": { "group_id": "sg-0a1b2c3d4e5f60718" },
+      "evidence": { "GroupId": "sg-0a1b2c3d4e5f60718", "GroupName": "pt-web" },
+      "planted": "P1"
+    },
+    {
+      "id": "ec2:web-server",
+      "type": "instance",
+      "attrs": { "instance_id": "i-0abc123def4567890", "public_ip": "203.0.113.25" },
+      "evidence": { "InstanceId": "i-0abc123def4567890", "PublicIpAddress": "203.0.113.25" }
+    },
+    {
+      "id": "role:web-role",
+      "type": "role",
+      "attrs": { "arn": "arn:aws:iam::111122223333:role/pathtrace/web-role" },
+      "evidence": { "RoleName": "web-role" }
+    },
+    {
+      "id": "s3:pt-customer-data-suffix",
+      "type": "bucket",
+      "attrs": { "sensitive": true, "sensitivity": "pii" },
+      "evidence": { "Name": "pt-customer-data-suffix" }
+    }
+  ],
+  "edges": [
+    {
+      "src": "internet",
+      "dst": "sg:pt-web",
+      "type": "reaches",
+      "key": "tcp/22",
+      "attrs": { "port": 22, "cidr": "0.0.0.0/0", "fix_cost": 1 },
+      "evidence": { "IpPermissions": [{ "IpProtocol": "tcp", "FromPort": 22, "ToPort": 22 }] },
+      "planted": "P1"
+    },
+    { "src": "sg:pt-web", "dst": "ec2:web-server", "type": "attached-to" },
+    { "src": "ec2:web-server", "dst": "role:web-role", "type": "uses" },
+    {
+      "src": "role:web-role",
+      "dst": "s3:pt-customer-data-suffix",
+      "type": "can-access",
+      "attrs": { "actions": ["s3:*"], "fix_cost": 2 }
+    }
+  ]
+}
