@@ -1,0 +1,9 @@
+# Default security group has rules
+id: C09
+title: Default security group has rules
+service: EC2 / VPC
+severity: medium
+cis_area: 5 Networking
+level: core
+cis_ref: '5.4'
+fix_hint: Remove all inbound and outbound rules from the default security group and use named groups.

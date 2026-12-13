@@ -1,0 +1,9 @@
+# Lambda Function URL with AuthType NONE
+id: C14
+title: Lambda Function URL with AuthType NONE
+service: Lambda
+severity: high
+cis_area: Beyond CIS
+level: core
+cis_ref: null
+fix_hint: Set the function URL AuthType to AWS_IAM, or remove the URL.

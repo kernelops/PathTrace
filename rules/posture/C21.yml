@@ -1,0 +1,10 @@
+# Lambda environment variables contain secret-like strings
+id: C21
+title: Lambda environment variables contain secret-like strings
+service: Lambda
+severity: medium
+cis_area: Beyond CIS
+level: extended
+cis_ref: null
+fix_hint: Move the value to Secrets Manager or Parameter Store and read it at run time.
+note: The finding never stores the value, only the variable name and its length.

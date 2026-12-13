@@ -1,0 +1,10 @@
+# AWS Config recorder not enabled
+id: C19
+title: AWS Config recorder not enabled
+service: Config
+severity: medium
+cis_area: 3 Logging
+level: extended
+cis_ref: '3.3'
+fix_hint: Start the Config recorder. In this project it is switched on only for provenance experiments.
+note: Expected on every lab outside a Config window, because Config is off by default.

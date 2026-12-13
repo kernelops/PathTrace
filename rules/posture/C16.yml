@@ -1,0 +1,9 @@
+# IMDSv2 not required on an instance
+id: C16
+title: IMDSv2 not required on an instance
+service: EC2
+severity: medium
+cis_area: 5 Networking
+level: extended
+cis_ref: '5.6'
+fix_hint: Set HttpTokens to required and the hop limit to 1.

@@ -1,0 +1,9 @@
+# API Gateway route without an authorizer
+id: C15
+title: API Gateway route without an authorizer
+service: API Gateway
+severity: high
+cis_area: Beyond CIS
+level: core
+cis_ref: null
+fix_hint: Attach a JWT, Lambda or IAM authorizer to the route.

@@ -1,0 +1,10 @@
+# RDS instance publicly accessible or unencrypted
+id: C25
+title: RDS instance publicly accessible or unencrypted
+service: RDS
+severity: high
+cis_area: 2 Storage
+level: extended
+cis_ref: 2.3.1, 2.3.3
+fix_hint: Turn off public access and enable storage encryption (needs a snapshot copy for an existing
+  instance).

@@ -1,0 +1,9 @@
+# Root account has access keys or no MFA
+id: C01
+title: Root account has access keys or no MFA
+service: IAM
+severity: critical
+cis_area: 1 Identity and access
+level: core
+cis_ref: 1.4, 1.5
+fix_hint: Delete the root access keys and enable MFA on the root user.

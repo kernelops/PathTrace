@@ -1,0 +1,9 @@
+# SQS or SNS policy allows a public principal
+id: C23
+title: SQS or SNS policy allows a public principal
+service: SQS / SNS
+severity: high
+cis_area: Beyond CIS
+level: extended
+cis_ref: null
+fix_hint: Replace the wildcard principal with named principals, or add a narrowing condition.

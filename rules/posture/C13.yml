@@ -1,0 +1,9 @@
+# KMS customer key rotation disabled
+id: C13
+title: KMS customer key rotation disabled
+service: KMS
+severity: low
+cis_area: 3 Logging
+level: core
+cis_ref: '3.6'
+fix_hint: Enable automatic key rotation on the key.

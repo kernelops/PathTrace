@@ -1,0 +1,9 @@
+# KMS key policy grants kms:* to a wildcard principal
+id: C18
+title: KMS key policy grants kms:* to a wildcard principal
+service: KMS
+severity: high
+cis_area: Beyond CIS
+level: extended
+cis_ref: null
+fix_hint: Name the principals that may use the key and remove the wildcard.

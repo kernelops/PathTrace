@@ -1,0 +1,11 @@
+# Policy grants Action * on Resource * (full admin)
+id: C04
+title: Policy grants Action * on Resource * (full admin)
+service: IAM
+severity: high
+cis_area: 1 Identity and access
+level: core
+cis_ref: '1.16'
+fix_hint: Replace the policy with one that names the actions and resources the principal needs.
+note: CIS 1.16 covers customer-managed policies. This check also reports AWS-managed AdministratorAccess
+  and inline policies, because a role such as dev-fn-role holds admin that way.

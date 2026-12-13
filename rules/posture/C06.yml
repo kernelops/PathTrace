@@ -1,0 +1,12 @@
+# Bucket policy or ACL allows public access
+id: C06
+title: Bucket policy or ACL allows public access
+service: S3
+severity: critical
+cis_area: 2 Storage
+level: core
+cis_ref: null
+fix_hint: Remove the public statement or grant. Serve public content through CloudFront with origin access
+  control.
+note: No single CIS v3.0.0 control. Related to 2.1.4. A policy with a public Allow and a Deny outside
+  a VPC endpoint (decoy D1) is still reported; the path engine decides reachability.

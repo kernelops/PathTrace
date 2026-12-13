@@ -1,0 +1,9 @@
+# Role trust allows Principal * or an external account without ExternalId
+id: C22
+title: Role trust allows Principal * or an external account without ExternalId
+service: IAM
+severity: high
+cis_area: 1 Identity and access
+level: extended
+cis_ref: null
+fix_hint: Pin the trust to named principals and require sts:ExternalId for external accounts.

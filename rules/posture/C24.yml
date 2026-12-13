@@ -1,0 +1,10 @@
+# DynamoDB point-in-time recovery off on a sensitive table
+id: C24
+title: DynamoDB point-in-time recovery off on a sensitive table
+service: DynamoDB
+severity: low
+cis_area: Beyond CIS
+level: extended
+cis_ref: null
+fix_hint: Enable point-in-time recovery on the table.
+note: A table is sensitive when its data-classification tag is pii, sensitive, confidential or restricted.

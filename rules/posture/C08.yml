@@ -1,0 +1,9 @@
+# Security group allows 22 or 3389 from 0.0.0.0/0 or ::/0
+id: C08
+title: Security group allows 22 or 3389 from 0.0.0.0/0 or ::/0
+service: EC2 / VPC
+severity: high
+cis_area: 5 Networking
+level: core
+cis_ref: 5.2, 5.3
+fix_hint: Remove the rule; use Session Manager instead of SSH.

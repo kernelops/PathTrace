@@ -1,0 +1,9 @@
+# Access key older than 90 days or unused for 45 days
+id: C03
+title: Access key older than 90 days or unused for 45 days
+service: IAM
+severity: medium
+cis_area: 1 Identity and access
+level: core
+cis_ref: 1.12, 1.14
+fix_hint: Rotate the key, or deactivate and delete it if it is not used.

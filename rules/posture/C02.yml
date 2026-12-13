@@ -1,0 +1,9 @@
+# IAM user with console password and no MFA
+id: C02
+title: IAM user with console password and no MFA
+service: IAM
+severity: high
+cis_area: 1 Identity and access
+level: core
+cis_ref: '1.10'
+fix_hint: Enable MFA for the user, or remove the console password.

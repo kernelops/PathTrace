@@ -1,0 +1,9 @@
+# S3 Block Public Access disabled (bucket or account)
+id: C05
+title: S3 Block Public Access disabled (bucket or account)
+service: S3
+severity: high
+cis_area: 2 Storage
+level: core
+cis_ref: 2.1.4
+fix_hint: Turn on all four Block Public Access settings for the bucket and the account.

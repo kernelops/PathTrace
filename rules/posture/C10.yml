@@ -1,0 +1,9 @@
+# EBS volume not encrypted, or default encryption off
+id: C10
+title: EBS volume not encrypted, or default encryption off
+service: EBS
+severity: medium
+cis_area: 2 Storage
+level: core
+cis_ref: 2.2.1
+fix_hint: Enable EBS encryption by default and replace unencrypted volumes with encrypted copies.

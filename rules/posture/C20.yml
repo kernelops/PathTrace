@@ -1,0 +1,9 @@
+# NACL allows all inbound admin ports
+id: C20
+title: NACL allows all inbound admin ports
+service: VPC
+severity: medium
+cis_area: 5 Networking
+level: extended
+cis_ref: '5.1'
+fix_hint: Add a deny rule for 22 and 3389 from 0.0.0.0/0 ahead of the allow rule, or narrow the allow.

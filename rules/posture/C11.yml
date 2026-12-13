@@ -1,0 +1,9 @@
+# VPC Flow Logs not enabled
+id: C11
+title: VPC Flow Logs not enabled
+service: VPC
+severity: medium
+cis_area: 3 Logging
+level: core
+cis_ref: '3.7'
+fix_hint: Create a flow log for the VPC that delivers to the evidence bucket.

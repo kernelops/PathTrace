@@ -1,0 +1,10 @@
+# EBS snapshot or AMI shared publicly
+id: C17
+title: EBS snapshot or AMI shared publicly
+service: EBS / EC2
+severity: critical
+cis_area: 2 Storage
+level: extended
+cis_ref: null
+fix_hint: Remove the public permission; share with named accounts only if needed.
+note: Sharing with a named account is not reported by this check.
