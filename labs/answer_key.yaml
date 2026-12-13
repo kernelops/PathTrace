@@ -1,0 +1,7 @@
+# Ground truth for evaluation (M1, M2). Phase N2, task N2.5.
+# Format: see docs/build.md Phase 1, step 8.
+paths: []
+decoys: [D1, D2, D3, D4, D5, D6]
+findings:
+  vuln: []
+  clean: []

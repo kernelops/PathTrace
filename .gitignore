@@ -48,3 +48,6 @@ data/snapshots/
 .idea/
 .DS_Store
 *.swp
+
+# Local-only files (original proposals, plan PDF generator)
+_local/

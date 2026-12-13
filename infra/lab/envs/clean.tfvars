@@ -1,0 +1,3 @@
+env     = "clean"
+planted = []
+decoys  = []

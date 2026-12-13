@@ -21,12 +21,55 @@ Cloud Security project, RV College of Engineering, Bengaluru. Built and tested o
 | [docs/build.md](docs/build.md) | Build guide: what to build in each phase and how |
 | [docs/build-split.md](docs/build-split.md) | Work split between the two of us, handoffs and the takeover process |
 
+## Getting started (no AWS needed)
+
+```bash
+git clone https://github.com/kernelops/PathTrace.git && cd PathTrace
+python3 -m venv .venv && source .venv/bin/activate
+pip install -e ".[dev]"
+pre-commit install
+make test
+```
+
+Python 3.12 or newer. CI runs on 3.12 and 3.13 with no AWS credentials.
+
+## Repository layout
+
+```
+infra/             Terraform and SAM (Nishant)
+  bootstrap/         N1: state bucket, guardrails, PathTrace's own roles
+  lab/               N2: vulnerable, clean and near-miss labs (envs/*.tfvars select one)
+  telemetry/         N3: CloudTrail, evidence bucket, Flow Logs, Config, Athena
+  response/          N6: SAM template for the response plane
+src/pathtrace/     Python package; each module's docstring names its phase and owner
+  schemas/ interfaces.py        S1  shared contracts
+  collect/                      N4  collectors, sweeper
+  normalise/ posture/           S2  event normaliser, posture checks
+  iam_eval/                     S3  IAM policy evaluator
+  graph/ paths/                 S4  graph, path search, risk score, min cut
+  provenance/                   N5  provenance engine
+  detect/                       S5  detection rules engine
+  respond/                      N6  Lambda handlers
+  enrich/ correlate/            S6  OTX enrichment, correlation
+  patch/ verify/                S7  patch format, verifier (executor, aws_checks: N7)
+  agent/                        S8  LangGraph agent
+  dashboard/ report/            S9  dashboard, reports
+rules/             detection rules (YAML) and posture check metadata
+attacks/           attack scripts for the planted paths (run only against our own lab)
+labs/              answer key and replay set (ground truth for evaluation)
+data/fixtures/     sanitised AWS data used by tests (raw snapshots are never committed)
+tests/             unit, golden, scenario, attack and injection tests; fakes for each interface
+eval/              experiments E1 to E9
+scripts/           sanitiser, pattern checker
+docs/              plan, build guides, evidence, report
+```
+
 ## Status
 
-Planning complete. Next: phase N1 (AWS account and guardrails) and phase S1 (repository skeleton and shared interfaces). See `docs/build-split.md`.
+Planning complete and repository laid out. Next: phase N1 (AWS account and guardrails) and phase S1 (shared schemas and interfaces). See [docs/build-split.md](docs/build-split.md).
 
 ## Rules for this repository
 
-- Never commit AWS access keys, passwords, account IDs, real IP addresses or personal data. Run the sanitiser on any AWS data before committing it.
+- Never commit AWS access keys, passwords, account IDs, real IP addresses or personal data. Run `scripts/sanitise.py` on any AWS data before committing it.
 - All changes to `main` go through a pull request with one review.
 - Only Nishant deploys to AWS.
