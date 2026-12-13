@@ -1,0 +1,74 @@
+# PathTrace Makefile
+# Local targets (anyone): install, test, lint, fmt, dashboard
+# AWS targets (Nishant only): up, down, seed, telemetry-up, config-on/off, response-up, scan, attack, verify, sweep
+# Most AWS targets start working as their phase is built. See docs/build.md, Appendix.
+
+ENV ?= vuln
+GEN ?= baseline
+PY  ?= python3
+
+.PHONY: help install test lint fmt typecheck dashboard \
+        up down seed telemetry-up config-on config-off validate-logs response-up \
+        scan attack verify sweep
+
+help:
+	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-14s %s\n", $$1, $$2}'
+
+# ---------- local ----------
+install:       ## create .venv and install the project with dev tools
+	$(PY) -m venv .venv && . .venv/bin/activate && pip install -e ".[dev]" && pre-commit install
+
+test:          ## lint + unit tests (offline, no AWS)
+	ruff check src tests
+	pytest
+
+lint:          ## lint only
+	ruff check src tests
+
+fmt:           ## auto-format
+	ruff format src tests
+	ruff check --fix src tests
+
+typecheck:     ## mypy
+	mypy
+
+dashboard:     ## run the Streamlit dashboard (phase S9)
+	streamlit run src/pathtrace/dashboard/app.py
+
+# ---------- AWS (Nishant) ----------
+up:            ## build the lab: make up ENV=vuln|clean|nearmiss
+	cd infra/lab && terraform init -input=false && terraform apply -var-file=envs/$(ENV).tfvars
+
+down:          ## destroy the lab, then sweep
+	cd infra/lab && terraform destroy -var-file=envs/$(ENV).tfvars
+	$(MAKE) sweep
+
+seed:          ## load synthetic data into the lab
+	$(PY) infra/lab/seed/seed.py --env $(ENV)
+
+telemetry-up:  ## CloudTrail, evidence bucket, Flow Logs, Athena
+	cd infra/telemetry && terraform init -input=false && terraform apply
+
+config-on:     ## start the AWS Config recorder (costs money while on)
+	cd infra/telemetry && terraform apply -var config_enabled=true
+
+config-off:    ## stop the AWS Config recorder
+	cd infra/telemetry && terraform apply -var config_enabled=false
+
+validate-logs: ## check CloudTrail log integrity
+	pathtrace integrity --days 2
+
+response-up:   ## deploy the response plane (SAM)
+	cd infra/response && sam build && sam deploy
+
+scan:          ## collect, check, graph, paths, provenance
+	pathtrace scan --env $(ENV) --profile pt-reader --publish-paths
+
+attack:        ## run an attack script: make attack SCENARIO=P1
+	bash attacks/$(SCENARIO).sh
+
+verify:        ## propose and verify a fix: make verify PATH_ID=P1 GEN=baseline|agent
+	pathtrace verify --path $(PATH_ID) --generator $(GEN)
+
+sweep:         ## list anything still billing; fails if something is left
+	pathtrace sweep --profile pt-reader
