@@ -1,0 +1,11 @@
+# Copy to backend.tf AFTER the first apply, then run:
+#   ../../scripts/tf_backend.sh . bootstrap/terraform.tfstate
+#   terraform init -backend-config=backend.hcl -migrate-state
+# backend.tf and backend.hcl are ignored by Git because they hold your account ID.
+terraform {
+  backend "s3" {
+    encrypt      = true
+    use_lockfile = true
+    # bucket, key and region come from backend.hcl
+  }
+}

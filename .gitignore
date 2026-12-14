@@ -32,6 +32,12 @@ override.tf
 override.tf.json
 *_override.tf
 *_override.tf.json
+# Terraform local settings that hold personal data or account IDs: never commit
+terraform.tfvars
+*.auto.tfvars
+backend.hcl
+# bootstrap only: copied from backend.tf.example after the first apply
+infra/bootstrap/backend.tf
 # .terraform.lock.hcl IS committed (pins provider versions)
 
 # AWS SAM

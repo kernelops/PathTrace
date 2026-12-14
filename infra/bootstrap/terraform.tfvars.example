@@ -1,0 +1,8 @@
+# Copy to terraform.tfvars (ignored by Git) and fill in your own values.
+alert_emails = ["you@example.com", "teammate@example.com"]
+
+# Defaults, change only if you need to:
+# admin_user_name          = "pt-admin"
+# budget_limits_usd        = [5, 10, 20]
+# enable_budget_action     = true    # set false if the apply rejects budget actions on your plan
+# enable_anomaly_detection = false   # turn on after enabling Cost Explorer once in the console
