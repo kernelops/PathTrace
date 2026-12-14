@@ -471,6 +471,157 @@ def _correlate(args: argparse.Namespace) -> int:
     return 0
 
 
+DEFAULT_REPLAY_FILE = "labs/replay_manual.yaml"
+
+
+def _verifier(args: argparse.Namespace, snapshot: Any) -> Any:
+    """A verifier for the snapshot, with the replay set from the hand-written list and any events given."""
+    import os
+
+    from pathtrace.verify import replay as replay_set
+    from pathtrace.verify.checks import Verifier
+
+    replay_file = args.replay or (DEFAULT_REPLAY_FILE if os.path.exists(DEFAULT_REPLAY_FILE) else None)
+    items = replay_set.load_manual(replay_file) if replay_file else []
+    if args.events:
+        items = replay_set.merge(items, replay_set.from_events(_read_events(args.events), args.exclude or ()))
+    names = []
+    breach = args.assumed_breach or (DEFAULT_BREACH_FILE if os.path.exists(DEFAULT_BREACH_FILE) else None)
+    if breach:
+        from pathtrace.paths import load_assumed_breach
+
+        names = load_assumed_breach(breach)
+    return Verifier(snapshot, assumed_breach=names, replay=items)
+
+
+def _checks_line(verdict: Any) -> str:
+    marks = {"pass": "ok", "fail": "FAIL", "skipped": "-"}
+    return "  ".join(f"{c.id} {marks[c.status]}" for c in verdict.checks)
+
+
+def _fix(args: argparse.Namespace) -> int:
+    """Find verified fixes for attack paths with the min-cut baseline (no AI)."""
+    from pydantic import ValidationError
+
+    from pathtrace.normalise import NormaliseError, load_snapshot
+    from pathtrace.patch.baseline import BaselineGenerator
+    from pathtrace.verify.bundle import write_bundle
+    from pathtrace.verify.pipeline import remediate
+
+    try:
+        snapshot = load_snapshot(args.source)
+        verifier = _verifier(args, snapshot)
+    except (OSError, ValueError, KeyError, TypeError, ValidationError, NormaliseError) as exc:
+        print(f"pathtrace: error: {_printable(str(exc))}", file=sys.stderr)
+        return 2
+    paths = verifier.before_paths
+    if args.path:
+        wanted = set(args.path)
+        missing = sorted(wanted - {p.path_id for p in paths})
+        if missing:
+            print(f"pathtrace: error: no such path: {', '.join(missing)}", file=sys.stderr)
+            return 2
+        paths = [p for p in paths if p.path_id in wanted]
+    elif not args.all:
+        paths = paths[: args.top]
+    generator = BaselineGenerator(snapshot, verifier.before_graph, verifier.replay)
+    results = [remediate(verifier, generator, p) for p in paths]
+
+    bundles: dict[str, str] = {}
+    if args.out:
+        for result in results:
+            if result.chosen is not None:
+                bundles[result.path.path_id] = str(write_bundle(args.out, verifier, result.chosen))
+    if args.format == "json":
+        document = {
+            "replay_size": len(verifier.replay) + len(verifier.unresolved),
+            "replay_applicable": len(verifier.applicable),
+            "paths": [
+                {
+                    "path_id": r.path.path_id,
+                    "score": r.path.score,
+                    "verified": r.verified,
+                    "patch": r.chosen.patch.model_dump(mode="json") if r.chosen and r.chosen.patch else None,
+                    "verdict": r.chosen.verdict.model_dump(mode="json") if r.chosen else None,
+                    "bundle": bundles.get(r.path.path_id),
+                    "rejected": [
+                        {"patch_id": a.verdict.patch_id, "feedback": str(a.verdict.feedback)}
+                        for a in r.attempts
+                        if not a.verdict.passed
+                    ],
+                }
+                for r in results
+            ],
+        }
+        print(json.dumps(document, indent=2))
+        return 0 if all(r.verified for r in results) else 1
+
+    print(
+        f"{len(verifier.before_paths)} attack paths; replay set: "
+        f"{len(verifier.replay) + len(verifier.unresolved)} actions, "
+        f"{len(verifier.applicable)} allowed today"
+    )
+    for r in results:
+        head = f"{r.path.score:5.1f} {r.path.path_id}  {r.path.entry} -> {r.path.target}"
+        if r.chosen is None or r.chosen.patch is None:
+            print(f"  {head}\n        no verified fix ({len(r.attempts)} tried)")
+            for a in r.attempts[-3:]:
+                print(f"        {a.verdict.patch_id}: {_printable(str(a.verdict.feedback))[:200]}")
+            continue
+        print(f"  {head}\n        {r.chosen.patch.patch_id}  {_checks_line(r.chosen.verdict)}")
+        for op in r.chosen.patch.ops:
+            print(f"        {_printable(op.model_dump_json(exclude_none=True))}")
+        for warning in r.chosen.verdict.warnings:
+            print(f"        note: {_printable(str(warning))}")
+        if r.path.path_id in bundles:
+            print(f"        evidence: {bundles[r.path.path_id]}")
+    verified = sum(r.verified for r in results)
+    print(f"\n{verified} of {len(results)} paths have a verified fix.")
+    print("A '-' is a check that needs AWS and did not run.")
+    return 0 if verified == len(results) else 1
+
+
+def _verify(args: argparse.Namespace) -> int:
+    """Run the verifier on a patch file (from the baseline, the agent or by hand)."""
+    from pydantic import ValidationError
+
+    from pathtrace.normalise import NormaliseError, load_snapshot
+    from pathtrace.verify.bundle import write_bundle
+
+    try:
+        snapshot = load_snapshot(args.source)
+        verifier = _verifier(args, snapshot)
+        with open(args.patch, encoding="utf-8") as handle:
+            data = json.load(handle)
+    except (OSError, ValueError, KeyError, TypeError, ValidationError, NormaliseError) as exc:
+        print(f"pathtrace: error: {_printable(str(exc))}", file=sys.stderr)
+        return 2
+    run = verifier.run_detailed(data)
+    verdict = run.verdict
+    bundle = None
+    if args.out and run.applied is not None:
+        bundle = str(write_bundle(args.out, verifier, run))
+    if args.format == "json":
+        print(
+            json.dumps(
+                verdict.model_dump(mode="json") | {"passed": verdict.passed, "bundle": bundle}, indent=2
+            )
+        )
+    else:
+        print(
+            f"patch {verdict.patch_id} for {verdict.target_path}: "
+            f"{'PASSED' if verdict.passed else 'REJECTED'}"
+        )
+        print(f"replay set: {verdict.replay_size} actions, {verdict.replay_applicable} allowed today")
+        for check in verdict.checks:
+            print(f"  {check.id} {check.status:<7} {check.name}: {_printable(str(check.reason))}")
+        for warning in verdict.warnings:
+            print(f"  note: {_printable(str(warning))}")
+        if bundle:
+            print(f"evidence: {bundle}")
+    return 0 if verdict.passed else 1
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="pathtrace", description=about)
     parser.add_argument("--version", action="version", version="pathtrace 0.1.0")
@@ -598,6 +749,39 @@ def build_parser() -> argparse.ArgumentParser:
     )
     correlate.add_argument("--format", choices=("text", "json"), default="text")
     correlate.set_defaults(handler=_correlate, no_paths=False)
+
+    def add_remediation_options(sub: argparse.ArgumentParser) -> None:
+        sub.add_argument("--from", dest="source", required=True, metavar="FILE", help="snapshot JSON file")
+        sub.add_argument("--assumed-breach", metavar="FILE", help="identities to start from as if leaked")
+        sub.add_argument(
+            "--replay", metavar="FILE", help=f"hand-written normal use (default: {DEFAULT_REPLAY_FILE})"
+        )
+        sub.add_argument(
+            "--events",
+            nargs="+",
+            metavar="FILE",
+            help="CloudTrail files: successful calls join the replay set",
+        )
+        sub.add_argument(
+            "--exclude",
+            nargs="+",
+            metavar="NAME",
+            help="attacker or test identities to leave out of the history",
+        )
+        sub.add_argument("--out", metavar="DIR", help="write an evidence bundle for each verified patch here")
+        sub.add_argument("--format", choices=("text", "json"), default="text")
+
+    fix = commands.add_parser("fix", help="find verified fixes for attack paths with the min-cut baseline")
+    add_remediation_options(fix)
+    fix.add_argument("--path", action="append", metavar="ID", help="fix this path (repeat for several)")
+    fix.add_argument("--all", action="store_true", help="every path, not just the top ones")
+    fix.add_argument("--top", type=int, default=5, help="how many of the highest-risk paths (default: 5)")
+    fix.set_defaults(handler=_fix, no_paths=False)
+
+    verify = commands.add_parser("verify", help="run the verifier (V0 to V4, offline) on a patch file")
+    add_remediation_options(verify)
+    verify.add_argument("--patch", required=True, metavar="FILE", help="patch JSON file")
+    verify.set_defaults(handler=_verify, no_paths=False)
 
     return parser
 
