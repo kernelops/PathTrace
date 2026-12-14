@@ -1,0 +1,19 @@
+# Secret or SecureString parameter read by an unusual principal
+id: PT-D13
+title: Secret or SecureString parameter read by an unusual principal
+attack: {tactic: credential-access, technique: T1555.006}
+severity: high
+runs_in: [aws, offline]
+read_only_events: true
+eventbridge:
+  detail-type: [AWS API Call via CloudTrail]
+  detail:
+    $or:
+    - eventSource: [secretsmanager.amazonaws.com]
+      eventName: [GetSecretValue, BatchGetSecretValue]
+    - eventSource: [ssm.amazonaws.com]
+      eventName: [GetParameter, GetParameters, GetParametersByPath]
+      requestParameters:
+        withDecryption: [true]
+predicate: pathtrace.detect.predicates.secret_read_by_unusual_principal
+response: {action: review_secret_read, mode: human}

@@ -1,0 +1,11 @@
+# Bulk GetObject on a sensitive bucket by a principal outside its baseline
+id: PT-D19
+title: Bulk GetObject on a sensitive bucket by a principal outside its baseline
+description: S3 data events are not delivered to EventBridge by default, so this runs over Athena results.
+attack: {tactic: collection, technique: T1530}
+severity: high
+runs_in: [offline]
+eventbridge: null
+predicate: pathtrace.detect.predicates.sensitive_object_read
+window: {seconds: 300, threshold: 25, unless_in: baseline_principals}
+response: {action: review_bulk_read, mode: human}

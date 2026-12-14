@@ -1,0 +1,18 @@
+# Security group opened to 0.0.0.0/0 on an admin port
+id: PT-D03
+title: Security group opened to 0.0.0.0/0 on an admin port
+description: Fires when a rule opens 22, 3389 or all ports to the whole internet, through either API. The pattern
+  only filters by call; the predicate checks the ports and the address.
+attack: {tactic: defense-impairment, technique: T1686.001, note: 'Replaces T1562.007, which ATT&CK has revoked.
+    T1190 is the attack this enables.'}
+severity: high
+runs_in: [aws, offline]
+eventbridge:
+  detail-type: [AWS API Call via CloudTrail]
+  detail:
+    eventSource: [ec2.amazonaws.com]
+    eventName: [AuthorizeSecurityGroupIngress, ModifySecurityGroupRules]
+    errorCode:
+    - {exists: false}
+predicate: pathtrace.detect.predicates.sg_world_admin_port
+response: {action: revoke_sg_rule, mode: auto}

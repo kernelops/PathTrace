@@ -1,0 +1,15 @@
+# Sign-in or API call from an address that OTX lists
+id: PT-D10
+title: Sign-in or API call from an address that OTX lists
+description: Raises the path score through factor T; it never lowers one. Read-only calls reach AWS only on a rule
+  in the all-management-events state, so they are covered offline.
+attack: {tactic: initial-access, technique: T1078.004}
+severity: medium
+runs_in: [aws, offline]
+eventbridge:
+  detail:
+    sourceIPAddress:
+    - {cidr: 0.0.0.0/0}
+    - {cidr: '::/0'}
+predicate: pathtrace.detect.predicates.otx_listed_address
+response: {action: rescore_paths, mode: notify}

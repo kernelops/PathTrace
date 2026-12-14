@@ -1,0 +1,42 @@
+{
+  "version": "0",
+  "id": "016539dd-2a06-5aee-acff-80cf8f4dde0e",
+  "detail-type": "AWS API Call via CloudTrail",
+  "source": "aws.s3",
+  "account": "111122223333",
+  "time": "2026-12-02T14:07:11Z",
+  "region": "us-east-1",
+  "resources": [],
+  "detail": {
+    "eventVersion": "1.10",
+    "userIdentity": {
+      "type": "AssumedRole",
+      "principalId": "AROAEXAMPLE000000001:i-0abc123def4567890",
+      "arn": "arn:aws:sts::111122223333:assumed-role/web-role/i-0abc123def4567890",
+      "accountId": "111122223333",
+      "accessKeyId": "ASIA-REDACTED",
+      "sessionContext": {
+        "sessionIssuer": {
+          "type": "Role",
+          "arn": "arn:aws:iam::111122223333:role/pathtrace/web-role",
+          "accountId": "111122223333"
+        }
+      }
+    },
+    "eventTime": "2026-12-02T14:07:11Z",
+    "eventSource": "s3.amazonaws.com",
+    "eventName": "ListBuckets",
+    "awsRegion": "us-east-1",
+    "sourceIPAddress": "203.0.113.25",
+    "userAgent": "aws-cli/2.22.0",
+    "requestParameters": null,
+    "responseElements": null,
+    "requestID": "f522f24d-3906-54ef-9493-082315180bfb",
+    "eventID": "684a38a2-07de-579c-b38d-49d1018c6286",
+    "readOnly": true,
+    "eventType": "AwsApiCall",
+    "managementEvent": true,
+    "recipientAccountId": "111122223333",
+    "eventCategory": "Management"
+  }
+}

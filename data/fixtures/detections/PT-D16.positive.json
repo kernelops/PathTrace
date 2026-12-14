@@ -1,0 +1,40 @@
+{
+  "version": "0",
+  "id": "248414ae-79cf-5640-9786-f9556758f184",
+  "detail-type": "AWS API Call via CloudTrail",
+  "source": "aws.lambda",
+  "account": "111122223333",
+  "time": "2026-12-02T14:07:11Z",
+  "region": "us-east-1",
+  "resources": [],
+  "detail": {
+    "eventVersion": "1.10",
+    "userIdentity": {
+      "type": "IAMUser",
+      "principalId": "AIDADEVPRIYA000000001",
+      "arn": "arn:aws:iam::111122223333:user/pathtrace/dev-priya",
+      "accountId": "111122223333",
+      "accessKeyId": "ASIA-REDACTED",
+      "userName": "dev-priya"
+    },
+    "eventTime": "2026-12-02T14:07:11Z",
+    "eventSource": "lambda.amazonaws.com",
+    "eventName": "CreateFunction20150331",
+    "awsRegion": "us-east-1",
+    "sourceIPAddress": "203.0.113.10",
+    "userAgent": "aws-cli/2.22.0",
+    "requestParameters": {
+      "functionName": "pt-p6-escalate",
+      "role": "arn:aws:iam::111122223333:role/pathtrace/dev-fn-role",
+      "runtime": "python3.12"
+    },
+    "responseElements": null,
+    "requestID": "8670d0bf-6f1b-5f86-941c-9654fce7c0b4",
+    "eventID": "21420c6d-68f0-5f78-af6d-b64b98f40003",
+    "readOnly": false,
+    "eventType": "AwsApiCall",
+    "managementEvent": true,
+    "recipientAccountId": "111122223333",
+    "eventCategory": "Management"
+  }
+}

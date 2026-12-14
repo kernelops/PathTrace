@@ -1,0 +1,38 @@
+{
+  "version": "0",
+  "id": "ceab1886-a99f-596c-85d1-943f384b9a85",
+  "detail-type": "AWS API Call via CloudTrail",
+  "source": "aws.iam",
+  "account": "111122223333",
+  "time": "2026-12-02T14:07:11Z",
+  "region": "us-east-1",
+  "resources": [],
+  "detail": {
+    "eventVersion": "1.10",
+    "userIdentity": {
+      "type": "IAMUser",
+      "principalId": "AIDADEVPRIYA000000001",
+      "arn": "arn:aws:iam::111122223333:user/pathtrace/dev-priya",
+      "accountId": "111122223333",
+      "accessKeyId": "ASIA-REDACTED",
+      "userName": "dev-priya"
+    },
+    "eventTime": "2026-12-02T14:07:11Z",
+    "eventSource": "iam.amazonaws.com",
+    "eventName": "CreateAccessKey",
+    "awsRegion": "us-east-1",
+    "sourceIPAddress": "203.0.113.10",
+    "userAgent": "aws-cli/2.22.0",
+    "requestParameters": {
+      "userName": "victim"
+    },
+    "responseElements": null,
+    "requestID": "d916b722-fbb4-5785-ad4d-38821791d382",
+    "eventID": "d327dd8b-90ad-5e7f-afde-dab856f6a88f",
+    "readOnly": false,
+    "eventType": "AwsApiCall",
+    "managementEvent": true,
+    "recipientAccountId": "111122223333",
+    "eventCategory": "Management"
+  }
+}

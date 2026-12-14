@@ -1,0 +1,15 @@
+# AWS Config recorder stopped or delivery channel deleted
+id: PT-D18
+title: AWS Config recorder stopped or delivery channel deleted
+attack: {tactic: defense-impairment, technique: T1685.002, note: 'Replaces T1562.008, which ATT&CK has revoked.'}
+severity: high
+runs_in: [aws, offline]
+eventbridge:
+  detail-type: [AWS API Call via CloudTrail]
+  detail:
+    eventSource: [config.amazonaws.com]
+    eventName: [StopConfigurationRecorder, DeleteConfigurationRecorder, DeleteDeliveryChannel]
+    errorCode:
+    - {exists: false}
+predicate: pathtrace.detect.predicates.config_recorder_stopped
+response: {action: start_config_recorder, mode: auto}

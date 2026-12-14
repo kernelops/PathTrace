@@ -1,0 +1,830 @@
+{
+  "version": 1,
+  "rules": {
+    "PT-D01": {
+      "title": "CloudTrail logging stopped, a trail deleted, or its event selectors cut",
+      "severity": "critical",
+      "attack": {
+        "tactic": "defense-impairment",
+        "technique": "T1685.002",
+        "also": []
+      },
+      "runs_in": [
+        "aws",
+        "offline"
+      ],
+      "predicate": "cloudtrail_tampered",
+      "needs": [],
+      "response": {
+        "action": "start_logging",
+        "mode": "auto"
+      },
+      "state": "ENABLED",
+      "pattern": {
+        "detail-type": [
+          "AWS API Call via CloudTrail"
+        ],
+        "detail": {
+          "eventSource": [
+            "cloudtrail.amazonaws.com"
+          ],
+          "eventName": [
+            "StopLogging",
+            "DeleteTrail",
+            "UpdateTrail",
+            "PutEventSelectors"
+          ],
+          "errorCode": [
+            {
+              "exists": false
+            }
+          ]
+        }
+      }
+    },
+    "PT-D02": {
+      "title": "VPC Flow Logs deleted",
+      "severity": "high",
+      "attack": {
+        "tactic": "defense-impairment",
+        "technique": "T1685.002",
+        "also": []
+      },
+      "runs_in": [
+        "aws",
+        "offline"
+      ],
+      "predicate": "flow_logs_deleted",
+      "needs": [],
+      "response": {
+        "action": "recreate_flow_logs",
+        "mode": "human"
+      },
+      "state": "ENABLED",
+      "pattern": {
+        "detail-type": [
+          "AWS API Call via CloudTrail"
+        ],
+        "detail": {
+          "eventSource": [
+            "ec2.amazonaws.com"
+          ],
+          "eventName": [
+            "DeleteFlowLogs"
+          ],
+          "errorCode": [
+            {
+              "exists": false
+            }
+          ]
+        }
+      }
+    },
+    "PT-D03": {
+      "title": "Security group opened to 0.0.0.0/0 on an admin port",
+      "severity": "high",
+      "attack": {
+        "tactic": "defense-impairment",
+        "technique": "T1686.001",
+        "also": []
+      },
+      "runs_in": [
+        "aws",
+        "offline"
+      ],
+      "predicate": "sg_world_admin_port",
+      "needs": [],
+      "response": {
+        "action": "revoke_sg_rule",
+        "mode": "auto"
+      },
+      "state": "ENABLED",
+      "pattern": {
+        "detail-type": [
+          "AWS API Call via CloudTrail"
+        ],
+        "detail": {
+          "eventSource": [
+            "ec2.amazonaws.com"
+          ],
+          "eventName": [
+            "AuthorizeSecurityGroupIngress",
+            "ModifySecurityGroupRules"
+          ],
+          "errorCode": [
+            {
+              "exists": false
+            }
+          ]
+        }
+      }
+    },
+    "PT-D04": {
+      "title": "S3 Block Public Access removed, or a bucket made public",
+      "severity": "high",
+      "attack": {
+        "tactic": "collection",
+        "technique": "T1530",
+        "also": []
+      },
+      "runs_in": [
+        "aws",
+        "offline"
+      ],
+      "predicate": "public_access_exposed",
+      "needs": [],
+      "response": {
+        "action": "reenable_public_access_block",
+        "mode": "auto"
+      },
+      "state": "ENABLED",
+      "pattern": {
+        "detail-type": [
+          "AWS API Call via CloudTrail"
+        ],
+        "detail": {
+          "eventSource": [
+            "s3.amazonaws.com"
+          ],
+          "eventName": [
+            "PutBucketPublicAccessBlock",
+            "DeleteBucketPublicAccessBlock",
+            "PutPublicAccessBlock",
+            "DeletePublicAccessBlock",
+            "PutAccountPublicAccessBlock",
+            "DeleteAccountPublicAccessBlock",
+            "PutBucketPolicy",
+            "PutBucketAcl"
+          ],
+          "errorCode": [
+            {
+              "exists": false
+            }
+          ]
+        }
+      }
+    },
+    "PT-D05": {
+      "title": "Access key or login profile created for another user, or a new IAM user",
+      "severity": "high",
+      "attack": {
+        "tactic": "persistence",
+        "technique": "T1098.001",
+        "also": [
+          "T1136.003"
+        ]
+      },
+      "runs_in": [
+        "aws",
+        "offline"
+      ],
+      "predicate": "credentials_for_another_user",
+      "needs": [],
+      "response": {
+        "action": "disable_access_key",
+        "mode": "human"
+      },
+      "state": "ENABLED",
+      "pattern": {
+        "detail-type": [
+          "AWS API Call via CloudTrail"
+        ],
+        "detail": {
+          "eventSource": [
+            "iam.amazonaws.com"
+          ],
+          "eventName": [
+            "CreateUser",
+            "CreateAccessKey",
+            "CreateLoginProfile"
+          ],
+          "errorCode": [
+            {
+              "exists": false
+            }
+          ]
+        }
+      }
+    },
+    "PT-D06": {
+      "title": "Administrator-level policy attached to a user or role",
+      "severity": "critical",
+      "attack": {
+        "tactic": "privilege-escalation",
+        "technique": "T1098.003",
+        "also": []
+      },
+      "runs_in": [
+        "aws",
+        "offline"
+      ],
+      "predicate": "admin_policy_attached",
+      "needs": [],
+      "response": {
+        "action": "detach_admin_policy",
+        "mode": "human"
+      },
+      "state": "ENABLED",
+      "pattern": {
+        "detail-type": [
+          "AWS API Call via CloudTrail"
+        ],
+        "detail": {
+          "eventSource": [
+            "iam.amazonaws.com"
+          ],
+          "eventName": [
+            "AttachUserPolicy",
+            "AttachRolePolicy",
+            "AttachGroupPolicy",
+            "PutUserPolicy",
+            "PutRolePolicy",
+            "PutGroupPolicy"
+          ],
+          "errorCode": [
+            {
+              "exists": false
+            }
+          ]
+        }
+      }
+    },
+    "PT-D07": {
+      "title": "New default policy version that widens permissions",
+      "severity": "high",
+      "attack": {
+        "tactic": "privilege-escalation",
+        "technique": "T1098",
+        "also": []
+      },
+      "runs_in": [
+        "aws",
+        "offline"
+      ],
+      "predicate": "policy_version_widened",
+      "needs": [],
+      "response": {
+        "action": "revert_policy_version",
+        "mode": "human"
+      },
+      "state": "ENABLED",
+      "pattern": {
+        "detail-type": [
+          "AWS API Call via CloudTrail"
+        ],
+        "detail": {
+          "eventSource": [
+            "iam.amazonaws.com"
+          ],
+          "eventName": [
+            "CreatePolicyVersion"
+          ],
+          "errorCode": [
+            {
+              "exists": false
+            }
+          ]
+        }
+      }
+    },
+    "PT-D08": {
+      "title": "Role trust policy widened",
+      "severity": "high",
+      "attack": {
+        "tactic": "persistence",
+        "technique": "T1098",
+        "also": []
+      },
+      "runs_in": [
+        "aws",
+        "offline"
+      ],
+      "predicate": "trust_policy_widened",
+      "needs": [],
+      "response": {
+        "action": "restore_trust",
+        "mode": "human"
+      },
+      "state": "ENABLED",
+      "pattern": {
+        "detail-type": [
+          "AWS API Call via CloudTrail"
+        ],
+        "detail": {
+          "eventSource": [
+            "iam.amazonaws.com"
+          ],
+          "eventName": [
+            "UpdateAssumeRolePolicy"
+          ],
+          "errorCode": [
+            {
+              "exists": false
+            }
+          ]
+        }
+      }
+    },
+    "PT-D09": {
+      "title": "Root user activity, or console sign-in without MFA",
+      "severity": "critical",
+      "attack": {
+        "tactic": "initial-access",
+        "technique": "T1078.004",
+        "also": []
+      },
+      "runs_in": [
+        "aws",
+        "offline"
+      ],
+      "predicate": "root_or_no_mfa_login",
+      "needs": [],
+      "response": {
+        "action": "notify",
+        "mode": "notify"
+      },
+      "state": "ENABLED_WITH_ALL_CLOUDTRAIL_MANAGEMENT_EVENTS",
+      "pattern": {
+        "$or": [
+          {
+            "detail": {
+              "userIdentity": {
+                "type": [
+                  "Root"
+                ]
+              }
+            }
+          },
+          {
+            "detail-type": [
+              "AWS Console Sign In via CloudTrail"
+            ],
+            "detail": {
+              "eventName": [
+                "ConsoleLogin"
+              ],
+              "additionalEventData": {
+                "MFAUsed": [
+                  "No"
+                ]
+              }
+            }
+          }
+        ]
+      }
+    },
+    "PT-D10": {
+      "title": "Sign-in or API call from an address that OTX lists",
+      "severity": "medium",
+      "attack": {
+        "tactic": "initial-access",
+        "technique": "T1078.004",
+        "also": []
+      },
+      "runs_in": [
+        "aws",
+        "offline"
+      ],
+      "predicate": "otx_listed_address",
+      "needs": [
+        "otx_pulses"
+      ],
+      "response": {
+        "action": "rescore_paths",
+        "mode": "notify"
+      },
+      "state": "ENABLED",
+      "pattern": {
+        "detail": {
+          "sourceIPAddress": [
+            {
+              "cidr": "0.0.0.0/0"
+            },
+            {
+              "cidr": "::/0"
+            }
+          ]
+        }
+      }
+    },
+    "PT-D11": {
+      "title": "Instance-role credentials used from an address outside the instance",
+      "severity": "critical",
+      "attack": {
+        "tactic": "credential-access",
+        "technique": "T1552.005",
+        "also": []
+      },
+      "runs_in": [
+        "aws",
+        "offline"
+      ],
+      "predicate": "instance_credentials_off_instance",
+      "needs": [
+        "instance_ips"
+      ],
+      "response": {
+        "action": "revoke_sessions",
+        "mode": "human"
+      },
+      "state": "ENABLED_WITH_ALL_CLOUDTRAIL_MANAGEMENT_EVENTS",
+      "pattern": {
+        "detail": {
+          "userIdentity": {
+            "type": [
+              "AssumedRole"
+            ],
+            "arn": [
+              {
+                "wildcard": "arn:aws:sts::*:assumed-role/*/i-*"
+              }
+            ]
+          },
+          "sourceIPAddress": [
+            {
+              "cidr": "0.0.0.0/0"
+            },
+            {
+              "cidr": "::/0"
+            }
+          ]
+        }
+      }
+    },
+    "PT-D12": {
+      "title": "Recon burst: many refused or List, Describe and Get calls in 5 minutes",
+      "severity": "medium",
+      "attack": {
+        "tactic": "discovery",
+        "technique": "T1580",
+        "also": [
+          "T1087.004"
+        ]
+      },
+      "runs_in": [
+        "offline"
+      ],
+      "predicate": "recon_call",
+      "needs": [
+        "broad_readers"
+      ],
+      "response": {
+        "action": "notify",
+        "mode": "notify"
+      },
+      "window": {
+        "seconds": 300,
+        "threshold": 20,
+        "unless_in": "broad_readers"
+      }
+    },
+    "PT-D13": {
+      "title": "Secret or SecureString parameter read by an unusual principal",
+      "severity": "high",
+      "attack": {
+        "tactic": "credential-access",
+        "technique": "T1555.006",
+        "also": []
+      },
+      "runs_in": [
+        "aws",
+        "offline"
+      ],
+      "predicate": "secret_read_by_unusual_principal",
+      "needs": [
+        "secret_readers"
+      ],
+      "response": {
+        "action": "review_secret_read",
+        "mode": "human"
+      },
+      "state": "ENABLED_WITH_ALL_CLOUDTRAIL_MANAGEMENT_EVENTS",
+      "pattern": {
+        "detail-type": [
+          "AWS API Call via CloudTrail"
+        ],
+        "detail": {
+          "$or": [
+            {
+              "eventSource": [
+                "secretsmanager.amazonaws.com"
+              ],
+              "eventName": [
+                "GetSecretValue",
+                "BatchGetSecretValue"
+              ]
+            },
+            {
+              "eventSource": [
+                "ssm.amazonaws.com"
+              ],
+              "eventName": [
+                "GetParameter",
+                "GetParameters",
+                "GetParametersByPath"
+              ],
+              "requestParameters": {
+                "withDecryption": [
+                  true
+                ]
+              }
+            }
+          ]
+        }
+      }
+    },
+    "PT-D14": {
+      "title": "Snapshot, image or RDS snapshot shared outside the account",
+      "severity": "high",
+      "attack": {
+        "tactic": "exfiltration",
+        "technique": "T1537",
+        "also": []
+      },
+      "runs_in": [
+        "aws",
+        "offline"
+      ],
+      "predicate": "snapshot_shared_outside",
+      "needs": [],
+      "response": {
+        "action": "unshare_snapshot",
+        "mode": "auto"
+      },
+      "state": "ENABLED",
+      "pattern": {
+        "detail-type": [
+          "AWS API Call via CloudTrail"
+        ],
+        "detail": {
+          "eventSource": [
+            "ec2.amazonaws.com",
+            "rds.amazonaws.com"
+          ],
+          "eventName": [
+            "ModifySnapshotAttribute",
+            "ModifyImageAttribute",
+            "ModifyDBSnapshotAttribute",
+            "ModifyDBClusterSnapshotAttribute"
+          ],
+          "errorCode": [
+            {
+              "exists": false
+            }
+          ]
+        }
+      }
+    },
+    "PT-D15": {
+      "title": "KMS key disabled or scheduled for deletion",
+      "severity": "critical",
+      "attack": {
+        "tactic": "impact",
+        "technique": "T1485",
+        "also": []
+      },
+      "runs_in": [
+        "aws",
+        "offline"
+      ],
+      "predicate": "kms_key_disabled_or_deleted",
+      "needs": [],
+      "response": {
+        "action": "cancel_key_deletion",
+        "mode": "human"
+      },
+      "state": "ENABLED",
+      "pattern": {
+        "detail-type": [
+          "AWS API Call via CloudTrail"
+        ],
+        "detail": {
+          "eventSource": [
+            "kms.amazonaws.com"
+          ],
+          "eventName": [
+            "DisableKey",
+            "ScheduleKeyDeletion"
+          ],
+          "errorCode": [
+            {
+              "exists": false
+            }
+          ]
+        }
+      }
+    },
+    "PT-D16": {
+      "title": "Lambda created with a privileged role, or the code of a privileged function updated",
+      "severity": "high",
+      "attack": {
+        "tactic": "execution",
+        "technique": "T1648",
+        "also": []
+      },
+      "runs_in": [
+        "aws",
+        "offline"
+      ],
+      "predicate": "privileged_lambda_change",
+      "needs": [
+        "privileged_roles",
+        "privileged_functions"
+      ],
+      "response": {
+        "action": "review_function",
+        "mode": "human"
+      },
+      "state": "ENABLED",
+      "pattern": {
+        "detail-type": [
+          "AWS API Call via CloudTrail"
+        ],
+        "detail": {
+          "eventSource": [
+            "lambda.amazonaws.com"
+          ],
+          "errorCode": [
+            {
+              "exists": false
+            }
+          ],
+          "eventName": [
+            {
+              "prefix": "CreateFunction"
+            },
+            {
+              "prefix": "UpdateFunctionCode"
+            },
+            {
+              "prefix": "UpdateFunctionConfiguration"
+            }
+          ]
+        }
+      }
+    },
+    "PT-D17": {
+      "title": "Instance metadata options changed to allow IMDSv1",
+      "severity": "medium",
+      "attack": {
+        "tactic": "credential-access",
+        "technique": "T1552.005",
+        "also": []
+      },
+      "runs_in": [
+        "aws",
+        "offline"
+      ],
+      "predicate": "imdsv1_allowed",
+      "needs": [],
+      "response": {
+        "action": "enforce_imdsv2",
+        "mode": "auto"
+      },
+      "state": "ENABLED",
+      "pattern": {
+        "detail-type": [
+          "AWS API Call via CloudTrail"
+        ],
+        "detail": {
+          "eventSource": [
+            "ec2.amazonaws.com"
+          ],
+          "eventName": [
+            "ModifyInstanceMetadataOptions"
+          ],
+          "errorCode": [
+            {
+              "exists": false
+            }
+          ]
+        }
+      }
+    },
+    "PT-D18": {
+      "title": "AWS Config recorder stopped or delivery channel deleted",
+      "severity": "high",
+      "attack": {
+        "tactic": "defense-impairment",
+        "technique": "T1685.002",
+        "also": []
+      },
+      "runs_in": [
+        "aws",
+        "offline"
+      ],
+      "predicate": "config_recorder_stopped",
+      "needs": [],
+      "response": {
+        "action": "start_config_recorder",
+        "mode": "auto"
+      },
+      "state": "ENABLED",
+      "pattern": {
+        "detail-type": [
+          "AWS API Call via CloudTrail"
+        ],
+        "detail": {
+          "eventSource": [
+            "config.amazonaws.com"
+          ],
+          "eventName": [
+            "StopConfigurationRecorder",
+            "DeleteConfigurationRecorder",
+            "DeleteDeliveryChannel"
+          ],
+          "errorCode": [
+            {
+              "exists": false
+            }
+          ]
+        }
+      }
+    },
+    "PT-D19": {
+      "title": "Bulk GetObject on a sensitive bucket by a principal outside its baseline",
+      "severity": "high",
+      "attack": {
+        "tactic": "collection",
+        "technique": "T1530",
+        "also": []
+      },
+      "runs_in": [
+        "offline"
+      ],
+      "predicate": "sensitive_object_read",
+      "needs": [
+        "sensitive_buckets",
+        "baseline_principals"
+      ],
+      "response": {
+        "action": "review_bulk_read",
+        "mode": "human"
+      },
+      "window": {
+        "seconds": 300,
+        "threshold": 25,
+        "unless_in": "baseline_principals"
+      }
+    },
+    "PT-D20": {
+      "title": "Function URL set to AuthType NONE, or an API route made unauthenticated",
+      "severity": "high",
+      "attack": {
+        "tactic": "initial-access",
+        "technique": "T1190",
+        "also": []
+      },
+      "runs_in": [
+        "aws",
+        "offline"
+      ],
+      "predicate": "unauthenticated_entrypoint",
+      "needs": [],
+      "response": {
+        "action": "restore_auth",
+        "mode": "human"
+      },
+      "state": "ENABLED",
+      "pattern": {
+        "detail-type": [
+          "AWS API Call via CloudTrail"
+        ],
+        "detail": {
+          "errorCode": [
+            {
+              "exists": false
+            }
+          ],
+          "$or": [
+            {
+              "eventSource": [
+                "lambda.amazonaws.com"
+              ],
+              "eventName": [
+                {
+                  "prefix": "CreateFunctionUrlConfig"
+                },
+                {
+                  "prefix": "UpdateFunctionUrlConfig"
+                }
+              ]
+            },
+            {
+              "eventSource": [
+                "apigateway.amazonaws.com"
+              ],
+              "eventName": [
+                "CreateRoute",
+                "UpdateRoute",
+                "PutMethod",
+                "UpdateMethod",
+                "DeleteAuthorizer"
+              ]
+            }
+          ]
+        }
+      }
+    }
+  }
+}

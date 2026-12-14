@@ -1,0 +1,15 @@
+# Role trust policy widened
+id: PT-D08
+title: Role trust policy widened
+attack: {tactic: persistence, technique: T1098}
+severity: high
+runs_in: [aws, offline]
+eventbridge:
+  detail-type: [AWS API Call via CloudTrail]
+  detail:
+    eventSource: [iam.amazonaws.com]
+    eventName: [UpdateAssumeRolePolicy]
+    errorCode:
+    - {exists: false}
+predicate: pathtrace.detect.predicates.trust_policy_widened
+response: {action: restore_trust, mode: human}

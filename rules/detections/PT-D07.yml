@@ -1,0 +1,17 @@
+# New default policy version that widens permissions
+id: PT-D07
+title: New default policy version that widens permissions
+description: The event cannot be compared with the previous version, so a version fires when it allows everything,
+  or all of IAM, on every resource.
+attack: {tactic: privilege-escalation, technique: T1098}
+severity: high
+runs_in: [aws, offline]
+eventbridge:
+  detail-type: [AWS API Call via CloudTrail]
+  detail:
+    eventSource: [iam.amazonaws.com]
+    eventName: [CreatePolicyVersion]
+    errorCode:
+    - {exists: false}
+predicate: pathtrace.detect.predicates.policy_version_widened
+response: {action: revert_policy_version, mode: human}

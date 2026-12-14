@@ -9,7 +9,15 @@ from pathtrace.schemas.untrusted import Untrusted
 
 # Fields that always carry text from outside the platform. Every Event lists these in
 # `untrusted_fields`, whatever the producer wrote.
-ALWAYS_UNTRUSTED: tuple[str, ...] = ("src_ip", "user_agent", "request", "response", "error", "resources")
+ALWAYS_UNTRUSTED: tuple[str, ...] = (
+    "src_ip",
+    "user_agent",
+    "request",
+    "response",
+    "error",
+    "resources",
+    "additional",
+)
 
 
 class Api(Contract):
@@ -35,6 +43,8 @@ class Event(Contract):
     user_agent: Untrusted | None = None
     request: dict[str, Any] | None = None
     response: dict[str, Any] | None = None
+    # CloudTrail additionalEventData, for example {"MFAUsed": "No"} on a console sign-in.
+    additional: dict[str, Any] | None = None
     error: ErrorInfo | None = None
     resources: list[str] = Field(default_factory=list)  # ARNs; object keys can hold hostile text
     untrusted_fields: list[str] = Field(default_factory=list)

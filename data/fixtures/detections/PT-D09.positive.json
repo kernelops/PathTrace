@@ -1,0 +1,42 @@
+{
+  "version": "0",
+  "id": "59a5c231-93db-5938-b5cd-1aaf41184264",
+  "detail-type": "AWS Console Sign In via CloudTrail",
+  "source": "aws.signin",
+  "account": "111122223333",
+  "time": "2026-12-02T14:07:11Z",
+  "region": "us-east-1",
+  "resources": [],
+  "detail": {
+    "eventVersion": "1.10",
+    "userIdentity": {
+      "type": "IAMUser",
+      "principalId": "AIDADEVPRIYA000000001",
+      "arn": "arn:aws:iam::111122223333:user/pathtrace/dev-priya",
+      "accountId": "111122223333",
+      "accessKeyId": "ASIA-REDACTED",
+      "userName": "dev-priya"
+    },
+    "eventTime": "2026-12-02T14:07:11Z",
+    "eventSource": "signin.amazonaws.com",
+    "eventName": "ConsoleLogin",
+    "awsRegion": "us-east-1",
+    "sourceIPAddress": "203.0.113.10",
+    "userAgent": "Mozilla/5.0",
+    "requestParameters": null,
+    "responseElements": {
+      "ConsoleLogin": "Success"
+    },
+    "requestID": "7ec92ec2-471d-5394-ab67-19087f049807",
+    "eventID": "b9bf771b-3e3c-58ef-91ac-565cbf11280a",
+    "readOnly": false,
+    "eventType": "AwsApiCall",
+    "managementEvent": true,
+    "recipientAccountId": "111122223333",
+    "eventCategory": "Management",
+    "additionalEventData": {
+      "MFAUsed": "No",
+      "LoginTo": "https://console.aws.amazon.com/console/home"
+    }
+  }
+}

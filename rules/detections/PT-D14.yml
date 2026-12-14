@@ -1,0 +1,15 @@
+# Snapshot, image or RDS snapshot shared outside the account
+id: PT-D14
+title: Snapshot, image or RDS snapshot shared outside the account
+attack: {tactic: exfiltration, technique: T1537}
+severity: high
+runs_in: [aws, offline]
+eventbridge:
+  detail-type: [AWS API Call via CloudTrail]
+  detail:
+    eventSource: [ec2.amazonaws.com, rds.amazonaws.com]
+    eventName: [ModifySnapshotAttribute, ModifyImageAttribute, ModifyDBSnapshotAttribute, ModifyDBClusterSnapshotAttribute]
+    errorCode:
+    - {exists: false}
+predicate: pathtrace.detect.predicates.snapshot_shared_outside
+response: {action: unshare_snapshot, mode: auto}

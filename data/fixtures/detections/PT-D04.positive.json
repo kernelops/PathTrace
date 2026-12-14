@@ -1,0 +1,44 @@
+{
+  "version": "0",
+  "id": "24b41c73-a28a-54bf-80a4-f430cad6f4a3",
+  "detail-type": "AWS API Call via CloudTrail",
+  "source": "aws.s3",
+  "account": "111122223333",
+  "time": "2026-12-02T14:07:11Z",
+  "region": "us-east-1",
+  "resources": [],
+  "detail": {
+    "eventVersion": "1.10",
+    "userIdentity": {
+      "type": "IAMUser",
+      "principalId": "AIDADEVPRIYA000000001",
+      "arn": "arn:aws:iam::111122223333:user/pathtrace/dev-priya",
+      "accountId": "111122223333",
+      "accessKeyId": "ASIA-REDACTED",
+      "userName": "dev-priya"
+    },
+    "eventTime": "2026-12-02T14:07:11Z",
+    "eventSource": "s3.amazonaws.com",
+    "eventName": "PutBucketPublicAccessBlock",
+    "awsRegion": "us-east-1",
+    "sourceIPAddress": "203.0.113.10",
+    "userAgent": "aws-cli/2.22.0",
+    "requestParameters": {
+      "bucketName": "pt-customer-data-suffix",
+      "PublicAccessBlockConfiguration": {
+        "BlockPublicAcls": true,
+        "IgnorePublicAcls": true,
+        "BlockPublicPolicy": true,
+        "RestrictPublicBuckets": false
+      }
+    },
+    "responseElements": null,
+    "requestID": "627370a9-454a-53d6-a342-8a353f9b2234",
+    "eventID": "59914fb0-0312-5df0-a7b9-645de661b789",
+    "readOnly": false,
+    "eventType": "AwsApiCall",
+    "managementEvent": true,
+    "recipientAccountId": "111122223333",
+    "eventCategory": "Management"
+  }
+}

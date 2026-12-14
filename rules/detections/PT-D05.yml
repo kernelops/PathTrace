@@ -1,0 +1,18 @@
+# Access key or login profile created for another user, or a new IAM user
+id: PT-D05
+title: Access key or login profile created for another user, or a new IAM user
+attack:
+  tactic: persistence
+  technique: T1098.001
+  also: [T1136.003]
+severity: high
+runs_in: [aws, offline]
+eventbridge:
+  detail-type: [AWS API Call via CloudTrail]
+  detail:
+    eventSource: [iam.amazonaws.com]
+    eventName: [CreateUser, CreateAccessKey, CreateLoginProfile]
+    errorCode:
+    - {exists: false}
+predicate: pathtrace.detect.predicates.credentials_for_another_user
+response: {action: disable_access_key, mode: human}

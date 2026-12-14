@@ -1,0 +1,19 @@
+# Root user activity, or console sign-in without MFA
+id: PT-D09
+title: Root user activity, or console sign-in without MFA
+attack: {tactic: initial-access, technique: T1078.004}
+severity: critical
+runs_in: [aws, offline]
+read_only_events: true
+eventbridge:
+  $or:
+  - detail:
+      userIdentity:
+        type: [Root]
+  - detail-type: [AWS Console Sign In via CloudTrail]
+    detail:
+      eventName: [ConsoleLogin]
+      additionalEventData:
+        MFAUsed: ['No']
+predicate: pathtrace.detect.predicates.root_or_no_mfa_login
+response: {action: notify, mode: notify}

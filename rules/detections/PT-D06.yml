@@ -1,0 +1,15 @@
+# Administrator-level policy attached to a user or role
+id: PT-D06
+title: Administrator-level policy attached to a user or role
+attack: {tactic: privilege-escalation, technique: T1098.003}
+severity: critical
+runs_in: [aws, offline]
+eventbridge:
+  detail-type: [AWS API Call via CloudTrail]
+  detail:
+    eventSource: [iam.amazonaws.com]
+    eventName: [AttachUserPolicy, AttachRolePolicy, AttachGroupPolicy, PutUserPolicy, PutRolePolicy, PutGroupPolicy]
+    errorCode:
+    - {exists: false}
+predicate: pathtrace.detect.predicates.admin_policy_attached
+response: {action: detach_admin_policy, mode: human}

@@ -1,0 +1,39 @@
+{
+  "version": "0",
+  "id": "ab75fc6d-a62a-523d-ba57-a2a505f0c1e4",
+  "detail-type": "AWS API Call via CloudTrail",
+  "source": "aws.iam",
+  "account": "111122223333",
+  "time": "2026-12-02T14:07:11Z",
+  "region": "us-east-1",
+  "resources": [],
+  "detail": {
+    "eventVersion": "1.10",
+    "userIdentity": {
+      "type": "IAMUser",
+      "principalId": "AIDADEVPRIYA000000001",
+      "arn": "arn:aws:iam::111122223333:user/pathtrace/dev-priya",
+      "accountId": "111122223333",
+      "accessKeyId": "ASIA-REDACTED",
+      "userName": "dev-priya"
+    },
+    "eventTime": "2026-12-02T14:07:11Z",
+    "eventSource": "iam.amazonaws.com",
+    "eventName": "UpdateAssumeRolePolicy",
+    "awsRegion": "us-east-1",
+    "sourceIPAddress": "203.0.113.10",
+    "userAgent": "aws-cli/2.22.0",
+    "requestParameters": {
+      "roleName": "partner-role",
+      "policyDocument": "{\"Version\": \"2012-10-17\", \"Statement\": [{\"Effect\": \"Allow\", \"Principal\": {\"AWS\": \"*\"}, \"Action\": \"sts:AssumeRole\"}]}"
+    },
+    "responseElements": null,
+    "requestID": "82336eb4-4c48-5717-a97c-e2ee750f2d8e",
+    "eventID": "b339b6bf-308b-531d-8dbb-99bc61cd3407",
+    "readOnly": false,
+    "eventType": "AwsApiCall",
+    "managementEvent": true,
+    "recipientAccountId": "111122223333",
+    "eventCategory": "Management"
+  }
+}

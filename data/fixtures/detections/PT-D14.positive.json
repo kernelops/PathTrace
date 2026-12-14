@@ -1,0 +1,48 @@
+{
+  "version": "0",
+  "id": "f4b47892-0df8-56aa-b063-3c768b92a7a5",
+  "detail-type": "AWS API Call via CloudTrail",
+  "source": "aws.ec2",
+  "account": "111122223333",
+  "time": "2026-12-02T14:07:11Z",
+  "region": "us-east-1",
+  "resources": [],
+  "detail": {
+    "eventVersion": "1.10",
+    "userIdentity": {
+      "type": "IAMUser",
+      "principalId": "AIDADEVPRIYA000000001",
+      "arn": "arn:aws:iam::111122223333:user/pathtrace/dev-priya",
+      "accountId": "111122223333",
+      "accessKeyId": "ASIA-REDACTED",
+      "userName": "dev-priya"
+    },
+    "eventTime": "2026-12-02T14:07:11Z",
+    "eventSource": "ec2.amazonaws.com",
+    "eventName": "ModifySnapshotAttribute",
+    "awsRegion": "us-east-1",
+    "sourceIPAddress": "203.0.113.10",
+    "userAgent": "aws-cli/2.22.0",
+    "requestParameters": {
+      "snapshotId": "snap-0123456789abcdef0",
+      "attributeType": "CREATE_VOLUME_PERMISSION",
+      "createVolumePermission": {
+        "add": {
+          "items": [
+            {
+              "group": "all"
+            }
+          ]
+        }
+      }
+    },
+    "responseElements": null,
+    "requestID": "01e03b2e-0b5d-5e1a-b684-50a4e249675b",
+    "eventID": "77e8a174-4747-530d-b0ee-d1b7a2f8491a",
+    "readOnly": false,
+    "eventType": "AwsApiCall",
+    "managementEvent": true,
+    "recipientAccountId": "111122223333",
+    "eventCategory": "Management"
+  }
+}

@@ -102,6 +102,7 @@ def to_event(record: Mapping[str, Any]) -> Event:
             user_agent=rec.get("userAgent"),
             request=_object(rec.get("requestParameters")),
             response=_object(rec.get("responseElements")),
+            additional=_object(rec.get("additionalEventData")),
             error=error,
             resources=_resources(rec, envelope),
             untrusted_fields=["actor.arn"] if actor.type in _CALLER_NAMED else [],

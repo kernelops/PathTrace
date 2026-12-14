@@ -1,0 +1,40 @@
+{
+  "version": "0",
+  "id": "e9ddcee3-c9d5-5cd0-bc5a-332741643f52",
+  "detail-type": "AWS API Call via CloudTrail",
+  "source": "aws.iam",
+  "account": "111122223333",
+  "time": "2026-12-02T14:07:11Z",
+  "region": "us-east-1",
+  "resources": [],
+  "detail": {
+    "eventVersion": "1.10",
+    "userIdentity": {
+      "type": "IAMUser",
+      "principalId": "AIDADEVPRIYA000000001",
+      "arn": "arn:aws:iam::111122223333:user/pathtrace/dev-priya",
+      "accountId": "111122223333",
+      "accessKeyId": "ASIA-REDACTED",
+      "userName": "dev-priya"
+    },
+    "eventTime": "2026-12-02T14:07:11Z",
+    "eventSource": "iam.amazonaws.com",
+    "eventName": "CreatePolicyVersion",
+    "awsRegion": "us-east-1",
+    "sourceIPAddress": "203.0.113.10",
+    "userAgent": "aws-cli/2.22.0",
+    "requestParameters": {
+      "policyArn": "arn:aws:iam::111122223333:policy/pathtrace/ci-policy",
+      "policyDocument": "{\"Version\": \"2012-10-17\", \"Statement\": [{\"Effect\": \"Allow\", \"Action\": \"*\", \"Resource\": \"*\"}]}",
+      "setAsDefault": true
+    },
+    "responseElements": null,
+    "requestID": "a0e4eb32-d7d9-518a-abe3-94fedf0ab7f3",
+    "eventID": "2660ddd7-3fce-5d9f-bcee-350cc727e2cf",
+    "readOnly": false,
+    "eventType": "AwsApiCall",
+    "managementEvent": true,
+    "recipientAccountId": "111122223333",
+    "eventCategory": "Management"
+  }
+}

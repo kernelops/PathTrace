@@ -1,0 +1,40 @@
+{
+  "version": "0",
+  "id": "2fc9ddb1-4796-582c-80c8-347e05a7e861",
+  "detail-type": "AWS API Call via CloudTrail",
+  "source": "aws.cloudtrail",
+  "account": "111122223333",
+  "time": "2026-12-02T14:07:11Z",
+  "region": "us-east-1",
+  "resources": [],
+  "detail": {
+    "eventVersion": "1.10",
+    "userIdentity": {
+      "type": "IAMUser",
+      "principalId": "AIDADEVPRIYA000000001",
+      "arn": "arn:aws:iam::111122223333:user/pathtrace/dev-priya",
+      "accountId": "111122223333",
+      "accessKeyId": "ASIA-REDACTED",
+      "userName": "dev-priya"
+    },
+    "eventTime": "2026-12-02T14:07:11Z",
+    "eventSource": "cloudtrail.amazonaws.com",
+    "eventName": "UpdateTrail",
+    "awsRegion": "us-east-1",
+    "sourceIPAddress": "203.0.113.10",
+    "userAgent": "aws-cli/2.22.0",
+    "requestParameters": {
+      "name": "pt-evidence-trail",
+      "isMultiRegionTrail": true,
+      "enableLogFileValidation": true
+    },
+    "responseElements": null,
+    "requestID": "466c7439-e14b-5ae2-88cd-e3cc8c472ea8",
+    "eventID": "c98ad75b-4903-5782-af88-a12c5f393982",
+    "readOnly": false,
+    "eventType": "AwsApiCall",
+    "managementEvent": true,
+    "recipientAccountId": "111122223333",
+    "eventCategory": "Management"
+  }
+}

@@ -1,0 +1,20 @@
+# Function URL set to AuthType NONE, or an API route made unauthenticated
+id: PT-D20
+title: Function URL set to AuthType NONE, or an API route made unauthenticated
+attack: {tactic: initial-access, technique: T1190, note: 'An enabler: it opens the door rather than using it.'}
+severity: high
+runs_in: [aws, offline]
+eventbridge:
+  detail-type: [AWS API Call via CloudTrail]
+  detail:
+    errorCode:
+    - {exists: false}
+    $or:
+    - eventSource: [lambda.amazonaws.com]
+      eventName:
+      - {prefix: CreateFunctionUrlConfig}
+      - {prefix: UpdateFunctionUrlConfig}
+    - eventSource: [apigateway.amazonaws.com]
+      eventName: [CreateRoute, UpdateRoute, PutMethod, UpdateMethod, DeleteAuthorizer]
+predicate: pathtrace.detect.predicates.unauthenticated_entrypoint
+response: {action: restore_auth, mode: human}

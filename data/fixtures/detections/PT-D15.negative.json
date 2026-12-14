@@ -1,0 +1,41 @@
+{
+  "version": "0",
+  "id": "00949ddc-ad82-59fd-8ec8-f89516ba9ea8",
+  "detail-type": "AWS API Call via CloudTrail",
+  "source": "aws.kms",
+  "account": "111122223333",
+  "time": "2026-12-02T14:07:11Z",
+  "region": "us-east-1",
+  "resources": [],
+  "detail": {
+    "eventVersion": "1.10",
+    "userIdentity": {
+      "type": "IAMUser",
+      "principalId": "AIDADEVPRIYA000000001",
+      "arn": "arn:aws:iam::111122223333:user/pathtrace/dev-priya",
+      "accountId": "111122223333",
+      "accessKeyId": "ASIA-REDACTED",
+      "userName": "dev-priya"
+    },
+    "eventTime": "2026-12-02T14:07:11Z",
+    "eventSource": "kms.amazonaws.com",
+    "eventName": "ScheduleKeyDeletion",
+    "awsRegion": "us-east-1",
+    "sourceIPAddress": "203.0.113.10",
+    "userAgent": "aws-cli/2.22.0",
+    "requestParameters": {
+      "keyId": "1234abcd-12ab-34cd-56ef-1234567890ab",
+      "pendingWindowInDays": 7
+    },
+    "responseElements": null,
+    "requestID": "72462873-9aea-5fd1-977a-c18862908163",
+    "eventID": "78d95597-e61f-5346-8ecd-7500cf9f5887",
+    "readOnly": false,
+    "eventType": "AwsApiCall",
+    "managementEvent": true,
+    "recipientAccountId": "111122223333",
+    "eventCategory": "Management",
+    "errorCode": "AccessDeniedException",
+    "errorMessage": "The request failed."
+  }
+}

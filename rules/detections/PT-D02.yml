@@ -1,0 +1,15 @@
+# VPC Flow Logs deleted
+id: PT-D02
+title: VPC Flow Logs deleted
+attack: {tactic: defense-impairment, technique: T1685.002, note: 'Replaces T1562.008, which ATT&CK has revoked.'}
+severity: high
+runs_in: [aws, offline]
+eventbridge:
+  detail-type: [AWS API Call via CloudTrail]
+  detail:
+    eventSource: [ec2.amazonaws.com]
+    eventName: [DeleteFlowLogs]
+    errorCode:
+    - {exists: false}
+predicate: pathtrace.detect.predicates.flow_logs_deleted
+response: {action: recreate_flow_logs, mode: human}

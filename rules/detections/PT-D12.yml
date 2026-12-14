@@ -1,0 +1,15 @@
+# Recon burst: many refused or List, Describe and Get calls in 5 minutes
+id: PT-D12
+title: 'Recon burst: many refused or List, Describe and Get calls in 5 minutes'
+description: Read-only calls are not delivered to EventBridge by default, so this runs over Athena results and saved
+  events. Principals in broad_readers (scanners, Terraform) are not counted.
+attack:
+  tactic: discovery
+  technique: T1580
+  also: [T1087.004]
+severity: medium
+runs_in: [offline]
+eventbridge: null
+predicate: pathtrace.detect.predicates.recon_call
+window: {seconds: 300, threshold: 20, unless_in: broad_readers}
+response: {action: notify, mode: notify}

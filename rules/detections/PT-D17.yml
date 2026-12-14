@@ -1,0 +1,15 @@
+# Instance metadata options changed to allow IMDSv1
+id: PT-D17
+title: Instance metadata options changed to allow IMDSv1
+attack: {tactic: credential-access, technique: T1552.005}
+severity: medium
+runs_in: [aws, offline]
+eventbridge:
+  detail-type: [AWS API Call via CloudTrail]
+  detail:
+    eventSource: [ec2.amazonaws.com]
+    eventName: [ModifyInstanceMetadataOptions]
+    errorCode:
+    - {exists: false}
+predicate: pathtrace.detect.predicates.imdsv1_allowed
+response: {action: enforce_imdsv2, mode: auto}

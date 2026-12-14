@@ -8,6 +8,7 @@ import json
 import sys
 from collections.abc import Callable
 from datetime import UTC, datetime
+from pathlib import Path
 from typing import Any
 
 from pathtrace import __doc__ as about
@@ -222,6 +223,91 @@ def _crosscheck(args: argparse.Namespace) -> int:
     return 0 if check.meets_target() else 1
 
 
+DEFAULT_COMPILED_RULES = "infra/response/detections.json"
+
+
+def _read_events(paths: list[str]) -> list[Any]:
+    """Read CloudTrail or EventBridge records from JSON files (one document, a list, or one per line)."""
+    from pathtrace.normalise import to_events
+
+    events: list[Any] = []
+    for path in paths:
+        with open(path, encoding="utf-8") as handle:
+            text = handle.read()
+        try:
+            documents = [json.loads(text)]
+        except json.JSONDecodeError:
+            documents = [json.loads(line) for line in text.splitlines() if line.strip()]
+        for document in documents:
+            events += to_events(document)
+    return events
+
+
+def _detect(args: argparse.Namespace) -> int:
+    """Run the detection rules over saved events and print the alerts."""
+    from pydantic import ValidationError
+
+    from pathtrace.detect.context import Context
+    from pathtrace.detect.offline import OfflineEngine
+    from pathtrace.detect.rules import load_rules
+    from pathtrace.normalise import NormaliseError
+
+    try:
+        rules = load_rules(Path(args.rules) if args.rules else None)
+        context = Context()
+        if args.context:
+            with open(args.context, encoding="utf-8") as handle:
+                context = Context.from_dict(json.load(handle))
+        events = _read_events(args.events)
+    except (OSError, ValueError, KeyError, TypeError, ValidationError, NormaliseError) as exc:
+        print(f"pathtrace: error: {_printable(str(exc))}", file=sys.stderr)
+        return 2
+    detection = OfflineEngine(rules, context, prefilter=not args.no_prefilter).run(events)
+    if args.format == "json":
+        document = {
+            "events": len(events),
+            "alerts": [a.model_dump(mode="json") for a in detection.alerts],
+            "skipped": [{"rule_id": s.rule_id, "reason": s.reason} for s in detection.skipped],
+        }
+        print(json.dumps(document, indent=2))
+        return 0
+    print(f"{len(events)} events, {len(rules)} rules, {len(detection.alerts)} alerts")
+    for alert in detection.alerts:
+        who = alert.actor.arn or alert.actor.access_key or alert.actor.type
+        print(
+            f"  {alert.severity.value:<8} {alert.rule_id}  {alert.attack_technique:<10} "
+            f"{alert.time.isoformat()}  {_printable(str(who))}"
+        )
+    if detection.skipped:
+        print("\nNot run (the context file lacks what these rules need):")
+        for skip in detection.skipped:
+            print(f"  {skip.rule_id}  {_printable(skip.reason)}")
+    return 0
+
+
+def _rules_compile(args: argparse.Namespace) -> int:
+    """Write (or with --check, verify) the compiled rule file the AWS side reads (handoff H7)."""
+    from pydantic import ValidationError
+
+    from pathtrace.detect import compiler
+    from pathtrace.detect.rules import load_rules
+
+    try:
+        rules = load_rules(Path(args.rules) if args.rules else None)
+    except (OSError, ValueError, ValidationError) as exc:
+        print(f"pathtrace: error: {_printable(str(exc))}", file=sys.stderr)
+        return 2
+    if args.check:
+        if compiler.is_current(rules, args.out):
+            print(f"{args.out} is up to date ({len(rules)} rules)")
+            return 0
+        print(f"pathtrace: {args.out} is out of date; run `pathtrace rules compile`", file=sys.stderr)
+        return 1
+    compiler.write(rules, args.out)
+    print(f"Wrote {len(rules)} rules to {args.out}")
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="pathtrace", description=about)
     parser.add_argument("--version", action="version", version="pathtrace 0.1.0")
@@ -283,6 +369,35 @@ def build_parser() -> argparse.ArgumentParser:
         "--csv", metavar="FILE", help="write the disagreements here (docs/evidence/m3_disagreements.csv)"
     )
     crosscheck.set_defaults(handler=_crosscheck)
+    detect = commands.add_parser(
+        "detect", help="run the detection rules over saved CloudTrail events (offline)"
+    )
+    detect.add_argument(
+        "--events", nargs="+", required=True, metavar="FILE", help="CloudTrail or EventBridge JSON files"
+    )
+    detect.add_argument(
+        "--context", metavar="FILE", help="account facts the rules need (privileged roles, instance IPs, ...)"
+    )
+    detect.add_argument("--rules", metavar="DIR", help="rule files (default: rules/detections)")
+    detect.add_argument("--format", choices=("text", "json"), default="text")
+    detect.add_argument(
+        "--no-prefilter",
+        action="store_true",
+        help="skip the EventBridge pattern and run only the predicates",
+    )
+    detect.set_defaults(handler=_detect)
+
+    rules = commands.add_parser("rules", help="work with the detection rule files")
+    rules_commands = rules.add_subparsers(dest="rules_command", metavar="<subcommand>", required=True)
+    compile_ = rules_commands.add_parser(
+        "compile", help=f"compile the rules for AWS (default output: {DEFAULT_COMPILED_RULES})"
+    )
+    compile_.add_argument("--rules", metavar="DIR", help="rule files (default: rules/detections)")
+    compile_.add_argument("--out", default=DEFAULT_COMPILED_RULES, metavar="FILE")
+    compile_.add_argument(
+        "--check", action="store_true", help="exit 1 if the output file is not what the rules compile to"
+    )
+    compile_.set_defaults(handler=_rules_compile)
     return parser
 
 

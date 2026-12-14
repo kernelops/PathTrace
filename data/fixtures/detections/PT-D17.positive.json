@@ -1,0 +1,40 @@
+{
+  "version": "0",
+  "id": "7d9800cf-9d94-5696-b820-4b4279a5d440",
+  "detail-type": "AWS API Call via CloudTrail",
+  "source": "aws.ec2",
+  "account": "111122223333",
+  "time": "2026-12-02T14:07:11Z",
+  "region": "us-east-1",
+  "resources": [],
+  "detail": {
+    "eventVersion": "1.10",
+    "userIdentity": {
+      "type": "IAMUser",
+      "principalId": "AIDADEVPRIYA000000001",
+      "arn": "arn:aws:iam::111122223333:user/pathtrace/dev-priya",
+      "accountId": "111122223333",
+      "accessKeyId": "ASIA-REDACTED",
+      "userName": "dev-priya"
+    },
+    "eventTime": "2026-12-02T14:07:11Z",
+    "eventSource": "ec2.amazonaws.com",
+    "eventName": "ModifyInstanceMetadataOptions",
+    "awsRegion": "us-east-1",
+    "sourceIPAddress": "203.0.113.10",
+    "userAgent": "aws-cli/2.22.0",
+    "requestParameters": {
+      "instanceId": "i-0abc123def4567890",
+      "httpTokens": "optional",
+      "httpEndpoint": "enabled"
+    },
+    "responseElements": null,
+    "requestID": "abc16f45-c0c1-5bcb-9749-ffbd550438e4",
+    "eventID": "4d466553-afe5-52d7-81ca-fc9224b10dec",
+    "readOnly": false,
+    "eventType": "AwsApiCall",
+    "managementEvent": true,
+    "recipientAccountId": "111122223333",
+    "eventCategory": "Management"
+  }
+}

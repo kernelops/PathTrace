@@ -1,0 +1,17 @@
+# CloudTrail logging stopped, a trail deleted, or its event selectors cut
+id: PT-D01
+title: CloudTrail logging stopped, a trail deleted, or its event selectors cut
+description: Fires when a trail is stopped or deleted, UpdateTrail turns off multi-region or log file validation,
+  or event selectors no longer cover management events.
+attack: {tactic: defense-impairment, technique: T1685.002, note: 'Replaces T1562.008, which ATT&CK has revoked.'}
+severity: critical
+runs_in: [aws, offline]
+eventbridge:
+  detail-type: [AWS API Call via CloudTrail]
+  detail:
+    eventSource: [cloudtrail.amazonaws.com]
+    eventName: [StopLogging, DeleteTrail, UpdateTrail, PutEventSelectors]
+    errorCode:
+    - {exists: false}
+predicate: pathtrace.detect.predicates.cloudtrail_tampered
+response: {action: start_logging, mode: auto}

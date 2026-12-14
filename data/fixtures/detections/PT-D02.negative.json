@@ -1,0 +1,38 @@
+{
+  "version": "0",
+  "id": "6c4f973f-6dab-5440-8a62-8c2fd5571cf4",
+  "detail-type": "AWS API Call via CloudTrail",
+  "source": "aws.ec2",
+  "account": "111122223333",
+  "time": "2026-12-02T14:07:11Z",
+  "region": "us-east-1",
+  "resources": [],
+  "detail": {
+    "eventVersion": "1.10",
+    "userIdentity": {
+      "type": "IAMUser",
+      "principalId": "AIDADEVPRIYA000000001",
+      "arn": "arn:aws:iam::111122223333:user/pathtrace/dev-priya",
+      "accountId": "111122223333",
+      "accessKeyId": "ASIA-REDACTED",
+      "userName": "dev-priya"
+    },
+    "eventTime": "2026-12-02T14:07:11Z",
+    "eventSource": "ec2.amazonaws.com",
+    "eventName": "DeleteFlowLogs",
+    "awsRegion": "us-east-1",
+    "sourceIPAddress": "203.0.113.10",
+    "userAgent": "aws-cli/2.22.0",
+    "requestParameters": null,
+    "responseElements": null,
+    "requestID": "b273f6f5-0cc9-5fcb-838d-66e1cad4e290",
+    "eventID": "8fe3bfa7-4fe9-5fcc-bc37-5a1242178b7a",
+    "readOnly": false,
+    "eventType": "AwsApiCall",
+    "managementEvent": true,
+    "recipientAccountId": "111122223333",
+    "eventCategory": "Management",
+    "errorCode": "Client.UnauthorizedOperation",
+    "errorMessage": "The request failed."
+  }
+}

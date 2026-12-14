@@ -1,0 +1,15 @@
+# KMS key disabled or scheduled for deletion
+id: PT-D15
+title: KMS key disabled or scheduled for deletion
+attack: {tactic: impact, technique: T1485}
+severity: critical
+runs_in: [aws, offline]
+eventbridge:
+  detail-type: [AWS API Call via CloudTrail]
+  detail:
+    eventSource: [kms.amazonaws.com]
+    eventName: [DisableKey, ScheduleKeyDeletion]
+    errorCode:
+    - {exists: false}
+predicate: pathtrace.detect.predicates.kms_key_disabled_or_deleted
+response: {action: cancel_key_deletion, mode: human}

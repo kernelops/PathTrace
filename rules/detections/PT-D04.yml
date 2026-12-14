@@ -1,0 +1,16 @@
+# S3 Block Public Access removed, or a bucket made public
+id: PT-D04
+title: S3 Block Public Access removed, or a bucket made public
+attack: {tactic: collection, technique: T1530}
+severity: high
+runs_in: [aws, offline]
+eventbridge:
+  detail-type: [AWS API Call via CloudTrail]
+  detail:
+    eventSource: [s3.amazonaws.com]
+    eventName: [PutBucketPublicAccessBlock, DeleteBucketPublicAccessBlock, PutPublicAccessBlock, DeletePublicAccessBlock,
+      PutAccountPublicAccessBlock, DeleteAccountPublicAccessBlock, PutBucketPolicy, PutBucketAcl]
+    errorCode:
+    - {exists: false}
+predicate: pathtrace.detect.predicates.public_access_exposed
+response: {action: reenable_public_access_block, mode: auto}

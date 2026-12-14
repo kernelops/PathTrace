@@ -1,0 +1,44 @@
+{
+  "version": "0",
+  "id": "0339bc89-9551-5415-b925-8ac3d52d0424",
+  "detail-type": "AWS API Call via CloudTrail",
+  "source": "aws.secretsmanager",
+  "account": "111122223333",
+  "time": "2026-12-02T14:07:11Z",
+  "region": "us-east-1",
+  "resources": [],
+  "detail": {
+    "eventVersion": "1.10",
+    "userIdentity": {
+      "type": "AssumedRole",
+      "principalId": "AROAEXAMPLE000000001:session-1",
+      "arn": "arn:aws:sts::111122223333:assumed-role/app-role/session-1",
+      "accountId": "111122223333",
+      "accessKeyId": "ASIA-REDACTED",
+      "sessionContext": {
+        "sessionIssuer": {
+          "type": "Role",
+          "arn": "arn:aws:iam::111122223333:role/pathtrace/app-role",
+          "accountId": "111122223333"
+        }
+      }
+    },
+    "eventTime": "2026-12-02T14:07:11Z",
+    "eventSource": "secretsmanager.amazonaws.com",
+    "eventName": "GetSecretValue",
+    "awsRegion": "us-east-1",
+    "sourceIPAddress": "203.0.113.10",
+    "userAgent": "aws-cli/2.22.0",
+    "requestParameters": {
+      "secretId": "db-creds"
+    },
+    "responseElements": null,
+    "requestID": "f1fb99e2-cf0a-5ceb-b285-2b3e37ffe0b3",
+    "eventID": "c8e640c2-aaae-5fb6-a6a4-e275c3b724b2",
+    "readOnly": true,
+    "eventType": "AwsApiCall",
+    "managementEvent": true,
+    "recipientAccountId": "111122223333",
+    "eventCategory": "Management"
+  }
+}

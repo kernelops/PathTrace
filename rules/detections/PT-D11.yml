@@ -1,0 +1,19 @@
+# Instance-role credentials used from an address outside the instance
+id: PT-D11
+title: Instance-role credentials used from an address outside the instance
+description: 'A refused call counts: a stolen credential is often tried against an API it cannot use.'
+attack: {tactic: credential-access, technique: T1552.005}
+severity: critical
+runs_in: [aws, offline]
+read_only_events: true
+eventbridge:
+  detail:
+    userIdentity:
+      type: [AssumedRole]
+      arn:
+      - {wildcard: 'arn:aws:sts::*:assumed-role/*/i-*'}
+    sourceIPAddress:
+    - {cidr: 0.0.0.0/0}
+    - {cidr: '::/0'}
+predicate: pathtrace.detect.predicates.instance_credentials_off_instance
+response: {action: revoke_sessions, mode: human}

@@ -1,0 +1,20 @@
+# Lambda created with a privileged role, or the code of a privileged function updated
+id: PT-D16
+title: Lambda created with a privileged role, or the code of a privileged function updated
+description: Lambda management events carry a date and version suffix (CreateFunction20150331), so the pattern uses
+  prefixes and the predicate strips the suffix.
+attack: {tactic: execution, technique: T1648}
+severity: high
+runs_in: [aws, offline]
+eventbridge:
+  detail-type: [AWS API Call via CloudTrail]
+  detail:
+    eventSource: [lambda.amazonaws.com]
+    errorCode:
+    - {exists: false}
+    eventName:
+    - {prefix: CreateFunction}
+    - {prefix: UpdateFunctionCode}
+    - {prefix: UpdateFunctionConfiguration}
+predicate: pathtrace.detect.predicates.privileged_lambda_change
+response: {action: review_function, mode: human}
