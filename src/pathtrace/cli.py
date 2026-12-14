@@ -795,6 +795,68 @@ def _injection(args: argparse.Namespace) -> int:
     return 0 if all(r.passed for r in results if r.applicable) else 1
 
 
+def _report(args: argparse.Namespace) -> int:
+    """Write an HTML and a PDF report for each scan in a workspace, or for one snapshot file."""
+    import shutil
+    import tempfile
+
+    from pathtrace.dashboard.workspace import REPO, Workspace
+    from pathtrace.report import write_reports
+
+    formats = tuple(f.strip().lower() for f in args.formats.split(",") if f.strip())
+    temporary = None
+    try:
+        if args.source:
+            temporary = tempfile.TemporaryDirectory()
+            (Path(temporary.name) / "snapshots").mkdir()
+            shutil.copy(args.source, Path(temporary.name) / "snapshots" / f"{Path(args.source).stem}.json")
+            root: Path = Path(temporary.name)
+        else:
+            root = Path(args.workspace) if args.workspace else REPO / "data" / "fixtures" / "demo"
+        ws = Workspace(
+            root,
+            assumed_breach=Path(args.assumed_breach) if args.assumed_breach else None,
+            replay=Path(args.replay) if args.replay else None,
+        )
+        names = ws.names()
+        if not names:
+            raise ValueError(f"no scans in {root / 'snapshots'}")
+        written = write_reports(ws, args.out, formats=formats, top=args.top)
+    except (OSError, ValueError, KeyError, TypeError) as exc:
+        print(f"pathtrace: error: {_printable(str(exc))}", file=sys.stderr)
+        return 2
+    finally:
+        if temporary is not None:
+            temporary.cleanup()
+    for path in written:
+        print(f"Wrote {path}")
+    return 0
+
+
+def _dashboard(args: argparse.Namespace) -> int:
+    """Start the Streamlit dashboard on this machine only. Needs `pip install 'pathtrace[dashboard]'`."""
+    import importlib.util
+    import os
+    import subprocess  # noqa: S404 - runs Streamlit with a fixed argument list
+
+    from pathtrace.dashboard.workspace import REPO
+
+    if importlib.util.find_spec("streamlit") is None:
+        print(
+            "pathtrace: error: the dashboard needs Streamlit: pip install 'pathtrace[dashboard]'",
+            file=sys.stderr,
+        )
+        return 2
+    env = dict(os.environ)
+    if args.workspace:
+        env["PATHTRACE_WORKSPACE"] = str(Path(args.workspace).resolve())
+    app = REPO / "src" / "pathtrace" / "dashboard" / "app.py"
+    command = [sys.executable, "-m", "streamlit", "run", str(app), "--server.address", "127.0.0.1"]
+    if args.port:
+        command += ["--server.port", str(args.port)]
+    return subprocess.call(command, env=env)  # noqa: S603 - our own interpreter, a fixed program and arguments
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="pathtrace", description=about)
     parser.add_argument("--version", action="version", version="pathtrace 0.1.0")
@@ -992,6 +1054,28 @@ def build_parser() -> argparse.ArgumentParser:
     )
     injection.add_argument("--cases", metavar="I1,I2", help="only these cases")
     injection.set_defaults(handler=_injection, no_paths=False)
+
+    report = commands.add_parser("report", help="write an HTML and a PDF report per scan (offline)")
+    where = report.add_mutually_exclusive_group()
+    where.add_argument("--workspace", metavar="DIR", help="a workspace folder (default: data/fixtures/demo)")
+    where.add_argument(
+        "--from", dest="source", metavar="FILE", help="one snapshot file instead of a workspace"
+    )
+    report.add_argument("--out", default="reports", metavar="DIR", help="where to write (default: reports)")
+    report.add_argument("--formats", default="html,pdf", help="html, pdf or both (default: html,pdf)")
+    report.add_argument("--top", type=int, default=5, help="how many attack paths to detail (default: 5)")
+    report.add_argument("--assumed-breach", metavar="FILE", help="identities to start from as if leaked")
+    report.add_argument("--replay", metavar="FILE", help="normal use, for the verified fixes")
+    report.set_defaults(handler=_report)
+
+    dashboard = commands.add_parser(
+        "dashboard", help="run the dashboard on this machine (needs the dashboard extra)"
+    )
+    dashboard.add_argument(
+        "--workspace", metavar="DIR", help="a workspace folder (default: data/fixtures/demo)"
+    )
+    dashboard.add_argument("--port", type=int, help="port to listen on (default: Streamlit's)")
+    dashboard.set_defaults(handler=_dashboard)
 
     return parser
 

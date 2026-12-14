@@ -1,0 +1,133 @@
+# Dashboard and reports (phase S9)
+
+A Streamlit dashboard with eight pages, and an HTML and PDF report generator. Both work offline from a
+folder of saved scans (a *workspace*). Neither calls AWS. The one action that can change an account is
+Approve (and Undo) on the Response page, and it is off unless an executor is connected.
+
+## Run it
+
+```
+pip install -e ".[dashboard]"
+pathtrace dashboard                              # the demo workspace, data/fixtures/demo
+pathtrace dashboard --workspace my-scans --port 8600
+pathtrace report --workspace my-scans --out reports      # HTML and PDF for every scan
+pathtrace report --from snapshot.json --out reports --formats html
+```
+
+The dashboard binds to 127.0.0.1 only. `PATHTRACE_WORKSPACE` sets the folder when you run
+`streamlit run src/pathtrace/dashboard/app.py` yourself.
+
+## Workspace layout
+
+```
+<root>/
+    snapshots/<name>.json     one saved scan each. Required; the scans are shown oldest first
+    events/<name>.json        CloudTrail or EventBridge events for that scan
+    provenance/<name>.json    who created each edge (from N5; contract below)
+    context.json              what the detection rules need to know about the account
+    otx/<address>.json        recorded OTX answers. Without them no threat intelligence is shown
+    replay.yaml               normal use of the account, for the verifier
+    assumed_breach.yaml       identities to start from
+    responses.json            response pipeline runs (from N6; contract below)
+    hygiene.json              sweeper and spend (from N1 and N8; contract below)
+    bundles/<patch>/          evidence bundles written by `pathtrace fix --out`
+```
+
+A missing optional file only hides what it feeds. A file that cannot be read or does not fit its contract is
+listed in the sidebar and on the page that needs it. It never crashes the dashboard.
+
+`replay.yaml` and `assumed_breach.yaml` fall back to `labs/replay_manual.yaml` and
+`labs/assumed_breach.yaml`.
+
+## Pages
+
+| Page | Shows |
+| --- | --- |
+| Overview | counts by severity, trend across scans, spend |
+| Findings | posture findings, filterable, grouped by CIS area |
+| Attack paths | ranked paths, the chain as a graph, score breakdown, cheapest fix, proposed fix |
+| Provenance | who made each edge of a path possible, and how sure we are |
+| Alerts and incidents | detection alerts, attacker sessions, paths re-scored by that activity |
+| Response | pipeline runs, MTTD and MTTR, Approve and Undo |
+| Verification | the V0 to V6 results for a path's fix |
+| Hygiene | leftover billable resources and spend against the budget |
+
+The pages call `views.py`, which is plain data. The report generator uses the same views, so the dashboard
+and the report cannot disagree. Text that came from the account is only ever shown with `st.text`,
+`st.code` or a dataframe, never as Markdown or HTML.
+
+## Input files for other phases
+
+The shapes are defined and validated in `inputs.py`. Producers should write exactly these.
+
+**`responses.json`** (N6). One entry per pipeline run. `t0` is the event's own time, `t1` received by
+EventBridge, `t2` alert recorded (MTTD = t2 - t0), `t3` action done, `t4` verified (MTTR = t4 - t0).
+
+```json
+{"runs": [{"run_id": "run-1", "rule_id": "PT-D03", "severity": "high", "resource": "sg-0a1b",
+           "action": "revoke_sg_rule", "mode": "auto", "status": "done",
+           "t0": "2026-12-02T14:07:11Z", "t1": "...", "t2": "...", "t3": "...", "t4": "...",
+           "patch": {}, "undo": {}, "detail": "..."}]}
+```
+
+`mode` is `auto`, `human` or `notify`. `status` is `done`, `awaiting_approval`, `approved`, `denied`,
+`failed` or `undone`. A run that waits for approval carries its `patch` in the 14-operation language. A
+run that can be undone carries its `undo` record.
+
+**`hygiene.json`** (N1 and N8).
+
+```json
+{"checked_at": "...", "resources": [{"type": "nat-gateway", "id": "nat-0a1", "region": "us-east-1",
+                                      "monthly_cost_usd": 32.4, "note": "..."}],
+ "spend": {"month_to_date_usd": 3.2, "budget_usd": 25.0, "by_service": {"Amazon S3": 0.12}}}
+```
+
+**`provenance/<scan>.json`** (N5). A list of edges, each with the shared `Provenance` contract.
+
+```json
+{"edges": [{"src": "internet", "dst": "sg:pt-web", "type": "reaches", "key": "tcp/22",
+            "provenance": {"confidence": "confirmed", "event_id": "..."}}]}
+```
+
+## Approve and Undo
+
+`approvals.py` is the gate in front of the executor.
+
+* **No executor, no buttons.** The page says why and offers nothing to click.
+* **Only a patch that verifies.** Approve re-runs the verifier (V0 to V4) on the patch against the current
+  scan, and refuses if any check fails.
+* **MFA first.** `ExecutorBundle.authenticate(code)` turns a one-time code into the executor's short
+  session, and raises `ApprovalError` for a code it refuses. The demo executor only checks for six digits.
+* **Every click is logged** in memory for the session. N6's audit table is the durable record.
+
+Choose the executor with `PATHTRACE_EXECUTOR`:
+
+* `demo` records what it is asked and changes nothing.
+* `package.module:factory` names a callable that returns an `ExecutorBundle` (`executor`, `authenticate`,
+  `label`). N7 provides the real one.
+
+## Reports
+
+`pathtrace report` writes `<scan>.html` and `<scan>.pdf` per scan. The report has a summary, the top
+attack paths (default 5, `--top`) with provenance and the verified fix, findings by CIS area, alerts joined
+to paths, and a limitations list built from what applies to that scan (checks that could not run, a small
+replay set, edges with no provenance, fixes without V5 and V6, recorded OTX answers).
+
+* **HTML** is one self-contained file: inline CSS and SVG, no script, no link, no external request, and a
+  Content-Security-Policy that allows none. Every account string is escaped.
+* **PDF** is written without a dependency (`report/pdf.py`). It uses the built-in Courier fonts, so it is
+  plain: no colour and no diagrams. Only Latin-1 characters are kept; others print as `?` and control
+  characters are dropped. For a report with the path diagrams, print the HTML to PDF.
+
+## Hand-offs
+
+* N5, N6 and N1 and N8: produce the three input files above.
+* N7: provide an `ExecutorBundle` factory for `PATHTRACE_EXECUTOR`.
+* `pyproject.toml` already has a `dashboard` extra with `streamlit` and `pyvis`. `pyvis` is not used;
+  graphs are drawn with `st.graphviz_chart`.
+* `report/asff.py` (Security Hub export) belongs to N8 and is not in this phase.
+
+## Demo data
+
+`data/fixtures/demo/` is made by `python -m tests.unit.dashboard_cases --write`. It is hand-made, and a test
+fails when the committed files are out of date.

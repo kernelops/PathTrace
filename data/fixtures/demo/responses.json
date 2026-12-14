@@ -1,0 +1,112 @@
+{
+  "runs": [
+    {
+      "run_id": "run-0",
+      "rule_id": "PT-D03",
+      "severity": "high",
+      "resource": "sg-web",
+      "action": "revoke_sg_rule",
+      "mode": "auto",
+      "status": "done",
+      "t0": "2026-12-02T14:07:11Z",
+      "t1": "2026-12-02T14:07:12.100000Z",
+      "t2": "2026-12-02T14:07:14.200000Z",
+      "t3": "2026-12-02T14:07:20.400000Z",
+      "t4": "2026-12-02T14:07:25Z"
+    },
+    {
+      "run_id": "run-1",
+      "rule_id": "PT-D01",
+      "severity": "critical",
+      "resource": "pt-evidence-trail",
+      "action": "start_logging",
+      "mode": "auto",
+      "status": "done",
+      "t0": "2026-12-02T15:07:11Z",
+      "t1": "2026-12-02T15:07:11.900000Z",
+      "t2": "2026-12-02T15:07:13.800000Z",
+      "t3": "2026-12-02T15:07:18.500000Z",
+      "t4": "2026-12-02T15:07:22.200000Z"
+    },
+    {
+      "run_id": "run-2",
+      "rule_id": "PT-D11",
+      "severity": "critical",
+      "resource": "web-role",
+      "action": "revoke_sessions",
+      "mode": "human",
+      "status": "awaiting_approval",
+      "t0": "2026-12-02T16:07:11Z",
+      "t1": "2026-12-02T16:07:12.400000Z",
+      "t2": "2026-12-02T16:07:15.100000Z",
+      "patch": {
+        "patch_id": "pt-86003668-01",
+        "target_path": "path-86003668",
+        "generator": "baseline",
+        "rationale": "Close the world-open SSH rule on the web server's security group.",
+        "ops": [
+          {
+            "op": "sg.revoke_ingress",
+            "sg": "sg-web",
+            "protocol": "tcp",
+            "port": 22,
+            "to_port": 22,
+            "cidr": "0.0.0.0/0"
+          }
+        ]
+      },
+      "detail": "Instance credentials used from 198.51.100.7"
+    },
+    {
+      "run_id": "run-3",
+      "rule_id": "PT-D06",
+      "severity": "critical",
+      "resource": "user/ci-bot",
+      "action": "detach_admin_policy",
+      "mode": "human",
+      "status": "denied",
+      "t0": "2026-12-02T17:07:11Z",
+      "t1": "2026-12-02T17:07:12Z",
+      "t2": "2026-12-02T17:07:14.900000Z"
+    },
+    {
+      "run_id": "run-4",
+      "rule_id": "PT-D04",
+      "severity": "high",
+      "resource": "pt-public-assets-suffix",
+      "action": "reenable_public_access_block",
+      "mode": "auto",
+      "status": "done",
+      "t0": "2026-12-02T18:07:11Z",
+      "t1": "2026-12-02T18:07:12.200000Z",
+      "t2": "2026-12-02T18:07:14.500000Z",
+      "t3": "2026-12-02T18:07:23.800000Z",
+      "t4": "2026-12-02T18:07:29.600000Z",
+      "undo": {
+        "patch_id": "pt-auto-4",
+        "applied_at": "2026-12-02T18:07:20Z",
+        "steps": [
+          {
+            "op": "s3.set_public_access_block",
+            "before": {
+              "BlockPublicAcls": false
+            }
+          }
+        ]
+      }
+    },
+    {
+      "run_id": "run-5",
+      "rule_id": "PT-D14",
+      "severity": "high",
+      "resource": "snap-0p10",
+      "action": "unshare_snapshot",
+      "mode": "auto",
+      "status": "failed",
+      "t0": "2026-12-02T19:07:11Z",
+      "t1": "2026-12-02T19:07:12.300000Z",
+      "t2": "2026-12-02T19:07:14Z",
+      "detail": "AccessDenied from the responder role"
+    }
+  ]
+}

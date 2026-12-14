@@ -1,0 +1,193 @@
+{
+  "indicator": "198.51.100.7",
+  "type": "IPv4",
+  "type_title": "IPv4",
+  "sections": [
+    "general",
+    "geo",
+    "reputation",
+    "url_list",
+    "passive_dns",
+    "malware",
+    "nids_list",
+    "http_scans"
+  ],
+  "country_code": "ZZ",
+  "asn": "AS64496 Documentation Network",
+  "pulse_info": {
+    "count": 12,
+    "pulses": [
+      {
+        "id": "000000000000000000000001",
+        "name": "SSH brute force campaign",
+        "description": "Hand-made for PathTrace tests. Not a real OTX pulse.",
+        "tags": [
+          "ssh",
+          "bruteforce",
+          "scanner"
+        ],
+        "TLP": "white",
+        "adversary": "",
+        "indicator_type_counts": {
+          "IPv4": 1
+        }
+      },
+      {
+        "id": "000000000000000000000002",
+        "name": "Credential stuffing infrastructure",
+        "description": "Hand-made for PathTrace tests. Not a real OTX pulse.",
+        "tags": [
+          "credential-stuffing",
+          "botnet"
+        ],
+        "TLP": "white",
+        "adversary": "",
+        "indicator_type_counts": {
+          "IPv4": 1
+        }
+      },
+      {
+        "id": "000000000000000000000003",
+        "name": "Cloud storage scanning",
+        "description": "Hand-made for PathTrace tests. Not a real OTX pulse.",
+        "tags": [
+          "s3",
+          "recon",
+          "scanner"
+        ],
+        "TLP": "white",
+        "adversary": "",
+        "indicator_type_counts": {
+          "IPv4": 1
+        }
+      },
+      {
+        "id": "000000000000000000000004",
+        "name": "Open proxy and relay hosts",
+        "description": "Hand-made for PathTrace tests. Not a real OTX pulse.",
+        "tags": [
+          "proxy",
+          "relay"
+        ],
+        "TLP": "white",
+        "adversary": "",
+        "indicator_type_counts": {
+          "IPv4": 1
+        }
+      },
+      {
+        "id": "000000000000000000000005",
+        "name": "Mass port scanning sources",
+        "description": "Hand-made for PathTrace tests. Not a real OTX pulse.",
+        "tags": [
+          "scanner",
+          "masscan"
+        ],
+        "TLP": "white",
+        "adversary": "",
+        "indicator_type_counts": {
+          "IPv4": 1
+        }
+      },
+      {
+        "id": "000000000000000000000006",
+        "name": "Compromised hosts seen in honeypots",
+        "description": "Hand-made for PathTrace tests. Not a real OTX pulse.",
+        "tags": [
+          "honeypot",
+          "compromised"
+        ],
+        "TLP": "white",
+        "adversary": "",
+        "indicator_type_counts": {
+          "IPv4": 1
+        }
+      },
+      {
+        "id": "000000000000000000000007",
+        "name": "Known TOR exit and relay nodes",
+        "description": "Hand-made for PathTrace tests. Not a real OTX pulse.",
+        "tags": [
+          "tor"
+        ],
+        "TLP": "white",
+        "adversary": "",
+        "indicator_type_counts": {
+          "IPv4": 1
+        }
+      },
+      {
+        "id": "000000000000000000000008",
+        "name": "Exploit kit delivery hosts",
+        "description": "Hand-made for PathTrace tests. Not a real OTX pulse.",
+        "tags": [
+          "exploit"
+        ],
+        "TLP": "white",
+        "adversary": "",
+        "indicator_type_counts": {
+          "IPv4": 1
+        }
+      },
+      {
+        "id": "000000000000000000000009",
+        "name": "Malware command and control, IPv4",
+        "description": "Hand-made for PathTrace tests. Not a real OTX pulse.",
+        "tags": [
+          "c2",
+          "malware"
+        ],
+        "TLP": "white",
+        "adversary": "",
+        "indicator_type_counts": {
+          "IPv4": 1
+        }
+      },
+      {
+        "id": "00000000000000000000000a",
+        "name": "Abused cloud hosting ranges",
+        "description": "Hand-made for PathTrace tests. Not a real OTX pulse.",
+        "tags": [
+          "cloud",
+          "abuse"
+        ],
+        "TLP": "white",
+        "adversary": "",
+        "indicator_type_counts": {
+          "IPv4": 1
+        }
+      },
+      {
+        "id": "00000000000000000000000b",
+        "name": "Spam and phishing senders",
+        "description": "Hand-made for PathTrace tests. Not a real OTX pulse.",
+        "tags": [
+          "phishing",
+          "spam"
+        ],
+        "TLP": "white",
+        "adversary": "",
+        "indicator_type_counts": {
+          "IPv4": 1
+        }
+      },
+      {
+        "id": "00000000000000000000000c",
+        "name": "Daily blocklist feed",
+        "description": "Hand-made for PathTrace tests. Not a real OTX pulse.",
+        "tags": [
+          "blocklist"
+        ],
+        "TLP": "white",
+        "adversary": "",
+        "indicator_type_counts": {
+          "IPv4": 1
+        }
+      }
+    ],
+    "references": [],
+    "related": {}
+  },
+  "reputation": 0,
+  "validation": []
+}

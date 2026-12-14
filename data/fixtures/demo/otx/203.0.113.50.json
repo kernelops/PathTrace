@@ -1,0 +1,40 @@
+{
+  "indicator": "203.0.113.50",
+  "type": "IPv4",
+  "type_title": "IPv4",
+  "sections": [
+    "general",
+    "geo",
+    "reputation",
+    "url_list",
+    "passive_dns",
+    "malware",
+    "nids_list",
+    "http_scans"
+  ],
+  "country_code": "ZZ",
+  "asn": "AS64496 Documentation Network",
+  "pulse_info": {
+    "count": 1,
+    "pulses": [
+      {
+        "id": "000000000000000000000001",
+        "name": "Cloud storage scanning",
+        "description": "Hand-made for PathTrace tests. Not a real OTX pulse.",
+        "tags": [
+          "s3",
+          "recon"
+        ],
+        "TLP": "white",
+        "adversary": "",
+        "indicator_type_counts": {
+          "IPv4": 1
+        }
+      }
+    ],
+    "references": [],
+    "related": {}
+  },
+  "reputation": 0,
+  "validation": []
+}

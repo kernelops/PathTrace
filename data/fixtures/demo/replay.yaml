@@ -1,0 +1,54 @@
+# What normal use of the SYNTHETIC lab looks like (tests/unit/lab_builder.py), written by hand. Phase S7 (Suneesh).
+# This is not the real lab's list: that is labs/replay_manual.yaml, which N7 owns and fills in.
+#
+# The verifier (check V3) asks the IAM evaluator, before and after a patch, whether each of these is allowed.
+# A patch that turns an allowed one into a denial is rejected: a fix that breaks the application is not a fix.
+# CloudTrail history adds more tuples when events are available (`pathtrace fix --events`); this list covers what
+# the history may lack. Names are resolved against the snapshot. An entry that is not allowed before the patch
+# (for example on the `clean` lab, where a permission was never granted) is counted but not checked.
+#
+# Account id and bucket suffix follow the sanitised snapshots. Nishant owns the lab: correct names and resources
+# if the Terraform uses others. Keep the list honest. An entry for an action that is really an attack makes
+# the fix for that attack impossible, and an empty list makes V3 mean nothing.
+#
+# Format: principal (name or ARN), action, resource, and an optional note.
+replay:
+  - principal: web-role
+    action: s3:GetObject
+    resource: arn:aws:s3:::pt-customer-data-suffix/app/config.json
+    note: the web app reads its own configuration under app/
+
+  - principal: orders-fn-role
+    action: dynamodb:GetItem
+    resource: arn:aws:dynamodb:us-east-1:111122223333:table/customers
+    note: the orders function looks up a customer
+
+  - principal: url-fn-role
+    action: secretsmanager:GetSecretValue
+    resource: arn:aws:secretsmanager:us-east-1:111122223333:secret:db-creds-AbCdEf
+    note: the URL function reads its own secret
+
+  - principal: dev-priya
+    action: lambda:CreateFunction
+    resource: arn:aws:lambda:us-east-1:111122223333:function:dev-sandbox
+    note: a developer deploys a sandbox function
+
+  - principal: dev-priya
+    action: lambda:InvokeFunction
+    resource: arn:aws:lambda:us-east-1:111122223333:function:dev-sandbox
+    note: and runs it
+
+  - principal: dev-priya
+    action: iam:PassRole
+    resource: arn:aws:iam::111122223333:role/pathtrace/pt-low-role
+    note: sandbox functions run as the powerless role
+
+  - principal: data-role
+    action: s3:GetObject
+    resource: arn:aws:s3:::pt-customer-data-suffix/app/report.csv
+    note: the data role exists to read the customer data, so its read must survive a fix
+
+  - principal: partner-role
+    action: s3:GetObject
+    resource: arn:aws:s3:::pt-customer-data-suffix/app/partner-export.csv
+    note: the partner's role reads its own export

@@ -1,0 +1,36 @@
+{
+  "checked_at": "2026-12-09T09:00:00Z",
+  "resources": [
+    {
+      "type": "nat-gateway",
+      "id": "nat-0a1b2c3d",
+      "region": "us-east-1",
+      "monthly_cost_usd": 32.4,
+      "note": "left over from the near-miss lab"
+    },
+    {
+      "type": "ec2-instance",
+      "id": "i-0abc123def4567890",
+      "region": "us-east-1",
+      "monthly_cost_usd": 7.6,
+      "note": "pt-web, running"
+    },
+    {
+      "type": "kms-key",
+      "id": "key-0123",
+      "region": "us-east-1",
+      "monthly_cost_usd": 1.0,
+      "note": "customer-managed key"
+    }
+  ],
+  "spend": {
+    "month_to_date_usd": 3.2,
+    "budget_usd": 25.0,
+    "by_service": {
+      "Amazon EC2": 1.9,
+      "Amazon S3": 0.12,
+      "AWS Key Management Service": 0.6,
+      "Amazon CloudWatch": 0.58
+    }
+  }
+}

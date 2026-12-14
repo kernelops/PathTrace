@@ -1,0 +1,29 @@
+{
+  "account_id": "111122223333",
+  "privileged_roles": [
+    "arn:aws:iam::111122223333:role/pathtrace/dev-fn-role"
+  ],
+  "privileged_functions": [
+    "admin-fn"
+  ],
+  "instance_ips": {
+    "i-web": [
+      "203.0.113.25"
+    ]
+  },
+  "sensitive_buckets": [
+    "pt-customer-data-suffix"
+  ],
+  "baseline_principals": [
+    "arn:aws:iam::111122223333:role/pathtrace/app-role"
+  ],
+  "secret_readers": [
+    "arn:aws:iam::111122223333:role/pathtrace/app-role"
+  ],
+  "broad_readers": [
+    "arn:aws:iam::111122223333:role/pt-reader"
+  ],
+  "otx_pulses": {
+    "198.51.100.7": 12
+  }
+}

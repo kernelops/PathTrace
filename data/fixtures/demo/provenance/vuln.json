@@ -1,0 +1,46 @@
+{
+  "edges": [
+    {
+      "src": "internet",
+      "dst": "sg:pt-web",
+      "type": "reaches",
+      "key": "tcp/22",
+      "provenance": {
+        "confidence": "confirmed",
+        "evidence_source": "cloudtrail-s3",
+        "validated": true,
+        "event_id": "8d5fc342-eec6-58ad-8469-9f74ed25e736",
+        "event_name": "AuthorizeSecurityGroupIngress",
+        "time": "2026-12-02T14:07:11Z",
+        "actor": "arn:aws:iam::111122223333:user/pathtrace/dev-priya",
+        "source_ip": "203.0.113.10",
+        "user_agent": "aws-cli/2.22.0",
+        "origin": "manual",
+        "drift": true
+      }
+    },
+    {
+      "src": "sg:pt-web",
+      "dst": "ec2:web-server",
+      "type": "attached-to",
+      "key": "shell",
+      "provenance": {
+        "confidence": "unknown",
+        "reason": "created before the trail started"
+      }
+    },
+    {
+      "src": "ec2:web-server",
+      "dst": "role:web-role",
+      "type": "uses",
+      "provenance": {
+        "confidence": "inferred",
+        "evidence_source": "config",
+        "event_id": "config-history-1",
+        "event_name": "AssociateIamInstanceProfile",
+        "time": "2026-11-18T10:02:00Z",
+        "origin": "iac"
+      }
+    }
+  ]
+}

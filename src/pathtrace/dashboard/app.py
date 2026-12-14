@@ -1,0 +1,82 @@
+"""The PathTrace dashboard (phase S9, task S9.1). Run it with `make dashboard` or `pathtrace dashboard`.
+
+    streamlit run src/pathtrace/dashboard/app.py
+
+It works fully offline from a workspace folder (`dashboard/workspace.py`). The folder comes from the
+environment variable `PATHTRACE_WORKSPACE`, and defaults to the demo data in `data/fixtures/demo`. The
+dashboard reads with the read-only profile and never calls AWS. The one thing that can change an account is
+Approve (and Undo) on the Response page, which needs an executor (`PATHTRACE_EXECUTOR`) and a one-time MFA
+code, and is explained in `approvals.py`.
+"""
+
+import os
+from pathlib import Path
+from typing import Any
+
+import streamlit as st
+
+from pathtrace.dashboard import approvals, views
+from pathtrace.dashboard.pages import PAGE_NAMES, PageContext, module_for
+from pathtrace.dashboard.workspace import REPO, Workspace
+
+DEMO = REPO / "data" / "fixtures" / "demo"
+
+
+@st.cache_resource
+def open_workspace(root: str) -> Workspace:
+    return Workspace(root)
+
+
+def approvals_for(ws: Workspace, scan: str) -> approvals.Approvals:
+    """The approval gate for this session, built once. Its verifier is the current scan's."""
+    if "approvals" not in st.session_state:
+        spec = os.environ.get(approvals.ENV_VAR)
+        try:
+            bundle = approvals.load_executor(spec)
+        except (ValueError, TypeError, ImportError, AttributeError) as exc:
+            st.sidebar.error(f"Executor not loaded: {exc}")
+            bundle = None
+        st.session_state["approvals"] = approvals.Approvals(bundle)
+    gate: approvals.Approvals = st.session_state["approvals"]
+
+    def verify(patch: Any) -> Any:
+        verifier = ws.verifier(scan)
+        if patch.target_path not in {p.path_id for p in verifier.before_paths}:
+            return None
+        return verifier.run(patch)
+
+    gate.verify = verify
+    return gate
+
+
+def main() -> None:
+    st.set_page_config(page_title="PathTrace", layout="wide")
+    root = os.environ.get("PATHTRACE_WORKSPACE") or str(DEMO)
+    ws = open_workspace(root)
+    st.sidebar.title("PathTrace")
+    st.sidebar.caption(f"Workspace: {Path(root).name}")
+    scans = ws.names()
+    problems = views.problems(ws)
+    if not scans:
+        st.title("PathTrace")
+        st.error(f"No scans found. Put snapshot files in {Path(root) / 'snapshots'}.")
+        for line in problems:
+            st.text(line)
+        return
+    scan = st.sidebar.selectbox("Scan", scans, index=0)
+    page = st.sidebar.radio("Page", PAGE_NAMES)
+    paths = ws.scan(scan).paths
+    scores = {p.path_id: p.score for p in paths}
+    path_id = (
+        st.sidebar.selectbox("Path", list(scores), format_func=lambda i: f"{i}  ({scores[i]})")
+        if paths and page in ("Attack paths", "Provenance", "Verification")
+        else None
+    )
+    ctx = PageContext(ws, scan, path_id, approvals_for(ws, scan), st.session_state)
+    module_for(page).render(st, ctx)
+    # Some files are read only when their page opens, so list the problems after the page has run.
+    for line in views.problems(ws):
+        st.sidebar.warning(line)
+
+
+main()

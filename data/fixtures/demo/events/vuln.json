@@ -1,0 +1,197 @@
+[
+  {
+    "version": "0",
+    "id": "e38edc0e-9b8d-5335-bbd1-2c9b372d6af9",
+    "detail-type": "AWS API Call via CloudTrail",
+    "source": "aws.ec2",
+    "account": "111122223333",
+    "time": "2026-12-02T14:07:11Z",
+    "region": "us-east-1",
+    "resources": [
+      "arn:aws:ec2:us-east-1:111122223333:security-group/sg-web"
+    ],
+    "detail": {
+      "eventVersion": "1.10",
+      "userIdentity": {
+        "type": "IAMUser",
+        "principalId": "AIDADEVPRIYA000000001",
+        "arn": "arn:aws:iam::111122223333:user/pathtrace/dev-priya",
+        "accountId": "111122223333",
+        "accessKeyId": "ASIA-REDACTED",
+        "userName": "dev-priya"
+      },
+      "eventTime": "2026-12-02T14:07:11Z",
+      "eventSource": "ec2.amazonaws.com",
+      "eventName": "AuthorizeSecurityGroupIngress",
+      "awsRegion": "us-east-1",
+      "sourceIPAddress": "203.0.113.10",
+      "userAgent": "aws-cli/2.22.0",
+      "requestParameters": {
+        "groupId": "sg-web",
+        "ipPermissions": {
+          "items": [
+            {
+              "ipProtocol": "tcp",
+              "fromPort": 22,
+              "toPort": 22,
+              "ipRanges": {
+                "items": [
+                  {
+                    "cidrIp": "0.0.0.0/0"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "responseElements": null,
+      "requestID": "fc0b5a9d-b55b-5535-a30d-dcdafdfd8682",
+      "eventID": "8d5fc342-eec6-58ad-8469-9f74ed25e736",
+      "readOnly": false,
+      "eventType": "AwsApiCall",
+      "managementEvent": true,
+      "recipientAccountId": "111122223333",
+      "eventCategory": "Management",
+      "resources": [
+        {
+          "accountId": "111122223333",
+          "type": "AWS::Resource",
+          "ARN": "arn:aws:ec2:us-east-1:111122223333:security-group/sg-web"
+        }
+      ]
+    }
+  },
+  {
+    "version": "0",
+    "id": "d3de7749-3220-5886-af7f-a12329feaf40",
+    "detail-type": "AWS API Call via CloudTrail",
+    "source": "aws.s3",
+    "account": "111122223333",
+    "time": "2026-12-02T14:21:40Z",
+    "region": "us-east-1",
+    "resources": [],
+    "detail": {
+      "eventVersion": "1.10",
+      "userIdentity": {
+        "type": "AssumedRole",
+        "principalId": "AROAEXAMPLE000000001:i-web",
+        "arn": "arn:aws:sts::111122223333:assumed-role/web-role/i-web",
+        "accountId": "111122223333",
+        "accessKeyId": "ASIA-REDACTED",
+        "sessionContext": {
+          "sessionIssuer": {
+            "type": "Role",
+            "arn": "arn:aws:iam::111122223333:role/pathtrace/web-role",
+            "accountId": "111122223333"
+          }
+        }
+      },
+      "eventTime": "2026-12-02T14:21:40Z",
+      "eventSource": "s3.amazonaws.com",
+      "eventName": "ListBuckets",
+      "awsRegion": "us-east-1",
+      "sourceIPAddress": "198.51.100.7",
+      "userAgent": "aws-cli/2.22.0",
+      "requestParameters": null,
+      "responseElements": null,
+      "requestID": "50c43707-06d0-5346-a2a1-f0b7153e809d",
+      "eventID": "8f5e4c32-dcff-5db1-af09-c0987e72554a",
+      "readOnly": true,
+      "eventType": "AwsApiCall",
+      "managementEvent": true,
+      "recipientAccountId": "111122223333",
+      "eventCategory": "Management"
+    }
+  },
+  {
+    "version": "0",
+    "id": "19aeab3e-c7cc-51a5-aeff-4e718ae74958",
+    "detail-type": "AWS API Call via CloudTrail",
+    "source": "aws.s3",
+    "account": "111122223333",
+    "time": "2026-12-02T14:22:05Z",
+    "region": "us-east-1",
+    "resources": [
+      "arn:aws:s3:::pt-customer-data-suffix/customers.csv"
+    ],
+    "detail": {
+      "eventVersion": "1.10",
+      "userIdentity": {
+        "type": "AssumedRole",
+        "principalId": "AROAEXAMPLE000000001:i-web",
+        "arn": "arn:aws:sts::111122223333:assumed-role/web-role/i-web",
+        "accountId": "111122223333",
+        "accessKeyId": "ASIA-REDACTED",
+        "sessionContext": {
+          "sessionIssuer": {
+            "type": "Role",
+            "arn": "arn:aws:iam::111122223333:role/pathtrace/web-role",
+            "accountId": "111122223333"
+          }
+        }
+      },
+      "eventTime": "2026-12-02T14:22:05Z",
+      "eventSource": "s3.amazonaws.com",
+      "eventName": "GetObject",
+      "awsRegion": "us-east-1",
+      "sourceIPAddress": "198.51.100.7",
+      "userAgent": "aws-cli/2.22.0",
+      "requestParameters": {
+        "bucketName": "pt-customer-data-suffix",
+        "key": "customers.csv"
+      },
+      "responseElements": null,
+      "requestID": "235eb257-9850-51c1-a8b5-d2bc4b795312",
+      "eventID": "98e729a1-d7d9-5a29-b7f5-bdae929f070c",
+      "readOnly": true,
+      "eventType": "AwsApiCall",
+      "managementEvent": true,
+      "recipientAccountId": "111122223333",
+      "eventCategory": "Management",
+      "resources": [
+        {
+          "accountId": "111122223333",
+          "type": "AWS::Resource",
+          "ARN": "arn:aws:s3:::pt-customer-data-suffix/customers.csv"
+        }
+      ]
+    }
+  },
+  {
+    "version": "0",
+    "id": "cad1c9a3-2ff1-52a7-b907-fbc9d7fe994a",
+    "detail-type": "AWS API Call via CloudTrail",
+    "source": "aws.s3",
+    "account": "111122223333",
+    "time": "2026-12-02T14:30:00Z",
+    "region": "us-east-1",
+    "resources": [],
+    "detail": {
+      "eventVersion": "1.10",
+      "userIdentity": {
+        "type": "IAMUser",
+        "principalId": "AIDADEVPRIYA000000001",
+        "arn": "arn:aws:iam::111122223333:user/pathtrace/dev-priya",
+        "accountId": "111122223333",
+        "accessKeyId": "ASIA-REDACTED",
+        "userName": "dev-priya"
+      },
+      "eventTime": "2026-12-02T14:30:00Z",
+      "eventSource": "s3.amazonaws.com",
+      "eventName": "ListBuckets",
+      "awsRegion": "us-east-1",
+      "sourceIPAddress": "203.0.113.10",
+      "userAgent": "aws-cli/2.22.0",
+      "requestParameters": null,
+      "responseElements": null,
+      "requestID": "19d6007b-33e8-5904-b1be-4c24e4c89a86",
+      "eventID": "561b7ad1-321d-562e-b6fb-b1b1a52bc543",
+      "readOnly": true,
+      "eventType": "AwsApiCall",
+      "managementEvent": true,
+      "recipientAccountId": "111122223333",
+      "eventCategory": "Management"
+    }
+  }
+]

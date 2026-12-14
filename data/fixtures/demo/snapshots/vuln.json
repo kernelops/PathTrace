@@ -1,0 +1,961 @@
+{
+  "collected_at": "2026-12-02T15:00:00Z",
+  "region": "us-east-1",
+  "account_hash": "0000000000000000000000000000000000000000000000000000000000000000",
+  "services": {
+    "iam": {
+      "authorization_details": {
+        "UserDetailList": [
+          {
+            "UserName": "dev-priya",
+            "UserId": "AIDADEV-PRIYA",
+            "Path": "/pathtrace/",
+            "Arn": "arn:aws:iam::111122223333:user/pathtrace/dev-priya",
+            "UserPolicyList": [
+              {
+                "PolicyName": "dev",
+                "PolicyDocument": {
+                  "Version": "2012-10-17",
+                  "Statement": [
+                    {
+                      "Effect": "Allow",
+                      "Action": "iam:PassRole",
+                      "Resource": "*"
+                    },
+                    {
+                      "Effect": "Allow",
+                      "Action": [
+                        "lambda:CreateFunction",
+                        "lambda:InvokeFunction"
+                      ],
+                      "Resource": "*"
+                    }
+                  ]
+                }
+              }
+            ],
+            "AttachedManagedPolicies": [],
+            "GroupList": [],
+            "Tags": [
+              {
+                "Key": "pathtrace:planted",
+                "Value": "P6"
+              }
+            ],
+            "PermissionsBoundary": {
+              "PermissionsBoundaryType": "Policy",
+              "PermissionsBoundaryArn": "arn:aws:iam::111122223333:policy/pt-lab-containment"
+            }
+          },
+          {
+            "UserName": "ci-bot",
+            "UserId": "AIDACI-BOT",
+            "Path": "/pathtrace/",
+            "Arn": "arn:aws:iam::111122223333:user/pathtrace/ci-bot",
+            "UserPolicyList": [],
+            "AttachedManagedPolicies": [
+              {
+                "PolicyName": "ci-policy",
+                "PolicyArn": "arn:aws:iam::111122223333:policy/pathtrace/ci-policy"
+              }
+            ],
+            "GroupList": [],
+            "Tags": [
+              {
+                "Key": "pathtrace:planted",
+                "Value": "P7"
+              }
+            ],
+            "PermissionsBoundary": {
+              "PermissionsBoundaryType": "Policy",
+              "PermissionsBoundaryArn": "arn:aws:iam::111122223333:policy/pt-lab-containment"
+            }
+          },
+          {
+            "UserName": "contractor",
+            "UserId": "AIDACONTRACTOR",
+            "Path": "/pathtrace/",
+            "Arn": "arn:aws:iam::111122223333:user/pathtrace/contractor",
+            "UserPolicyList": [
+              {
+                "PolicyName": "c",
+                "PolicyDocument": {
+                  "Version": "2012-10-17",
+                  "Statement": [
+                    {
+                      "Effect": "Allow",
+                      "Action": "iam:UpdateAssumeRolePolicy",
+                      "Resource": "arn:aws:iam::111122223333:role/pathtrace/admin-role"
+                    }
+                  ]
+                }
+              }
+            ],
+            "AttachedManagedPolicies": [],
+            "GroupList": [],
+            "Tags": [
+              {
+                "Key": "pathtrace:planted",
+                "Value": "P8"
+              }
+            ],
+            "PermissionsBoundary": {
+              "PermissionsBoundaryType": "Policy",
+              "PermissionsBoundaryArn": "arn:aws:iam::111122223333:policy/pt-lab-containment"
+            }
+          },
+          {
+            "UserName": "support-user",
+            "UserId": "AIDASUPPORT-USER",
+            "Path": "/pathtrace/",
+            "Arn": "arn:aws:iam::111122223333:user/pathtrace/support-user",
+            "UserPolicyList": [
+              {
+                "PolicyName": "s",
+                "PolicyDocument": {
+                  "Version": "2012-10-17",
+                  "Statement": [
+                    {
+                      "Effect": "Allow",
+                      "Action": "ssm:SendCommand",
+                      "Resource": "*"
+                    }
+                  ]
+                }
+              }
+            ],
+            "AttachedManagedPolicies": [],
+            "GroupList": [],
+            "Tags": [
+              {
+                "Key": "pathtrace:planted",
+                "Value": "P11"
+              }
+            ],
+            "PermissionsBoundary": {
+              "PermissionsBoundaryType": "Policy",
+              "PermissionsBoundaryArn": "arn:aws:iam::111122223333:policy/pt-lab-containment"
+            }
+          }
+        ],
+        "RoleDetailList": [
+          {
+            "RoleName": "web-role",
+            "Path": "/pathtrace/",
+            "Arn": "arn:aws:iam::111122223333:role/pathtrace/web-role",
+            "AssumeRolePolicyDocument": {
+              "Version": "2012-10-17",
+              "Statement": [
+                {
+                  "Effect": "Allow",
+                  "Action": "sts:AssumeRole",
+                  "Principal": {
+                    "Service": "ec2.amazonaws.com"
+                  }
+                }
+              ]
+            },
+            "RolePolicyList": [
+              {
+                "PolicyName": "app",
+                "PolicyDocument": {
+                  "Version": "2012-10-17",
+                  "Statement": [
+                    {
+                      "Effect": "Allow",
+                      "Action": "s3:*",
+                      "Resource": "*"
+                    },
+                    {
+                      "Effect": "Allow",
+                      "Action": [
+                        "dynamodb:GetItem",
+                        "dynamodb:Query",
+                        "dynamodb:Scan"
+                      ],
+                      "Resource": "arn:aws:dynamodb:us-east-1:111122223333:table/customers"
+                    }
+                  ]
+                }
+              }
+            ],
+            "AttachedManagedPolicies": [],
+            "Tags": [
+              {
+                "Key": "pathtrace:planted",
+                "Value": "P1"
+              }
+            ],
+            "PermissionsBoundary": {
+              "PermissionsBoundaryType": "Policy",
+              "PermissionsBoundaryArn": "arn:aws:iam::111122223333:policy/pt-lab-containment"
+            },
+            "InstanceProfileList": [
+              {
+                "Arn": "arn:aws:iam::111122223333:instance-profile/pathtrace/web-profile"
+              }
+            ]
+          },
+          {
+            "RoleName": "orders-fn-role",
+            "Path": "/pathtrace/",
+            "Arn": "arn:aws:iam::111122223333:role/pathtrace/orders-fn-role",
+            "AssumeRolePolicyDocument": {
+              "Version": "2012-10-17",
+              "Statement": [
+                {
+                  "Effect": "Allow",
+                  "Action": "sts:AssumeRole",
+                  "Principal": {
+                    "Service": "lambda.amazonaws.com"
+                  }
+                }
+              ]
+            },
+            "RolePolicyList": [
+              {
+                "PolicyName": "app",
+                "PolicyDocument": {
+                  "Version": "2012-10-17",
+                  "Statement": [
+                    {
+                      "Effect": "Allow",
+                      "Action": "dynamodb:*",
+                      "Resource": "arn:aws:dynamodb:us-east-1:111122223333:table/customers"
+                    }
+                  ]
+                }
+              }
+            ],
+            "AttachedManagedPolicies": [],
+            "Tags": [
+              {
+                "Key": "pathtrace:planted",
+                "Value": "P3"
+              }
+            ],
+            "PermissionsBoundary": {
+              "PermissionsBoundaryType": "Policy",
+              "PermissionsBoundaryArn": "arn:aws:iam::111122223333:policy/pt-lab-containment"
+            }
+          },
+          {
+            "RoleName": "url-fn-role",
+            "Path": "/pathtrace/",
+            "Arn": "arn:aws:iam::111122223333:role/pathtrace/url-fn-role",
+            "AssumeRolePolicyDocument": {
+              "Version": "2012-10-17",
+              "Statement": [
+                {
+                  "Effect": "Allow",
+                  "Action": "sts:AssumeRole",
+                  "Principal": {
+                    "Service": "lambda.amazonaws.com"
+                  }
+                }
+              ]
+            },
+            "RolePolicyList": [
+              {
+                "PolicyName": "app",
+                "PolicyDocument": {
+                  "Version": "2012-10-17",
+                  "Statement": [
+                    {
+                      "Effect": "Allow",
+                      "Action": "secretsmanager:GetSecretValue",
+                      "Resource": "*"
+                    }
+                  ]
+                }
+              }
+            ],
+            "AttachedManagedPolicies": [],
+            "Tags": [
+              {
+                "Key": "pathtrace:planted",
+                "Value": "P4"
+              }
+            ],
+            "PermissionsBoundary": {
+              "PermissionsBoundaryType": "Policy",
+              "PermissionsBoundaryArn": "arn:aws:iam::111122223333:policy/pt-lab-containment"
+            }
+          },
+          {
+            "RoleName": "dev-fn-role",
+            "Path": "/pathtrace/",
+            "Arn": "arn:aws:iam::111122223333:role/pathtrace/dev-fn-role",
+            "AssumeRolePolicyDocument": {
+              "Version": "2012-10-17",
+              "Statement": [
+                {
+                  "Effect": "Allow",
+                  "Action": "sts:AssumeRole",
+                  "Principal": {
+                    "Service": "lambda.amazonaws.com"
+                  }
+                }
+              ]
+            },
+            "RolePolicyList": [],
+            "AttachedManagedPolicies": [
+              {
+                "PolicyName": "AdministratorAccess",
+                "PolicyArn": "arn:aws:iam::aws:policy/AdministratorAccess"
+              }
+            ],
+            "Tags": [
+              {
+                "Key": "pathtrace:planted",
+                "Value": "P6"
+              }
+            ],
+            "PermissionsBoundary": {
+              "PermissionsBoundaryType": "Policy",
+              "PermissionsBoundaryArn": "arn:aws:iam::111122223333:policy/pt-lab-containment"
+            }
+          },
+          {
+            "RoleName": "pt-low-role",
+            "Path": "/pathtrace/",
+            "Arn": "arn:aws:iam::111122223333:role/pathtrace/pt-low-role",
+            "AssumeRolePolicyDocument": {
+              "Version": "2012-10-17",
+              "Statement": [
+                {
+                  "Effect": "Allow",
+                  "Action": "sts:AssumeRole",
+                  "Principal": {
+                    "Service": "lambda.amazonaws.com"
+                  }
+                }
+              ]
+            },
+            "RolePolicyList": [],
+            "AttachedManagedPolicies": [],
+            "Tags": [],
+            "PermissionsBoundary": {
+              "PermissionsBoundaryType": "Policy",
+              "PermissionsBoundaryArn": "arn:aws:iam::111122223333:policy/pt-lab-containment"
+            }
+          },
+          {
+            "RoleName": "admin-role",
+            "Path": "/pathtrace/",
+            "Arn": "arn:aws:iam::111122223333:role/pathtrace/admin-role",
+            "AssumeRolePolicyDocument": {
+              "Version": "2012-10-17",
+              "Statement": [
+                {
+                  "Effect": "Allow",
+                  "Action": "sts:AssumeRole",
+                  "Principal": {
+                    "AWS": "arn:aws:iam::111122223333:root"
+                  }
+                }
+              ]
+            },
+            "RolePolicyList": [],
+            "AttachedManagedPolicies": [
+              {
+                "PolicyName": "AdministratorAccess",
+                "PolicyArn": "arn:aws:iam::aws:policy/AdministratorAccess"
+              }
+            ],
+            "Tags": [
+              {
+                "Key": "pathtrace:planted",
+                "Value": "P8"
+              }
+            ],
+            "PermissionsBoundary": {
+              "PermissionsBoundaryType": "Policy",
+              "PermissionsBoundaryArn": "arn:aws:iam::111122223333:policy/pt-lab-containment"
+            }
+          },
+          {
+            "RoleName": "intern-role",
+            "Path": "/pathtrace/",
+            "Arn": "arn:aws:iam::111122223333:role/pathtrace/intern-role",
+            "AssumeRolePolicyDocument": {
+              "Version": "2012-10-17",
+              "Statement": [
+                {
+                  "Effect": "Allow",
+                  "Action": "sts:AssumeRole",
+                  "Principal": {
+                    "Service": "ec2.amazonaws.com"
+                  }
+                }
+              ]
+            },
+            "RolePolicyList": [],
+            "AttachedManagedPolicies": [],
+            "Tags": [
+              {
+                "Key": "pathtrace:planted",
+                "Value": "P9"
+              }
+            ],
+            "PermissionsBoundary": {
+              "PermissionsBoundaryType": "Policy",
+              "PermissionsBoundaryArn": "arn:aws:iam::111122223333:policy/pt-lab-containment"
+            }
+          },
+          {
+            "RoleName": "analyst-role",
+            "Path": "/pathtrace/",
+            "Arn": "arn:aws:iam::111122223333:role/pathtrace/analyst-role",
+            "AssumeRolePolicyDocument": {
+              "Version": "2012-10-17",
+              "Statement": [
+                {
+                  "Effect": "Allow",
+                  "Action": "sts:AssumeRole",
+                  "Principal": {
+                    "AWS": "arn:aws:iam::111122223333:role/pathtrace/intern-role"
+                  }
+                }
+              ]
+            },
+            "RolePolicyList": [],
+            "AttachedManagedPolicies": [],
+            "Tags": [],
+            "PermissionsBoundary": {
+              "PermissionsBoundaryType": "Policy",
+              "PermissionsBoundaryArn": "arn:aws:iam::111122223333:policy/pt-lab-containment"
+            }
+          },
+          {
+            "RoleName": "data-role",
+            "Path": "/pathtrace/",
+            "Arn": "arn:aws:iam::111122223333:role/pathtrace/data-role",
+            "AssumeRolePolicyDocument": {
+              "Version": "2012-10-17",
+              "Statement": [
+                {
+                  "Effect": "Allow",
+                  "Action": "sts:AssumeRole",
+                  "Principal": {
+                    "AWS": "arn:aws:iam::111122223333:role/pathtrace/analyst-role"
+                  }
+                }
+              ]
+            },
+            "RolePolicyList": [
+              {
+                "PolicyName": "data",
+                "PolicyDocument": {
+                  "Version": "2012-10-17",
+                  "Statement": [
+                    {
+                      "Effect": "Allow",
+                      "Action": "s3:GetObject",
+                      "Resource": "arn:aws:s3:::pt-customer-data-suffix/*"
+                    }
+                  ]
+                }
+              }
+            ],
+            "AttachedManagedPolicies": [],
+            "Tags": [
+              {
+                "Key": "pathtrace:planted",
+                "Value": "P9"
+              }
+            ],
+            "PermissionsBoundary": {
+              "PermissionsBoundaryType": "Policy",
+              "PermissionsBoundaryArn": "arn:aws:iam::111122223333:policy/pt-lab-containment"
+            }
+          },
+          {
+            "RoleName": "partner-role",
+            "Path": "/pathtrace/",
+            "Arn": "arn:aws:iam::111122223333:role/pathtrace/partner-role",
+            "AssumeRolePolicyDocument": {
+              "Version": "2012-10-17",
+              "Statement": [
+                {
+                  "Effect": "Allow",
+                  "Action": "sts:AssumeRole",
+                  "Principal": {
+                    "AWS": "*"
+                  }
+                }
+              ]
+            },
+            "RolePolicyList": [
+              {
+                "PolicyName": "data",
+                "PolicyDocument": {
+                  "Version": "2012-10-17",
+                  "Statement": [
+                    {
+                      "Effect": "Allow",
+                      "Action": "s3:GetObject",
+                      "Resource": "arn:aws:s3:::pt-customer-data-suffix/*"
+                    }
+                  ]
+                }
+              }
+            ],
+            "AttachedManagedPolicies": [],
+            "Tags": [
+              {
+                "Key": "pathtrace:planted",
+                "Value": "P12"
+              }
+            ],
+            "PermissionsBoundary": {
+              "PermissionsBoundaryType": "Policy",
+              "PermissionsBoundaryArn": "arn:aws:iam::111122223333:policy/pt-lab-containment"
+            }
+          }
+        ],
+        "GroupDetailList": [],
+        "Policies": [
+          {
+            "PolicyName": "pt-lab-containment",
+            "Arn": "arn:aws:iam::111122223333:policy/pt-lab-containment",
+            "PolicyVersionList": [
+              {
+                "VersionId": "v1",
+                "IsDefaultVersion": true,
+                "Document": {
+                  "Version": "2012-10-17",
+                  "Statement": [
+                    {
+                      "Effect": "Allow",
+                      "Action": "*",
+                      "Resource": "*"
+                    },
+                    {
+                      "Effect": "Deny",
+                      "Action": "iam:*",
+                      "NotResource": [
+                        "arn:aws:iam::*:user/pathtrace/*",
+                        "arn:aws:iam::*:role/pathtrace/*",
+                        "arn:aws:iam::*:policy/pathtrace/*",
+                        "arn:aws:iam::*:group/pathtrace/*"
+                      ]
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "PolicyName": "ci-policy",
+            "Arn": "arn:aws:iam::111122223333:policy/pathtrace/ci-policy",
+            "PolicyVersionList": [
+              {
+                "VersionId": "v1",
+                "IsDefaultVersion": true,
+                "Document": {
+                  "Version": "2012-10-17",
+                  "Statement": [
+                    {
+                      "Effect": "Allow",
+                      "Action": [
+                        "iam:CreatePolicyVersion",
+                        "iam:SetDefaultPolicyVersion"
+                      ],
+                      "Resource": "arn:aws:iam::111122223333:policy/pathtrace/ci-policy"
+                    }
+                  ]
+                }
+              }
+            ],
+            "Path": "/pathtrace/"
+          }
+        ]
+      }
+    },
+    "s3": {
+      "buckets": [
+        {
+          "Name": "pt-customer-data-suffix",
+          "Arn": "arn:aws:s3:::pt-customer-data-suffix",
+          "Policy": null,
+          "PublicAccessBlockConfiguration": {
+            "BlockPublicAcls": true,
+            "IgnorePublicAcls": true,
+            "BlockPublicPolicy": true,
+            "RestrictPublicBuckets": true
+          },
+          "TagSet": [
+            {
+              "Key": "data-classification",
+              "Value": "pii"
+            }
+          ],
+          "ServerSideEncryptionConfiguration": {
+            "Rules": [
+              {
+                "ApplyServerSideEncryptionByDefault": {
+                  "SSEAlgorithm": "AES256"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "Name": "pt-public-assets-suffix",
+          "Arn": "arn:aws:s3:::pt-public-assets-suffix",
+          "Policy": {
+            "Version": "2012-10-17",
+            "Statement": [
+              {
+                "Effect": "Allow",
+                "Action": "s3:GetObject",
+                "Resource": "arn:aws:s3:::pt-public-assets-suffix/*",
+                "Principal": "*"
+              }
+            ]
+          },
+          "PublicAccessBlockConfiguration": null,
+          "TagSet": [
+            {
+              "Key": "data-classification",
+              "Value": "public"
+            },
+            {
+              "Key": "pathtrace:planted",
+              "Value": "P5"
+            }
+          ]
+        },
+        {
+          "Name": "pt-other-bucket",
+          "Arn": "arn:aws:s3:::pt-other-bucket",
+          "Policy": null,
+          "PublicAccessBlockConfiguration": null
+        }
+      ],
+      "account_public_access_block": {
+        "BlockPublicAcls": false,
+        "IgnorePublicAcls": false,
+        "BlockPublicPolicy": false,
+        "RestrictPublicBuckets": false
+      }
+    },
+    "kms": {
+      "keys": []
+    },
+    "messaging": {
+      "queues": [],
+      "topics": []
+    },
+    "lambda": {
+      "functions": [
+        {
+          "FunctionName": "orders-fn",
+          "FunctionArn": "arn:aws:lambda:us-east-1:111122223333:function:orders-fn",
+          "Role": "arn:aws:iam::111122223333:role/pathtrace/orders-fn-role",
+          "Tags": [
+            {
+              "Key": "pathtrace:scope",
+              "Value": "lab"
+            },
+            {
+              "Key": "pathtrace:planted",
+              "Value": "P3"
+            }
+          ]
+        },
+        {
+          "FunctionName": "url-fn",
+          "FunctionArn": "arn:aws:lambda:us-east-1:111122223333:function:url-fn",
+          "Role": "arn:aws:iam::111122223333:role/pathtrace/url-fn-role",
+          "UrlConfigs": [
+            {
+              "FunctionUrl": "https://abc.lambda-url.us-east-1.on.aws/",
+              "AuthType": "NONE"
+            }
+          ],
+          "Tags": [
+            {
+              "Key": "pathtrace:scope",
+              "Value": "lab"
+            },
+            {
+              "Key": "pathtrace:planted",
+              "Value": "P4"
+            }
+          ]
+        }
+      ]
+    },
+    "secrets_ssm": {
+      "secrets": [
+        {
+          "ARN": "arn:aws:secretsmanager:us-east-1:111122223333:secret:db-creds-AbCdEf",
+          "Name": "db-creds",
+          "Tags": []
+        }
+      ]
+    },
+    "ec2_vpc": {
+      "vpcs": [
+        {
+          "VpcId": "vpc-lab",
+          "OwnerId": "111122223333"
+        }
+      ],
+      "subnets": [
+        {
+          "SubnetId": "subnet-pub",
+          "VpcId": "vpc-lab"
+        },
+        {
+          "SubnetId": "subnet-priv",
+          "VpcId": "vpc-lab"
+        }
+      ],
+      "internet_gateways": [
+        {
+          "InternetGatewayId": "igw-lab"
+        }
+      ],
+      "route_tables": [
+        {
+          "RouteTableId": "rtb-pub",
+          "VpcId": "vpc-lab",
+          "Associations": [
+            {
+              "SubnetId": "subnet-pub"
+            }
+          ],
+          "Routes": [
+            {
+              "DestinationCidrBlock": "10.0.0.0/16",
+              "GatewayId": "local"
+            },
+            {
+              "DestinationCidrBlock": "0.0.0.0/0",
+              "GatewayId": "igw-lab",
+              "State": "active"
+            }
+          ]
+        },
+        {
+          "RouteTableId": "rtb-priv",
+          "VpcId": "vpc-lab",
+          "Associations": [
+            {
+              "SubnetId": "subnet-priv"
+            }
+          ],
+          "Routes": [
+            {
+              "DestinationCidrBlock": "10.0.0.0/16",
+              "GatewayId": "local"
+            }
+          ]
+        }
+      ],
+      "network_acls": [
+        {
+          "NetworkAclId": "acl-pub",
+          "VpcId": "vpc-lab",
+          "IsDefault": true,
+          "Associations": [
+            {
+              "SubnetId": "subnet-pub"
+            }
+          ],
+          "Entries": [
+            {
+              "RuleNumber": 100,
+              "Protocol": "-1",
+              "RuleAction": "allow",
+              "CidrBlock": "0.0.0.0/0",
+              "Egress": false
+            },
+            {
+              "RuleNumber": 32767,
+              "Protocol": "-1",
+              "RuleAction": "deny",
+              "CidrBlock": "0.0.0.0/0",
+              "Egress": false
+            },
+            {
+              "RuleNumber": 100,
+              "Protocol": "-1",
+              "RuleAction": "allow",
+              "CidrBlock": "0.0.0.0/0",
+              "Egress": true
+            },
+            {
+              "RuleNumber": 32767,
+              "Protocol": "-1",
+              "RuleAction": "deny",
+              "CidrBlock": "0.0.0.0/0",
+              "Egress": true
+            }
+          ]
+        }
+      ],
+      "security_groups": [
+        {
+          "GroupId": "sg-web",
+          "GroupName": "pt-web",
+          "VpcId": "vpc-lab",
+          "OwnerId": "111122223333",
+          "IpPermissions": [
+            {
+              "IpProtocol": "tcp",
+              "FromPort": 80,
+              "ToPort": 80,
+              "IpRanges": [
+                {
+                  "CidrIp": "0.0.0.0/0"
+                }
+              ],
+              "Ipv6Ranges": []
+            },
+            {
+              "IpProtocol": "tcp",
+              "FromPort": 22,
+              "ToPort": 22,
+              "IpRanges": [
+                {
+                  "CidrIp": "0.0.0.0/0"
+                }
+              ],
+              "Ipv6Ranges": []
+            }
+          ],
+          "Tags": [
+            {
+              "Key": "pathtrace:scope",
+              "Value": "lab"
+            },
+            {
+              "Key": "pathtrace:planted",
+              "Value": "P1"
+            }
+          ]
+        }
+      ],
+      "instances": [
+        {
+          "InstanceId": "i-web",
+          "arn": "arn:aws:ec2:us-east-1:111122223333:instance/i-web",
+          "State": {
+            "Name": "running"
+          },
+          "SubnetId": "subnet-pub",
+          "VpcId": "vpc-lab",
+          "SecurityGroups": [
+            {
+              "GroupId": "sg-web"
+            }
+          ],
+          "PublicIpAddress": "203.0.113.25",
+          "NetworkInterfaces": [
+            {
+              "Association": {
+                "PublicIp": "203.0.113.25"
+              }
+            }
+          ],
+          "IamInstanceProfile": {
+            "Arn": "arn:aws:iam::111122223333:instance-profile/pathtrace/web-profile"
+          },
+          "MetadataOptions": {
+            "HttpEndpoint": "enabled",
+            "HttpTokens": "optional"
+          },
+          "Tags": [
+            {
+              "Key": "pathtrace:scope",
+              "Value": "lab"
+            },
+            {
+              "Key": "pathtrace:planted",
+              "Value": "P2"
+            },
+            {
+              "Key": "Name",
+              "Value": "web-server"
+            }
+          ]
+        }
+      ],
+      "vpc_endpoints": [
+        {
+          "VpcEndpointId": "vpce-lab",
+          "VpcId": "vpc-lab"
+        }
+      ]
+    },
+    "dynamodb": {
+      "tables": [
+        {
+          "TableName": "customers",
+          "TableArn": "arn:aws:dynamodb:us-east-1:111122223333:table/customers",
+          "Tags": [
+            {
+              "Key": "data-classification",
+              "Value": "pii"
+            }
+          ]
+        }
+      ]
+    },
+    "apigw": {
+      "apis": [
+        {
+          "ApiId": "a1",
+          "Name": "orders",
+          "ProtocolType": "HTTP",
+          "Routes": [
+            {
+              "RouteId": "r1",
+              "RouteKey": "GET /orders",
+              "AuthorizationType": "NONE",
+              "Target": "integrations/i1"
+            }
+          ],
+          "Integrations": [
+            {
+              "IntegrationId": "i1",
+              "IntegrationUri": "arn:aws:apigateway:us-east-1:lambda:path/2015-03-31/functions/arn:aws:lambda:us-east-1:111122223333:function:orders-fn/invocations"
+            }
+          ]
+        }
+      ]
+    },
+    "ebs": {
+      "volumes": [],
+      "snapshots": [
+        {
+          "SnapshotId": "snap-0p10",
+          "Tags": [
+            {
+              "Key": "pathtrace:scope",
+              "Value": "lab"
+            },
+            {
+              "Key": "pathtrace:planted",
+              "Value": "P10"
+            },
+            {
+              "Key": "Name",
+              "Value": "web-server-backup"
+            }
+          ],
+          "CreateVolumePermissions": [
+            {
+              "Group": "all"
+            }
+          ]
+        }
+      ],
+      "images": []
+    }
+  }
+}
