@@ -1,0 +1,71 @@
+# Dashboard and reports
+
+*Chapter owner: Suneesh (phase S9). Reviewer: Nishant.*
+
+## What it is
+
+A Streamlit dashboard with eight pages and a report generator that writes one HTML and one PDF file per scan.
+Both work offline from a folder of saved scans, called a workspace. Neither calls AWS. The one action that can
+change an account is Approve (and Undo) on the Response page, and it is switched off unless an executor is
+connected.
+
+| Page | Shows |
+|---|---|
+| Overview | findings and paths by severity, the trend across scans, spend against the budget |
+| Findings | posture findings, filterable, grouped by CIS area |
+| Attack paths | ranked paths, the chain as a graph, the score breakdown, the cheapest fix and a proposed fix |
+| Provenance | who made each edge of a path possible, and how sure the evidence is |
+| Alerts and incidents | alerts joined to paths, attacker sessions, paths re-scored by that activity |
+| Response | pipeline runs, MTTD and MTTR, Approve and Undo |
+| Verification | the V0 to V6 results for a path's fix |
+| Hygiene | leftover billable resources and spend |
+
+## Design decisions
+
+**One data layer.** The pages call plain functions in `dashboard/views.py` that return data. The report
+generator calls the same functions, so the dashboard and the report cannot disagree. Streamlit is an optional
+dependency, and the tests for the data layer and the reports run without it.
+
+**Account text is never rendered as markup.** Names, tags and evidence can contain text an attacker chose. The
+pages show it only through `st.text`, `st.code` and dataframes, and never through `st.markdown`, `st.write` or
+`st.html`. The HTML report escapes every string, and carries a Content-Security-Policy that allows no script
+and no outside resource. The tests plant `<script>` and attribute-breaking text in bucket names and read the
+output.
+
+**Approve is a gate.** `dashboard/approvals.py` sits in front of the executor. With no executor, the buttons
+are disabled and say why. Approve re-runs the verifier (V0 to V4) on the patch against the current scan and
+refuses if it fails. A six-digit one-time MFA code goes to the executor's own authentication, which turns it
+into a short session. Every click is logged. The real executor is N7's. The demo executor records what it is
+asked and changes nothing.
+
+**Inputs that other phases produce.** Three pages show data from the response plane, the sweeper and the
+provenance resolver. Those do not exist yet, so `dashboard/inputs.py` fixes the shape of `responses.json`,
+`hygiene.json` and `provenance/<scan>.json`. A file that does not fit is listed on the page and in the sidebar,
+and never crashes the dashboard.
+
+**The PDF is written without a library.** `report/pdf.py` writes A4 pages with the built-in Courier fonts,
+compressed page streams and a correct cross-reference table. It keeps only Latin-1 characters (others print as
+`?`) and drops control characters, so account text cannot break the file. It has no links, images or scripts.
+It is plain on purpose. For colour and the path diagrams, the HTML report is printed to PDF.
+
+## The report
+
+Each report has a summary, the top five paths with their provenance and verified fix, findings by CIS area,
+alerts joined to paths, and a **limitations** list built from what applies to that scan: checks that could not
+run, a small replay set, edges with unknown provenance, fixes whose V5 and V6 did not run, threat intelligence
+that came from fixtures. A reader can tell from the report what it does not know.
+
+## How it was tested
+
+The data layer has unit tests on the demo workspace (three scans of the synthetic lab with attack events,
+OTX fixtures and response runs). The pages are run with Streamlit's `AppTest`, which executes the app without a
+browser. The approval gate has tests for each refusal (no executor, wrong state, verifier rejection, bad MFA
+code). The PDF is checked by parsing its structure, and by `pypdf` where installed.
+
+## Limits
+
+* The dashboard has not been opened in a real browser by the author, only run through `AppTest`.
+* The demo data is hand-made. The response, hygiene and provenance pages show demo files until N1, N5 and N6
+  produce the real ones.
+* Approve and Undo have been tested only with the demo executor. The real executor and MFA are N7's.
+* The PDF has no colour and no diagrams.

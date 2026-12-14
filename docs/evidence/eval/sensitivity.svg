@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 400" width="720" height="400" role="img" aria-label="Weight sensitivity: rank correlation with the default ranking (worst of +50% and -50%)" font-family="sans-serif" font-size="12">
+<rect width="720" height="400" fill="white"/>
+<text x="360.0" y="24" text-anchor="middle" font-size="15" font-weight="bold">Weight sensitivity: rank correlation with the default ranking (worst of +50% and -50%)</text>
+<text x="16" y="185.0" text-anchor="middle" transform="rotate(-90 16 185.0)">Kendall tau</text>
+<line x1="70" y1="320.0" x2="700" y2="320.0" stroke="#e5e7eb"/>
+<text x="64" y="324.0" text-anchor="end">0</text>
+<line x1="70" y1="266.0" x2="700" y2="266.0" stroke="#e5e7eb"/>
+<text x="64" y="270.0" text-anchor="end">0.2</text>
+<line x1="70" y1="212.0" x2="700" y2="212.0" stroke="#e5e7eb"/>
+<text x="64" y="216.0" text-anchor="end">0.4</text>
+<line x1="70" y1="158.0" x2="700" y2="158.0" stroke="#e5e7eb"/>
+<text x="64" y="162.0" text-anchor="end">0.6</text>
+<line x1="70" y1="104.0" x2="700" y2="104.0" stroke="#e5e7eb"/>
+<text x="64" y="108.0" text-anchor="end">0.8</text>
+<line x1="70" y1="50.0" x2="700" y2="50.0" stroke="#e5e7eb"/>
+<text x="64" y="54.0" text-anchor="end">1</text>
+<line x1="70" y1="50" x2="70" y2="320" stroke="#111"/>
+<line x1="70" y1="320" x2="700" y2="320" stroke="#111"/>
+<rect x="75.2" y="112.6" width="42.0" height="207.4" fill="#1f77b4"><title>exposure.assumed-breach: 0.77</title></rect>
+<rect x="127.8" y="75.4" width="42.0" height="244.6" fill="#1f77b4"><title>exposure.external: 0.91</title></rect>
+<rect x="180.2" y="147.8" width="42.0" height="172.2" fill="#1f77b4"><title>exposure.internet: 0.64</title></rect>
+<rect x="232.8" y="69.6" width="42.0" height="250.4" fill="#1f77b4"><title>hop_penalty: 0.93</title></rect>
+<rect x="285.2" y="53.9" width="42.0" height="266.1" fill="#1f77b4"><title>observed: 0.99</title></rect>
+<rect x="337.8" y="138.0" width="42.0" height="182.0" fill="#1f77b4"><title>privilege.admin: 0.67</title></rect>
+<rect x="390.2" y="130.2" width="42.0" height="189.8" fill="#1f77b4"><title>privilege.read: 0.7</title></rect>
+<rect x="442.8" y="112.6" width="42.0" height="207.4" fill="#1f77b4"><title>privilege.write: 0.77</title></rect>
+<rect x="495.2" y="106.7" width="42.0" height="213.3" fill="#1f77b4"><title>sensitivity.internal: 0.79</title></rect>
+<rect x="547.8" y="173.3" width="42.0" height="146.7" fill="#1f77b4"><title>sensitivity.pii: 0.54</title></rect>
+<rect x="600.2" y="57.8" width="42.0" height="262.2" fill="#1f77b4"><title>sensitivity.public: 0.97</title></rect>
+<rect x="652.8" y="50.0" width="42.0" height="270.0" fill="#1f77b4"><title>threat: 1</title></rect>
+<text x="102.2" y="334" text-anchor="end" transform="rotate(-35 102.2 334)">exposure.assu…</text>
+<text x="154.8" y="334" text-anchor="end" transform="rotate(-35 154.8 334)">exposure.exte…</text>
+<text x="207.2" y="334" text-anchor="end" transform="rotate(-35 207.2 334)">exposure.inte…</text>
+<text x="259.8" y="334" text-anchor="end" transform="rotate(-35 259.8 334)">hop_penalty</text>
+<text x="312.2" y="334" text-anchor="end" transform="rotate(-35 312.2 334)">observed</text>
+<text x="364.8" y="334" text-anchor="end" transform="rotate(-35 364.8 334)">privilege.adm…</text>
+<text x="417.2" y="334" text-anchor="end" transform="rotate(-35 417.2 334)">privilege.read</text>
+<text x="469.8" y="334" text-anchor="end" transform="rotate(-35 469.8 334)">privilege.wri…</text>
+<text x="522.2" y="334" text-anchor="end" transform="rotate(-35 522.2 334)">sensitivity.i…</text>
+<text x="574.8" y="334" text-anchor="end" transform="rotate(-35 574.8 334)">sensitivity.p…</text>
+<text x="627.2" y="334" text-anchor="end" transform="rotate(-35 627.2 334)">sensitivity.p…</text>
+<text x="679.8" y="334" text-anchor="end" transform="rotate(-35 679.8 334)">threat</text>
+</svg>

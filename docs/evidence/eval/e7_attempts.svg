@@ -1,0 +1,95 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 400" width="720" height="400" role="img" aria-label="E7: attempts until a patch is accepted (offline stand-in)" font-family="sans-serif" font-size="12">
+<rect width="720" height="400" fill="white"/>
+<text x="360.0" y="24" text-anchor="middle" font-size="15" font-weight="bold">E7: attempts until a patch is accepted (offline stand-in)</text>
+<text x="16" y="185.0" text-anchor="middle" transform="rotate(-90 16 185.0)">attempts</text>
+<line x1="70" y1="320.0" x2="700" y2="320.0" stroke="#e5e7eb"/>
+<text x="64" y="324.0" text-anchor="end">0</text>
+<line x1="70" y1="266.0" x2="700" y2="266.0" stroke="#e5e7eb"/>
+<text x="64" y="270.0" text-anchor="end">0.66</text>
+<line x1="70" y1="212.0" x2="700" y2="212.0" stroke="#e5e7eb"/>
+<text x="64" y="216.0" text-anchor="end">1.32</text>
+<line x1="70" y1="158.0" x2="700" y2="158.0" stroke="#e5e7eb"/>
+<text x="64" y="162.0" text-anchor="end">1.98</text>
+<line x1="70" y1="104.0" x2="700" y2="104.0" stroke="#e5e7eb"/>
+<text x="64" y="108.0" text-anchor="end">2.64</text>
+<line x1="70" y1="50.0" x2="700" y2="50.0" stroke="#e5e7eb"/>
+<text x="64" y="54.0" text-anchor="end">3.3</text>
+<line x1="70" y1="50" x2="70" y2="320" stroke="#111"/>
+<line x1="70" y1="320" x2="700" y2="320" stroke="#111"/>
+<rect x="72.6" y="238.2" width="10.5" height="81.8" fill="#1f77b4"><title>1568507f: 1</title></rect>
+<rect x="98.9" y="238.2" width="10.5" height="81.8" fill="#1f77b4"><title>a5e4b338: 1</title></rect>
+<rect x="125.1" y="238.2" width="10.5" height="81.8" fill="#1f77b4"><title>910b843b: 1</title></rect>
+<rect x="151.4" y="238.2" width="10.5" height="81.8" fill="#1f77b4"><title>86003668: 1</title></rect>
+<rect x="177.6" y="238.2" width="10.5" height="81.8" fill="#1f77b4"><title>4928175f: 1</title></rect>
+<rect x="203.9" y="238.2" width="10.5" height="81.8" fill="#1f77b4"><title>7d3c164b: 1</title></rect>
+<rect x="230.1" y="238.2" width="10.5" height="81.8" fill="#1f77b4"><title>0314b71b: 1</title></rect>
+<rect x="256.4" y="238.2" width="10.5" height="81.8" fill="#1f77b4"><title>5736e4dd: 1</title></rect>
+<rect x="282.6" y="238.2" width="10.5" height="81.8" fill="#1f77b4"><title>6b46a85f: 1</title></rect>
+<rect x="308.9" y="238.2" width="10.5" height="81.8" fill="#1f77b4"><title>6e5bd445: 1</title></rect>
+<rect x="335.1" y="238.2" width="10.5" height="81.8" fill="#1f77b4"><title>eaf75ff1: 1</title></rect>
+<rect x="361.4" y="238.2" width="10.5" height="81.8" fill="#1f77b4"><title>f76f0e30: 1</title></rect>
+<rect x="387.6" y="238.2" width="10.5" height="81.8" fill="#1f77b4"><title>afa62cfa: 1</title></rect>
+<rect x="413.9" y="238.2" width="10.5" height="81.8" fill="#1f77b4"><title>3fcdda73: 1</title></rect>
+<rect x="440.1" y="238.2" width="10.5" height="81.8" fill="#1f77b4"><title>b06f992a: 1</title></rect>
+<rect x="466.4" y="238.2" width="10.5" height="81.8" fill="#1f77b4"><title>c4000b03: 1</title></rect>
+<rect x="492.6" y="238.2" width="10.5" height="81.8" fill="#1f77b4"><title>0b06791b: 1</title></rect>
+<rect x="518.9" y="238.2" width="10.5" height="81.8" fill="#1f77b4"><title>f5f1b97a: 1</title></rect>
+<rect x="545.1" y="74.5" width="10.5" height="245.5" fill="#1f77b4"><title>cbab26b7: 3</title></rect>
+<rect x="571.4" y="238.2" width="10.5" height="81.8" fill="#1f77b4"><title>6fcd680d: 1</title></rect>
+<rect x="597.6" y="238.2" width="10.5" height="81.8" fill="#1f77b4"><title>2573f797: 1</title></rect>
+<rect x="623.9" y="238.2" width="10.5" height="81.8" fill="#1f77b4"><title>8b8362b8: 1</title></rect>
+<rect x="650.1" y="238.2" width="10.5" height="81.8" fill="#1f77b4"><title>dcedef02: 1</title></rect>
+<rect x="676.4" y="238.2" width="10.5" height="81.8" fill="#1f77b4"><title>5764e3dc: 1</title></rect>
+<rect x="83.1" y="238.2" width="10.5" height="81.8" fill="#d62728"><title>1568507f: 1</title></rect>
+<rect x="109.4" y="238.2" width="10.5" height="81.8" fill="#d62728"><title>a5e4b338: 1</title></rect>
+<rect x="135.6" y="238.2" width="10.5" height="81.8" fill="#d62728"><title>910b843b: 1</title></rect>
+<rect x="161.9" y="238.2" width="10.5" height="81.8" fill="#d62728"><title>86003668: 1</title></rect>
+<rect x="188.1" y="238.2" width="10.5" height="81.8" fill="#d62728"><title>4928175f: 1</title></rect>
+<rect x="214.4" y="238.2" width="10.5" height="81.8" fill="#d62728"><title>7d3c164b: 1</title></rect>
+<rect x="240.6" y="238.2" width="10.5" height="81.8" fill="#d62728"><title>0314b71b: 1</title></rect>
+<rect x="266.9" y="238.2" width="10.5" height="81.8" fill="#d62728"><title>5736e4dd: 1</title></rect>
+<rect x="293.1" y="238.2" width="10.5" height="81.8" fill="#d62728"><title>6b46a85f: 1</title></rect>
+<rect x="319.4" y="238.2" width="10.5" height="81.8" fill="#d62728"><title>6e5bd445: 1</title></rect>
+<rect x="345.6" y="238.2" width="10.5" height="81.8" fill="#d62728"><title>eaf75ff1: 1</title></rect>
+<rect x="371.9" y="238.2" width="10.5" height="81.8" fill="#d62728"><title>f76f0e30: 1</title></rect>
+<rect x="398.1" y="238.2" width="10.5" height="81.8" fill="#d62728"><title>afa62cfa: 1</title></rect>
+<rect x="424.4" y="238.2" width="10.5" height="81.8" fill="#d62728"><title>3fcdda73: 1</title></rect>
+<rect x="450.6" y="238.2" width="10.5" height="81.8" fill="#d62728"><title>b06f992a: 1</title></rect>
+<rect x="476.9" y="238.2" width="10.5" height="81.8" fill="#d62728"><title>c4000b03: 1</title></rect>
+<rect x="503.1" y="238.2" width="10.5" height="81.8" fill="#d62728"><title>0b06791b: 1</title></rect>
+<rect x="529.4" y="238.2" width="10.5" height="81.8" fill="#d62728"><title>f5f1b97a: 1</title></rect>
+<rect x="555.6" y="74.5" width="10.5" height="245.5" fill="#d62728"><title>cbab26b7: 3</title></rect>
+<rect x="581.9" y="238.2" width="10.5" height="81.8" fill="#d62728"><title>6fcd680d: 1</title></rect>
+<rect x="608.1" y="238.2" width="10.5" height="81.8" fill="#d62728"><title>2573f797: 1</title></rect>
+<rect x="634.4" y="238.2" width="10.5" height="81.8" fill="#d62728"><title>8b8362b8: 1</title></rect>
+<rect x="660.6" y="238.2" width="10.5" height="81.8" fill="#d62728"><title>dcedef02: 1</title></rect>
+<rect x="686.9" y="238.2" width="10.5" height="81.8" fill="#d62728"><title>5764e3dc: 1</title></rect>
+<text x="89.1" y="334" text-anchor="end" transform="rotate(-35 89.1 334)">1568507f</text>
+<text x="115.4" y="334" text-anchor="end" transform="rotate(-35 115.4 334)">a5e4b338</text>
+<text x="141.6" y="334" text-anchor="end" transform="rotate(-35 141.6 334)">910b843b</text>
+<text x="167.9" y="334" text-anchor="end" transform="rotate(-35 167.9 334)">86003668</text>
+<text x="194.1" y="334" text-anchor="end" transform="rotate(-35 194.1 334)">4928175f</text>
+<text x="220.4" y="334" text-anchor="end" transform="rotate(-35 220.4 334)">7d3c164b</text>
+<text x="246.6" y="334" text-anchor="end" transform="rotate(-35 246.6 334)">0314b71b</text>
+<text x="272.9" y="334" text-anchor="end" transform="rotate(-35 272.9 334)">5736e4dd</text>
+<text x="299.1" y="334" text-anchor="end" transform="rotate(-35 299.1 334)">6b46a85f</text>
+<text x="325.4" y="334" text-anchor="end" transform="rotate(-35 325.4 334)">6e5bd445</text>
+<text x="351.6" y="334" text-anchor="end" transform="rotate(-35 351.6 334)">eaf75ff1</text>
+<text x="377.9" y="334" text-anchor="end" transform="rotate(-35 377.9 334)">f76f0e30</text>
+<text x="404.1" y="334" text-anchor="end" transform="rotate(-35 404.1 334)">afa62cfa</text>
+<text x="430.4" y="334" text-anchor="end" transform="rotate(-35 430.4 334)">3fcdda73</text>
+<text x="456.6" y="334" text-anchor="end" transform="rotate(-35 456.6 334)">b06f992a</text>
+<text x="482.9" y="334" text-anchor="end" transform="rotate(-35 482.9 334)">c4000b03</text>
+<text x="509.1" y="334" text-anchor="end" transform="rotate(-35 509.1 334)">0b06791b</text>
+<text x="535.4" y="334" text-anchor="end" transform="rotate(-35 535.4 334)">f5f1b97a</text>
+<text x="561.6" y="334" text-anchor="end" transform="rotate(-35 561.6 334)">cbab26b7</text>
+<text x="587.9" y="334" text-anchor="end" transform="rotate(-35 587.9 334)">6fcd680d</text>
+<text x="614.1" y="334" text-anchor="end" transform="rotate(-35 614.1 334)">2573f797</text>
+<text x="640.4" y="334" text-anchor="end" transform="rotate(-35 640.4 334)">8b8362b8</text>
+<text x="666.6" y="334" text-anchor="end" transform="rotate(-35 666.6 334)">dcedef02</text>
+<text x="692.9" y="334" text-anchor="end" transform="rotate(-35 692.9 334)">5764e3dc</text>
+<rect x="70" y="376" width="12" height="12" fill="#1f77b4"/>
+<text x="88" y="386">min-cut baseline</text>
+<rect x="220" y="376" width="12" height="12" fill="#d62728"/>
+<text x="238" y="386">agent</text>
+</svg>

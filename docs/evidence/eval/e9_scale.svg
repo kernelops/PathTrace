@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 400" width="720" height="400" role="img" aria-label="E9: build and search time against account size" font-family="sans-serif" font-size="12">
+<rect width="720" height="400" fill="white"/>
+<text x="360.0" y="24" text-anchor="middle" font-size="15" font-weight="bold">E9: build and search time against account size</text>
+<text x="16" y="185.0" text-anchor="middle" transform="rotate(-90 16 185.0)">seconds</text>
+<line x1="70" y1="320.0" x2="700" y2="320.0" stroke="#e5e7eb"/>
+<text x="64" y="324.0" text-anchor="end">0.09</text>
+<line x1="70" y1="266.0" x2="700" y2="266.0" stroke="#e5e7eb"/>
+<text x="64" y="270.0" text-anchor="end">1.4</text>
+<line x1="70" y1="212.0" x2="700" y2="212.0" stroke="#e5e7eb"/>
+<text x="64" y="216.0" text-anchor="end">21.66</text>
+<line x1="70" y1="158.0" x2="700" y2="158.0" stroke="#e5e7eb"/>
+<text x="64" y="162.0" text-anchor="end">334.45</text>
+<line x1="70" y1="104.0" x2="700" y2="104.0" stroke="#e5e7eb"/>
+<text x="64" y="108.0" text-anchor="end">5,165</text>
+<line x1="70" y1="50.0" x2="700" y2="50.0" stroke="#e5e7eb"/>
+<text x="64" y="54.0" text-anchor="end">79,751</text>
+<line x1="70" y1="50" x2="70" y2="320" stroke="#111"/>
+<line x1="70" y1="320" x2="700" y2="320" stroke="#111"/>
+<text x="70.0" y="336" text-anchor="middle">29</text>
+<text x="144.5" y="336" text-anchor="middle">70</text>
+<text x="172.9" y="336" text-anchor="middle">98</text>
+<text x="232.4" y="336" text-anchor="middle">198</text>
+<text x="289.7" y="336" text-anchor="middle">390</text>
+<text x="348.5" y="336" text-anchor="middle">782</text>
+<text x="367.4" y="336" text-anchor="middle">978</text>
+<text x="563.9" y="336" text-anchor="middle">10,000</text>
+<text x="700.0" y="336" text-anchor="middle">50,000</text>
+<text x="385.0" y="356" text-anchor="middle">nodes in the graph</text>
+<polyline points="70.0,320.0 144.5,295.0 172.9,285.1 232.4,259.3 289.7,233.3 348.5,205.8 367.4,197.0" fill="none" stroke="#1f77b4" stroke-width="2"/>
+<circle cx="70.0" cy="320.0" r="3.5" fill="#1f77b4"><title>measured: 29, 0.09</title></circle>
+<circle cx="144.5" cy="295.0" r="3.5" fill="#1f77b4"><title>measured: 70, 0.32</title></circle>
+<circle cx="172.9" cy="285.1" r="3.5" fill="#1f77b4"><title>measured: 98, 0.53</title></circle>
+<circle cx="232.4" cy="259.3" r="3.5" fill="#1f77b4"><title>measured: 198, 1.97</title></circle>
+<circle cx="289.7" cy="233.3" r="3.5" fill="#1f77b4"><title>measured: 390, 7.34</title></circle>
+<circle cx="348.5" cy="205.8" r="3.5" fill="#1f77b4"><title>measured: 782, 29.7</title></circle>
+<circle cx="367.4" cy="197.0" r="3.5" fill="#1f77b4"><title>measured: 978, 46.41</title></circle>
+<polyline points="367.4,197.0 563.9,110.5 700.0,50.0" fill="none" stroke="#d62728" stroke-width="2" stroke-dasharray="6 4"/>
+<circle cx="367.4" cy="197.0" r="3.5" fill="#d62728"><title>predicted: 978, 46.41</title></circle>
+<circle cx="563.9" cy="110.5" r="3.5" fill="#d62728"><title>predicted: 10,000, 3,719</title></circle>
+<circle cx="700.0" cy="50.0" r="3.5" fill="#d62728"><title>predicted: 50,000, 79,751</title></circle>
+<rect x="70" y="376" width="12" height="12" fill="#1f77b4"/>
+<text x="88" y="386">measured</text>
+<rect x="220" y="376" width="12" height="12" fill="#d62728"/>
+<text x="238" y="386">predicted</text>
+</svg>

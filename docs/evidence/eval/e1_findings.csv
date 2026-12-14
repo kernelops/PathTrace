@@ -1,0 +1,9 @@
+finding,found,status,resources
+C05:pt-public-assets-suffix,True,found,arn:aws:s3:::pt-public-assets-suffix
+C06:pt-public-assets-suffix,True,found,arn:aws:s3:::pt-public-assets-suffix
+C08:sg-web,True,found,arn:aws:ec2:us-east-1:111122223333:security-group/sg-web
+C14:url-fn,True,found,arn:aws:lambda:us-east-1:111122223333:function:url-fn
+C15,True,found,arn:aws:apigateway:us-east-1::/apis/a1/routes/r1
+C16:i-web,True,found,arn:aws:ec2:us-east-1:111122223333:instance/i-web
+C17:snap-0p10,True,found,arn:aws:ec2:us-east-1::snapshot/snap-0p10
+C22:partner-role,True,found,arn:aws:iam::111122223333:role/pathtrace/partner-role

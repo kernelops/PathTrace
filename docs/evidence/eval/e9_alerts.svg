@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 400" width="720" height="400" role="img" aria-label="E9: share of the top 10 alerts on a real path" font-family="sans-serif" font-size="12">
+<rect width="720" height="400" fill="white"/>
+<text x="360.0" y="24" text-anchor="middle" font-size="15" font-weight="bold">E9: share of the top 10 alerts on a real path</text>
+<text x="16" y="185.0" text-anchor="middle" transform="rotate(-90 16 185.0)">share on a path</text>
+<line x1="70" y1="320.0" x2="700" y2="320.0" stroke="#e5e7eb"/>
+<text x="64" y="324.0" text-anchor="end">0</text>
+<line x1="70" y1="266.0" x2="700" y2="266.0" stroke="#e5e7eb"/>
+<text x="64" y="270.0" text-anchor="end">0.2</text>
+<line x1="70" y1="212.0" x2="700" y2="212.0" stroke="#e5e7eb"/>
+<text x="64" y="216.0" text-anchor="end">0.4</text>
+<line x1="70" y1="158.0" x2="700" y2="158.0" stroke="#e5e7eb"/>
+<text x="64" y="162.0" text-anchor="end">0.6</text>
+<line x1="70" y1="104.0" x2="700" y2="104.0" stroke="#e5e7eb"/>
+<text x="64" y="108.0" text-anchor="end">0.8</text>
+<line x1="70" y1="50.0" x2="700" y2="50.0" stroke="#e5e7eb"/>
+<text x="64" y="54.0" text-anchor="end">1</text>
+<line x1="70" y1="50" x2="70" y2="320" stroke="#111"/>
+<line x1="70" y1="320" x2="700" y2="320" stroke="#111"/>
+<rect x="91.0" y="309.6" width="168.0" height="10.4" fill="#1f77b4"><title>raw severity (expected): 0.04</title></rect>
+<rect x="301.0" y="293.0" width="168.0" height="27.0" fill="#1f77b4"><title>raw severity (time tie-break): 0.1</title></rect>
+<rect x="511.0" y="266.0" width="168.0" height="54.0" fill="#1f77b4"><title>path-aware: 0.2</title></rect>
+<text x="181.0" y="334" text-anchor="end" transform="rotate(-35 181.0 334)">raw severity …</text>
+<text x="391.0" y="334" text-anchor="end" transform="rotate(-35 391.0 334)">raw severity …</text>
+<text x="601.0" y="334" text-anchor="end" transform="rotate(-35 601.0 334)">path-aware</text>
+</svg>
