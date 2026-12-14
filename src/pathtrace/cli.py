@@ -308,6 +308,169 @@ def _rules_compile(args: argparse.Namespace) -> int:
     return 0
 
 
+def _paths_for(args: argparse.Namespace) -> tuple[Any, dict[str, Any]] | None:
+    """Snapshot to graph and paths for the correlation commands. Prints why and returns None on failure."""
+    from pydantic import ValidationError
+
+    from pathtrace.normalise import load_snapshot
+
+    try:
+        snapshot = load_snapshot(args.source)
+    except (OSError, ValidationError, ValueError) as exc:
+        print(f"pathtrace: error: {_printable(str(exc))}", file=sys.stderr)
+        return None
+    found = _attack_paths(snapshot, args)
+    if "skipped" in found:
+        print(f"pathtrace: error: no attack paths ({_printable(found['skipped'])})", file=sys.stderr)
+        return None
+    return snapshot, found
+
+
+def _index(args: argparse.Namespace) -> int:
+    """Write the path index the response plane's Correlate step reads (the PATH# items)."""
+    from pathtrace.correlate.index import PathIndex
+
+    built = _paths_for(args)
+    if built is None:
+        return 2
+    _, found = built
+    index = PathIndex.from_graph(found["paths"], found["graph"])
+    with open(args.out, "w", encoding="utf-8", newline="\n") as handle:
+        json.dump(index.to_dict(), handle, indent=2)
+        handle.write("\n")
+    print(f"Wrote {len(index.paths)} paths and {len(index.nodes)} nodes to {args.out}")
+    return 0
+
+
+def _otx_client(args: argparse.Namespace) -> Any:
+    import os
+
+    from pathtrace.enrich.cache import SqliteOtxCache
+    from pathtrace.enrich.ipfilter import AwsRanges
+    from pathtrace.enrich.otx import OtxClient
+
+    aws = AwsRanges.load(args.aws_ranges) if args.aws_ranges else None
+    cache = SqliteOtxCache(args.otx_cache or ":memory:")
+    if args.otx_fixtures:
+        return OtxClient(cache, fixtures=args.otx_fixtures, aws=aws)
+    key = os.environ.get(args.otx_key_env) if args.otx_key_env else None
+    return OtxClient(cache, api_key=key, aws=aws)
+
+
+def _correlate(args: argparse.Namespace) -> int:
+    """Run the detection rules, enrich with OTX, join alerts to attack paths and re-score them."""
+    from pydantic import ValidationError
+
+    from pathtrace.correlate.index import PathIndex
+    from pathtrace.correlate.join import correlate_all
+    from pathtrace.correlate.rescore import band, rescore
+    from pathtrace.correlate.sessions import stitch, tactic_map
+    from pathtrace.detect import compiler
+    from pathtrace.detect.context import Context
+    from pathtrace.detect.offline import OfflineEngine
+    from pathtrace.detect.rules import load_rules
+    from pathtrace.normalise import NormaliseError
+
+    built = _paths_for(args)
+    if built is None:
+        return 2
+    _, found = built
+    try:
+        rules = load_rules(Path(args.rules) if args.rules else None)
+        context = Context()
+        if args.context:
+            with open(args.context, encoding="utf-8") as handle:
+                context = Context.from_dict(json.load(handle))
+        events = _read_events(args.events)
+        client = _otx_client(args)
+    except (OSError, ValueError, KeyError, TypeError, ValidationError, NormaliseError) as exc:
+        print(f"pathtrace: error: {_printable(str(exc))}", file=sys.stderr)
+        return 2
+
+    detection = OfflineEngine(rules, context).run(events)
+    alerts = [client.enrich(a, events) for a in detection.alerts]
+    index = PathIndex.from_graph(found["paths"], found["graph"])
+    correlated = correlate_all(alerts, events, index)
+    before = {p.path_id: p for p in found["paths"]}
+    after = rescore(found["paths"], [c.alert for c in correlated])
+    changed = [p for p in after if p.score != before[p.path_id].score]
+    tactics = tactic_map(events, compiler.compile_rules(rules), context, [c.alert for c in correlated])
+    sessions = stitch(events, tactics=tactics, alerts=[c.alert for c in correlated], index=index)
+
+    if args.format == "json":
+        document = {
+            "events": len(events),
+            "otx_mode": client.mode,
+            "otx_errors": client.errors,
+            "alerts": [
+                c.alert.model_dump(mode="json") | {"original_severity": c.original_severity.value}
+                for c in correlated
+            ],
+            "paths": [
+                {"path_id": p.path_id, "score_before": before[p.path_id].score, "score": p.score}
+                | {"factors": p.factors.model_dump()}
+                for p in after
+            ],
+            "skipped": [{"rule_id": s.rule_id, "reason": s.reason} for s in detection.skipped],
+            "sessions": [
+                {
+                    "id": s.id,
+                    "principal": s.principal,
+                    "start": s.start.isoformat(),
+                    "end": s.end.isoformat(),
+                    "tactics": s.tactics,
+                    "source_ips": s.source_ips,
+                    "edges": [e.model_dump() for e in s.edges_walked],
+                    "steps": len(s.steps),
+                }
+                for s in sessions
+            ],
+        }
+        print(json.dumps(document, indent=2))
+        return 0
+
+    print(
+        f"{len(events)} events, {len(correlated)} alerts, {len(index.paths)} attack paths "
+        f"(OTX: {client.mode})"
+    )
+    for c in correlated:
+        a = c.alert
+        who = a.actor.session_issuer or a.actor.arn or a.actor.type
+        raised = f" (raised from {c.original_severity.value})" if c.raised else ""
+        print(f"  {a.severity.value:<8} {a.rule_id}  {a.attack_technique:<10} {_printable(str(who))}{raised}")
+        for link in a.path_links:
+            edge = f" {link.edge.src} -> {link.edge.dst} [{link.edge.type}]" if link.edge else ""
+            print(f"        {link.relation:<13} {link.path_id or '-'}{_printable(edge)}")
+        if a.otx is not None:
+            print(f"        OTX {a.otx.ip}: {a.otx.pulses} pulses")
+    if detection.skipped:
+        print("\nNot run (the context file lacks what these rules need):")
+        for skip in detection.skipped:
+            print(f"  {skip.rule_id}  {_printable(skip.reason)}")
+    if changed:
+        print("\nRe-scored paths:")
+        for p in changed:
+            old = before[p.path_id]
+            print(
+                f"  {p.path_id}  {old.score:.1f} {band(old.score).value} -> "
+                f"{p.score:.1f} {band(p.score).value}"
+                f"  (T {p.factors.T:.3f}, O {p.factors.O:.0f})"
+            )
+    if sessions:
+        print("\nSessions:")
+        for s in sessions:
+            walked = ", ".join(f"{e.src} -> {e.dst}" for e in s.edges_walked) or "none"
+            print(f"  {s.id}  {_printable(s.principal)}  {len(s.steps)} events  {s.start.isoformat()}")
+            print(
+                f"        tactics: {', '.join(s.tactics) or 'unknown'}  "
+                f"from: {', '.join(s.source_ips) or '-'}"
+            )
+            print(f"        path edges used: {_printable(walked)}")
+    for error in client.errors:
+        print(f"  note: {_printable(error)}", file=sys.stderr)
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="pathtrace", description=about)
     parser.add_argument("--version", action="version", version="pathtrace 0.1.0")
@@ -398,6 +561,44 @@ def build_parser() -> argparse.ArgumentParser:
         "--check", action="store_true", help="exit 1 if the output file is not what the rules compile to"
     )
     compile_.set_defaults(handler=_rules_compile)
+    index = commands.add_parser(
+        "index", help="write the attack-path index the response plane joins alerts against"
+    )
+    index.add_argument("--from", dest="source", required=True, metavar="FILE", help="snapshot JSON file")
+    index.add_argument("--out", required=True, metavar="FILE", help="index file to write")
+    index.add_argument("--assumed-breach", metavar="FILE", help="identities to start from as if leaked")
+    index.set_defaults(handler=_index, no_paths=False)
+
+    correlate = commands.add_parser(
+        "correlate", help="detect, enrich with OTX, join alerts to attack paths and re-score them (offline)"
+    )
+    correlate.add_argument("--from", dest="source", required=True, metavar="FILE", help="snapshot JSON file")
+    correlate.add_argument(
+        "--events", nargs="+", required=True, metavar="FILE", help="CloudTrail or EventBridge JSON files"
+    )
+    correlate.add_argument("--context", metavar="FILE", help="account facts the detection rules need")
+    correlate.add_argument("--rules", metavar="DIR", help="rule files (default: rules/detections)")
+    correlate.add_argument("--assumed-breach", metavar="FILE", help="identities to start from as if leaked")
+    otx = correlate.add_mutually_exclusive_group()
+    otx.add_argument(
+        "--otx-fixtures",
+        metavar="DIR",
+        help="answer OTX lookups from recorded responses (data/fixtures/otx); no network",
+    )
+    otx.add_argument(
+        "--otx-key-env",
+        metavar="VAR",
+        help="look addresses up live, with the API key read from this environment variable",
+    )
+    correlate.add_argument(
+        "--otx-cache", metavar="FILE", help="SQLite file that caches live lookups for 24 h"
+    )
+    correlate.add_argument(
+        "--aws-ranges", metavar="FILE", help="AWS ip-ranges.json: addresses inside it are not looked up"
+    )
+    correlate.add_argument("--format", choices=("text", "json"), default="text")
+    correlate.set_defaults(handler=_correlate, no_paths=False)
+
     return parser
 
 

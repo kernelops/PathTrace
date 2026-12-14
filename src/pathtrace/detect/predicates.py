@@ -187,7 +187,7 @@ _NOT_PUBLIC = tuple(
 )  # fmt: skip
 
 
-def _is_public_ip(text: str | None) -> bool:
+def is_public_ip(text: str | None) -> bool:
     if not _is_ip(text):
         return False
     address = ipaddress.ip_address(text or "")
@@ -450,7 +450,7 @@ def root_or_no_mfa_login(event: Event, ctx: Context) -> bool:
 def otx_listed_address(event: Event, ctx: Context) -> bool:
     """D10: a sign-in or API call comes from a public address that OTX lists in at least one pulse."""
     ip = str(event.src_ip) if event.src_ip else None
-    return _is_public_ip(ip) and (ctx.otx_pulses or {}).get(str(ip), 0) >= 1
+    return is_public_ip(ip) and (ctx.otx_pulses or {}).get(str(ip), 0) >= 1
 
 
 _INSTANCE_SESSION = re.compile(r":assumed-role/[^/]+/(i-[0-9a-f]{8,17})$")

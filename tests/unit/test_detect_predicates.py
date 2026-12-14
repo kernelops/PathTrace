@@ -5,7 +5,7 @@ import json
 import pytest
 
 from pathtrace.detect.context import Context, MissingContext
-from pathtrace.detect.predicates import REGISTRY, _is_public_ip, _lambda_operation, resolve
+from pathtrace.detect.predicates import REGISTRY, _lambda_operation, is_public_ip, resolve
 from pathtrace.normalise import to_event
 from tests.unit.detect_cases import (
     ACCOUNT,
@@ -496,7 +496,7 @@ def test_otx_lists_only_count_for_public_addresses():
     ],
 )
 def test_which_addresses_count_as_public(address, public):
-    assert _is_public_ip(address) is public
+    assert is_public_ip(address) is public
 
 
 def test_instance_credentials_used_from_somewhere_else():
