@@ -18,3 +18,8 @@ def planted_label(tags: Any) -> str | None:
     """The answer-key label on a resource (for example "P1" or "D3"), or None. For scoring only."""
     value = tags_dict(tags).get(_TAG) if not isinstance(tags, Mapping) else tags.get(_TAG)
     return str(value) if value else None
+
+
+def is_answer_key(name: Any) -> bool:
+    """Is this tag key the answer key? For hiding it from a model, never for deciding anything."""
+    return name == _TAG

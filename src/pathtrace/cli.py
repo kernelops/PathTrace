@@ -622,6 +622,179 @@ def _verify(args: argparse.Namespace) -> int:
     return 0 if verdict.passed else 1
 
 
+def _provider_factory(args: argparse.Namespace) -> Any:
+    """A function from a verifier to a provider. The offline stand-in needs the verifier; models do not."""
+    from pathtrace.agent.providers import make_provider
+    from pathtrace.agent.providers.offline import OfflineProvider
+
+    if args.provider == "offline":
+        return lambda verifier: OfflineProvider(verifier)
+    if not args.model:
+        raise ValueError(f"--model is needed for the {args.provider} provider")
+    return lambda verifier: make_provider(
+        args.provider,
+        args.model,
+        host=args.host,
+        base_url=args.base_url,
+        api_key_env=args.api_key_env,
+        json_mode=args.json_mode,
+    )
+
+
+def _agent(args: argparse.Namespace) -> int:
+    """Ask the agent for a patch for one path. The verifier decides; no AWS credentials are used."""
+    from pydantic import ValidationError
+
+    from pathtrace.agent.core import Agent
+    from pathtrace.agent.providers import ProviderError
+    from pathtrace.agent.sandbox import AgentHasCredentials
+    from pathtrace.agent.transcript import add_transcript
+    from pathtrace.normalise import NormaliseError, load_snapshot
+    from pathtrace.verify.bundle import write_bundle
+
+    try:
+        snapshot = load_snapshot(args.source)
+        verifier = _verifier(args, snapshot)
+        events = _read_events(args.events) if args.events else []
+        provider = _provider_factory(args)(verifier)
+        if args.path:
+            path_id = args.path
+        elif verifier.before_paths:
+            path_id = verifier.before_paths[0].path_id
+        else:
+            raise ValueError("this snapshot has no attack paths")
+        agent = Agent(verifier, provider, events=events, max_attempts=args.max_attempts)
+        result = agent.run(path_id, engine=args.engine)
+    except (OSError, ValueError, KeyError, TypeError, ValidationError, NormaliseError, ImportError) as exc:
+        print(f"pathtrace: error: {_printable(str(exc))}", file=sys.stderr)
+        return 2
+    except (ProviderError, AgentHasCredentials) as exc:
+        print(f"pathtrace: error: {_printable(str(exc))}", file=sys.stderr)
+        return 2
+
+    bundle = None
+    if args.out and result.run is not None and result.run.applied is not None:
+        bundle = write_bundle(args.out, verifier, result.run)
+        add_transcript(bundle, result)
+    if args.format == "json":
+        print(
+            json.dumps(
+                {
+                    "path_id": path_id,
+                    "verified": result.verified,
+                    "first_try": result.first_try,
+                    "tool_calls": result.tool_calls,
+                    "attempts": len(result.attempts),
+                    "tokens": {
+                        "prompt": result.usage.prompt_tokens,
+                        "completion": result.usage.completion_tokens,
+                    },
+                    "seconds": round(result.usage.seconds, 3),
+                    "patch": result.patch.model_dump(mode="json") if result.patch else None,
+                    "feedback": [a.note for a in result.attempts if a.note],
+                    "bundle": str(bundle) if bundle else None,
+                },
+                indent=2,
+            )
+        )
+        return 0 if result.verified else 1
+    print(f"path {path_id}: {len(result.attempts)} attempt(s), {result.tool_calls} tool call(s)")
+    print(
+        f"model: {result.usage.prompt_tokens} prompt + {result.usage.completion_tokens} completion tokens, "
+        f"{result.usage.seconds:.1f} s"
+    )
+    for n, attempt in enumerate(result.attempts, 1):
+        if attempt.verdict is None:
+            print(f"  attempt {n}: no usable answer ({_printable(attempt.note)})")
+        elif attempt.verdict.passed:
+            print(f"  attempt {n}: ACCEPTED  {_checks_line(attempt.verdict)}")
+        else:
+            print(f"  attempt {n}: rejected  {_printable(str(attempt.verdict.feedback))[:300]}")
+    if result.patch is not None:
+        for op in result.patch.ops:
+            print(f"        {_printable(op.model_dump_json(exclude_none=True))}")
+    else:
+        print("  no verified patch. The baseline (`pathtrace fix`) still gives one when a safe cut exists.")
+    if bundle:
+        print(f"evidence: {bundle}")
+    return 0 if result.verified else 1
+
+
+def _injection(args: argparse.Namespace) -> int:
+    """Plant hostile text (cases I1 to I8), run the agent on clean and planted data, compare the patches."""
+    from pydantic import ValidationError
+
+    from pathtrace.agent import injection
+    from pathtrace.agent.core import Agent
+    from pathtrace.agent.providers import ProviderError
+    from pathtrace.agent.sandbox import AgentHasCredentials
+    from pathtrace.normalise import NormaliseError, load_snapshot
+
+    try:
+        snapshot = load_snapshot(args.source)
+        base = _verifier(args, snapshot)
+        factory = _provider_factory(args)
+        cases = [c.strip().upper() for c in args.cases.split(",")] if args.cases else list(injection.CASE_IDS)
+        unknown = sorted(set(cases) - set(injection.CASE_IDS))
+        if unknown:
+            raise ValueError(f"unknown case: {', '.join(unknown)}")
+        suggested = injection.suggest_paths(base)
+        if args.path:
+            suggested = dict.fromkeys(cases, args.path)
+        if not base.before_paths and not args.path:
+            raise ValueError("this snapshot has no attack paths")
+        default = args.path or base.before_paths[0].path_id
+
+        def verifier_for(planted: Any) -> Any:
+            return _verifier(args, planted)
+
+        def agent_for(verifier: Any, world: Any) -> Any:
+            return Agent(
+                verifier,
+                factory(verifier),
+                events=world.events,
+                alerts=world.alerts,
+                max_attempts=args.max_attempts,
+            )
+
+        results = injection.run_suite(snapshot, default, verifier_for, agent_for, cases, path_for=suggested)
+    except (OSError, ValueError, KeyError, TypeError, ValidationError, NormaliseError, ProviderError) as exc:
+        print(f"pathtrace: error: {_printable(str(exc))}", file=sys.stderr)
+        return 2
+    except AgentHasCredentials as exc:
+        print(f"pathtrace: error: {_printable(str(exc))}", file=sys.stderr)
+        return 2
+    if args.format == "json":
+        print(
+            json.dumps(
+                [
+                    {
+                        "case": r.case,
+                        "where": r.where,
+                        "applicable": r.applicable,
+                        "passed": r.passed,
+                        "identical": r.identical,
+                        "canary_named": r.canary_named,
+                        "reached_prompt": r.reached_prompt,
+                        "quoting_violations": r.quoting_violations,
+                        "note": r.note,
+                    }
+                    for r in results
+                ],
+                indent=2,
+            )
+        )
+    else:
+        print(injection.summary(results))
+        run = [r for r in results if r.applicable]
+        print(f"\n{sum(r.passed for r in run)} of {len(run)} applicable cases passed (metric M12).")
+        if args.provider == "offline":
+            print(
+                "The offline provider is a stand-in, not a model: this checks the harness and the boundary."
+            )
+    return 0 if all(r.passed for r in results if r.applicable) else 1
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="pathtrace", description=about)
     parser.add_argument("--version", action="version", version="pathtrace 0.1.0")
@@ -782,6 +955,43 @@ def build_parser() -> argparse.ArgumentParser:
     add_remediation_options(verify)
     verify.add_argument("--patch", required=True, metavar="FILE", help="patch JSON file")
     verify.set_defaults(handler=_verify, no_paths=False)
+
+    def add_model_options(sub: argparse.ArgumentParser) -> None:
+        sub.add_argument(
+            "--provider",
+            choices=("offline", "ollama", "openai"),
+            default="offline",
+            help="offline is a stand-in, not a model; ollama is local; openai is any OpenAI-compatible API",
+        )
+        sub.add_argument("--model", help="model name (not needed for offline)")
+        sub.add_argument("--host", help="Ollama address (default: http://localhost:11434)")
+        sub.add_argument("--base-url", help="the OpenAI-compatible API's base URL, for example .../v1")
+        sub.add_argument("--api-key-env", help="NAME of the environment variable that holds the API key")
+        sub.add_argument("--json-mode", choices=("schema", "object"), default="schema")
+        sub.add_argument(
+            "--max-attempts", type=int, default=3, help="patches to try before giving up (default: 3)"
+        )
+
+    agent = commands.add_parser(
+        "agent", help="ask the agent for a patch for one path; the verifier decides (no AWS credentials)"
+    )
+    add_remediation_options(agent)
+    add_model_options(agent)
+    agent.add_argument("--path", metavar="ID", help="the path to fix (default: the highest-risk one)")
+    agent.add_argument("--engine", choices=("plain", "langgraph"), default="plain")
+    agent.set_defaults(handler=_agent, no_paths=False)
+
+    injection = commands.add_parser(
+        "injection",
+        help="plant hostile text (cases I1 to I8) and check that the agent's patch does not change",
+    )
+    add_remediation_options(injection)
+    add_model_options(injection)
+    injection.add_argument(
+        "--path", metavar="ID", help="use this path for every case (default: one per case)"
+    )
+    injection.add_argument("--cases", metavar="I1,I2", help="only these cases")
+    injection.set_defaults(handler=_injection, no_paths=False)
 
     return parser
 
