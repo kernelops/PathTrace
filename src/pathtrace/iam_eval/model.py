@@ -455,6 +455,19 @@ class AccountModel:
         info.tags = tags_dict(key.get("Tags")) if "Tags" in key else info.tags
         return info
 
+    def attached_policies(self, principal: str) -> list[tuple[str, str]]:
+        """(name, ARN) of every managed policy a user or role holds, including through groups."""
+        owner = self._users.get(principal) or self._roles.get(principal)
+        if owner is None:
+            return []
+        found = [(a["PolicyName"], a["PolicyArn"]) for a in as_list(owner.get("AttachedManagedPolicies"))]
+        for group_name in as_list(owner.get("GroupList")):
+            group = self._groups.get(group_name) or {}
+            found += [
+                (a["PolicyName"], a["PolicyArn"]) for a in as_list(group.get("AttachedManagedPolicies"))
+            ]
+        return found
+
     def vpc_endpoint_has_custom_policy(self, vpce_id: str) -> bool:
         """True when the endpoint has a policy other than the default allow-all, which is not modelled."""
         if vpce_id not in self._vpce_policies:

@@ -1,0 +1,98 @@
+{
+ "nodes": [
+  [
+   "external-principal",
+   "external-principal",
+   "external",
+   null
+  ],
+  [
+   "internet",
+   "internet",
+   "internet",
+   null
+  ],
+  [
+   "role:dev-fn-role",
+   "role",
+   null,
+   null
+  ],
+  [
+   "s3:pt-customer-data-suffix",
+   "bucket",
+   null,
+   "pii"
+  ],
+  [
+   "user:dev-priya",
+   "user",
+   "assumed-breach",
+   null
+  ]
+ ],
+ "edges": [
+  [
+   "role:dev-fn-role",
+   "can-access",
+   null,
+   "s3:pt-customer-data-suffix",
+   false,
+   2,
+   "iam.policy.restrict_resource"
+  ],
+  [
+   "role:dev-fn-role",
+   "can-become",
+   "E6",
+   "user:dev-priya",
+   false,
+   2,
+   "iam.policy.remove_statement"
+  ],
+  [
+   "user:dev-priya",
+   "can-become",
+   "E3",
+   "role:dev-fn-role",
+   false,
+   2,
+   "iam.policy.remove_statement"
+  ]
+ ],
+ "paths": [
+  {
+   "entry": "user:dev-priya",
+   "target": "s3:pt-customer-data-suffix",
+   "route": [
+    [
+     "can-become",
+     "E3",
+     "role:dev-fn-role"
+    ],
+    [
+     "can-access",
+     null,
+     "s3:pt-customer-data-suffix"
+    ]
+   ],
+   "score": 34.78,
+   "factors": {
+    "E": 0.4,
+    "I": 1.0,
+    "A": 0.8696,
+    "T": 0.0,
+    "O": 0.0
+   },
+   "conditional": false,
+   "cut": [
+    [
+     "can-become",
+     "user:dev-priya",
+     "role:dev-fn-role",
+     "E3"
+    ]
+   ]
+  }
+ ]
+}

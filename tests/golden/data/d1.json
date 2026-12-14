@@ -1,0 +1,24 @@
+{
+ "nodes": [
+  [
+   "external-principal",
+   "external-principal",
+   "external",
+   null
+  ],
+  [
+   "internet",
+   "internet",
+   "internet",
+   null
+  ],
+  [
+   "s3:pt-customer-data-suffix",
+   "bucket",
+   null,
+   "pii"
+  ]
+ ],
+ "edges": [],
+ "paths": []
+}

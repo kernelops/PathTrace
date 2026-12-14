@@ -20,8 +20,56 @@ def _printable(text: str) -> str:
     return "".join(c if c.isprintable() else "?" for c in text)
 
 
+DEFAULT_BREACH_FILE = "labs/assumed_breach.yaml"
+
+
+def _attack_paths(snapshot: Any, args: argparse.Namespace) -> dict[str, Any]:
+    """Build the graph and find attack paths. Returns what to print; never raises for missing data."""
+    import os
+
+    from pathtrace.paths import AttackPathEngine, load_assumed_breach
+
+    if args.no_paths:
+        return {"skipped": "turned off with --no-paths"}
+    breach_file = args.assumed_breach or (
+        DEFAULT_BREACH_FILE if os.path.exists(DEFAULT_BREACH_FILE) else None
+    )
+    try:
+        names = load_assumed_breach(breach_file) if breach_file else []
+        engine = AttackPathEngine(assumed_breach=names)
+        graph = engine.build(snapshot)
+        paths = engine.find_paths(graph)
+    except (OSError, ValueError) as exc:
+        return {"skipped": _printable(str(exc))}
+    return {"graph": graph, "paths": paths, "warnings": engine.warnings, "assumed_breach_file": breach_file}
+
+
+def _print_paths(found: dict[str, Any]) -> None:
+    from pathtrace.paths import score
+
+    if "skipped" in found:
+        print(f"\nAttack paths: skipped ({found['skipped']})")
+        return
+    graph, paths = found["graph"], found["paths"]
+    print(
+        f"\nAttack paths: {len(paths)} found in a graph of {len(graph.nodes)} nodes, {len(graph.edges)} edges"
+    )
+    for path in paths[:10]:
+        label = score.band(path.score).value + (", conditional" if path.conditional else "")
+        cut = ", ".join(
+            f"{c.type} {c.src} -> {c.dst}" + (f" [{c.key}]" if c.key else "") for c in path.best_cut
+        )
+        route = f"{path.entry} -> {path.target} ({len(path.edges)} hops)"
+        print(f"  {path.score:5.1f} {label:<9} {path.path_id}  {route}")
+        print(f"        fix: {_printable(cut) if cut else 'no edge on this path can be removed'}")
+    if len(paths) > 10:
+        print(f"  ... and {len(paths) - 10} more (use --format json for all)")
+    for warning in found["warnings"]:
+        print(f"  note: {_printable(warning)}")
+
+
 def _scan(args: argparse.Namespace) -> int:
-    """Run the posture checks on a saved snapshot. Later phases add the graph and path steps."""
+    """Run the posture checks and the attack-path analysis on a saved snapshot."""
     from pydantic import ValidationError
 
     from pathtrace.normalise import load_snapshot
@@ -36,6 +84,7 @@ def _scan(args: argparse.Namespace) -> int:
         print(f"pathtrace: error: {_printable(str(exc))}", file=sys.stderr)
         return 2
 
+    found = _attack_paths(snapshot, args)
     previous_id = scan_id = diff = None
     if args.db:
         with FindingsStore(args.db) as store:
@@ -59,6 +108,17 @@ def _scan(args: argparse.Namespace) -> int:
                 name: [[f.check_id, f.resource_arn] for f in getattr(diff, name)]
                 for name in ("new", "fixed", "unchanged", "not_assessed")
             }
+        if "skipped" in found:
+            document["attack_paths"] = {"skipped": found["skipped"]}
+        else:
+            document["attack_paths"] = {
+                "warnings": found["warnings"],
+                "paths": [
+                    p.model_dump(mode="json", exclude={"edges"})
+                    | {"route": [[e.type, e.key, e.dst] for e in p.edges]}
+                    for p in found["paths"]
+                ],
+            }
         print(json.dumps(document, indent=2))
         return 0
 
@@ -77,6 +137,7 @@ def _scan(args: argparse.Namespace) -> int:
         print("\nSkipped (the snapshot lacks the data these checks need):")
         for s in result.skipped:
             print(f"  {s.check_id}  {_printable(s.reason)}")
+    _print_paths(found)
     if diff is not None:
         print(
             f"\nAgainst scan {previous_id}: {len(diff.new)} new, {len(diff.fixed)} fixed, "
@@ -176,6 +237,14 @@ def build_parser() -> argparse.ArgumentParser:
     )
     scan.add_argument("--only", metavar="C08,C09", help="run only these checks")
     scan.add_argument("--format", choices=("text", "json"), default="text")
+    scan.add_argument(
+        "--assumed-breach",
+        metavar="FILE",
+        help=f"identities to start from as if leaked (default: {DEFAULT_BREACH_FILE})",
+    )
+    scan.add_argument(
+        "--no-paths", action="store_true", help="posture checks only: skip the graph and attack paths"
+    )
     scan.set_defaults(handler=_scan)
 
     probes = commands.add_parser(

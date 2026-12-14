@@ -1,0 +1,123 @@
+{
+ "nodes": [
+  [
+   "ec2:web-server",
+   "instance",
+   null,
+   null
+  ],
+  [
+   "external-principal",
+   "external-principal",
+   "external",
+   null
+  ],
+  [
+   "internet",
+   "internet",
+   "internet",
+   null
+  ],
+  [
+   "role:web-role",
+   "role",
+   null,
+   null
+  ],
+  [
+   "s3:pt-customer-data-suffix",
+   "bucket",
+   null,
+   "pii"
+  ],
+  [
+   "sg:pt-web",
+   "security-group",
+   null,
+   null
+  ]
+ ],
+ "edges": [
+  [
+   "ec2:web-server",
+   "uses",
+   null,
+   "role:web-role",
+   false,
+   null,
+   null
+  ],
+  [
+   "internet",
+   "reaches",
+   "tcp/22",
+   "sg:pt-web",
+   false,
+   1,
+   "sg.revoke_ingress"
+  ],
+  [
+   "role:web-role",
+   "can-access",
+   null,
+   "s3:pt-customer-data-suffix",
+   false,
+   2,
+   "iam.policy.restrict_resource"
+  ],
+  [
+   "sg:pt-web",
+   "attached-to",
+   "shell",
+   "ec2:web-server",
+   false,
+   null,
+   null
+  ]
+ ],
+ "paths": [
+  {
+   "entry": "internet",
+   "target": "s3:pt-customer-data-suffix",
+   "route": [
+    [
+     "reaches",
+     "tcp/22",
+     "sg:pt-web"
+    ],
+    [
+     "attached-to",
+     "shell",
+     "ec2:web-server"
+    ],
+    [
+     "uses",
+     null,
+     "role:web-role"
+    ],
+    [
+     "can-access",
+     null,
+     "s3:pt-customer-data-suffix"
+    ]
+   ],
+   "score": 43.45,
+   "factors": {
+    "E": 1.0,
+    "I": 0.9,
+    "A": 0.4828,
+    "T": 0.0,
+    "O": 0.0
+   },
+   "conditional": false,
+   "cut": [
+    [
+     "reaches",
+     "internet",
+     "sg:pt-web",
+     "tcp/22"
+    ]
+   ]
+  }
+ ]
+}

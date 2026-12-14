@@ -82,11 +82,19 @@ class IamEvaluator:
     """Implements `pathtrace.interfaces.Evaluator`, and adds `explain` and `allows`."""
 
     def __init__(
-        self, source: Snapshot | Mapping[str, Any], defaults: Mapping[str, Any] | None = None
+        self,
+        source: Snapshot | Mapping[str, Any],
+        defaults: Mapping[str, Any] | None = None,
+        *,
+        external_callers_allow: bool = False,
     ) -> None:
+        """`external_callers_allow=True` treats a caller from another account as one whose own account allows
+        the request. The path engine sets it for its outside-attacker entry, who controls that account.
+        """
         services = source.services if isinstance(source, Snapshot) else source
         self.model = AccountModel(services)
         self.defaults = {**DEFAULT_CONTEXT, **(defaults or {})}
+        self.external_callers_allow = external_callers_allow
 
     # ---------- public API ----------
 
@@ -113,11 +121,15 @@ class IamEvaluator:
         ctx: Mapping[str, Any] | None = None,
         *,
         use_resource_policy: bool = True,
+        grant_identity: bool = False,
     ) -> Verdict:
         """Decide and say why. With `use_resource_policy=False` only identity policies and the boundary count.
 
         That is how the simulator answers when it is not given a resource policy, and the cross-check
         uses it to compare like with like.
+
+        `grant_identity=True` answers "what if this principal's identity policies allowed everything?",
+        keeping its boundary, its explicit denies and the resource policy. Escalation rules E1 and E2 use it.
         """
         caller = self._caller(principal)
         if caller is None:
@@ -167,6 +179,8 @@ class IamEvaluator:
             id_allow = tri_any((id_allow, Tri.MAYBE))
             deny_maybe = Tri.MAYBE
             unresolved.extend(f"policy not in the snapshot: {p}" for p in caller.unresolved_policies)
+        if grant_identity:
+            id_allow = Tri.YES
         if caller.kind == "root":  # the account root user is not limited by identity-based policies
             id_allow, boundary_allow = Tri.YES, Tri.YES
         identity_grant = tri_all((id_allow, boundary_allow))
@@ -235,7 +249,7 @@ class IamEvaluator:
             deny_maybe = Tri.MAYBE
 
         # ---- 4. cross-account callers need their own account to allow as well ----
-        if caller.kind == "external" and allow is not Tri.NO:
+        if caller.kind == "external" and allow is not Tri.NO and not self.external_callers_allow:
             unresolved.append("the caller's own account policies are not in the snapshot")
             allow = Tri.MAYBE
 

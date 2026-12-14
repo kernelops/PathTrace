@@ -1,0 +1,19 @@
+# Identities whose credentials the path engine assumes have leaked, so it starts a search from each one.
+# This is how the escalation paths P6 to P9 and P11 become paths: the attacker begins as a low-privilege
+# insider or a stolen key, not on the internet. See build.md Phase 4, step 4.
+#
+# Give a name, an ARN, or a graph node id such as `user:dev-priya`. A name that is not in the snapshot is
+# ignored with a warning, so one file can serve vuln, clean and nearmiss.
+#
+# Phase S4 (Suneesh). Nishant owns the lab, so correct these names if the Terraform uses others.
+assumed_breach:
+  - dev-priya # P6: iam:PassRole + lambda:CreateFunction to an admin-capable role
+  - ci-bot # P7: iam:CreatePolicyVersion on its own policy
+  - contractor # P8: iam:UpdateAssumeRolePolicy on admin-role
+  - intern-role # P9: intern-role -> analyst-role -> data-role
+  - support-user # P11: ssm:SendCommand to an instance with a powerful role
+  # Decoy identities (D2 to D6) go here once the lab names them, so the near-miss lab proves they are blocked:
+  # - d2-role
+  # - d4-role
+  # - d5-role
+  # - d6-user
