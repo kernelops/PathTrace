@@ -44,9 +44,19 @@ class ProvenanceResolver:
 
     # -- the two interface methods -------------------------------------------------
     def annotate(self, paths: Sequence[AttackPath], source: EvidenceSource) -> list[AttackPath]:
+        # Fetch the evidence ONCE, not per edge: ask the source for every event name any edge cares
+        # about, then match in memory. This turns ~100 Athena queries into one.
+        window = (source.window() if hasattr(source, "window") else None) or _MAX_WINDOW
+        names: set[str] = set()
+        for path in paths:
+            for edge in path.edges:
+                names.update(plan_for(edge, self._nodes).event_names)
+        prefetched = source.events_for("", sorted(names), window) if names else []
+        source_name = getattr(source, "name", None)
+
         out: list[AttackPath] = []
         for path in paths:
-            new_edges = [self._annotate_edge(e, source) for e in path.edges]
+            new_edges = [self._annotate_edge(e, prefetched, source_name) for e in path.edges]
             provs = [e.provenance for e in new_edges if e.provenance]
             birth, completing = self._birth(provs)
             out.append(
@@ -60,14 +70,12 @@ class ProvenanceResolver:
         return [e.ref() for e in match_event_to_edge(event, self._edges, self._nodes)]
 
     # -- internals -----------------------------------------------------------------
-    def _annotate_edge(self, edge: Edge, source: EvidenceSource) -> Edge:
+    def _annotate_edge(self, edge: Edge, candidates: Sequence[Event], source_name: str | None) -> Edge:
         plan = plan_for(edge, self._nodes)
         if not plan.event_names:
             prov = Provenance(confidence="unknown", reason=f"no event type is known for a {edge.type} edge")
             return edge.model_copy(update={"provenance": prov})
 
-        window = (source.window() if hasattr(source, "window") else None) or _MAX_WINDOW
-        candidates = source.events_for(plan.resource or "", list(plan.event_names), window)
         matching = [ev for ev in candidates if event_matches_edge(ev, edge, self._nodes)]
         if not matching:
             prov = Provenance(
@@ -78,7 +86,6 @@ class ProvenanceResolver:
 
         latest = max(matching, key=lambda e: e.time)  # the newest relevant change wins
         origin = classify_origin(latest, self._deployer_arns)
-        source_name = getattr(source, "name", None)
         inferred = source_name == "config"
         confidence = "confirmed" if (self._validated and not inferred) else "inferred"
         prov = Provenance(
