@@ -1,0 +1,8 @@
+# Copy to terraform.tfvars (ignored by Git) and fill in your own values.
+alarm_email = "you@example.com"
+
+# Defaults, change only if you need to:
+# region              = "ap-southeast-2"
+# multi_region_trail  = false   # Free plan may reject multi-region trails
+# config_enabled      = false   # toggle with make config-on / make config-off
+# lab_vpc_id          = ""      # set when the lab is up and you want Flow Logs attached

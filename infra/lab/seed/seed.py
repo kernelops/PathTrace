@@ -12,10 +12,10 @@ Needs lab credentials in the environment (run `. scripts/deployer_env.sh` first)
 from __future__ import annotations
 
 import argparse
-import os
 import csv
 import io
 import json
+import os
 import random
 import subprocess
 import sys
@@ -30,8 +30,10 @@ LAST = ["Rao", "Nair", "Iyer", "Shah", "Reddy", "Bose", "Gupta", "Menon", "Das",
 
 
 def tf_output(name: str) -> str:
-    out = subprocess.run(
-        ["terraform", "output", "-raw", name],
+    # S603/S607: fixed argv, no shell, "terraform" is deliberately resolved from PATH (same as
+    # every Makefile target in this project); "name" is always one of our own known output names.
+    out = subprocess.run(  # noqa: S603
+        ["terraform", "output", "-raw", name],  # noqa: S607
         cwd="infra/lab",
         capture_output=True,
         text=True,
@@ -42,7 +44,7 @@ def tf_output(name: str) -> str:
 
 
 def fake_customers(n: int) -> list[dict[str, str]]:
-    rng = random.Random(1234)  # fixed seed: the same fake data every run
+    rng = random.Random(1234)  # noqa: S311 -- fake lab data, not a security use of randomness
     rows = []
     for i in range(1, n + 1):
         first, last = rng.choice(FIRST), rng.choice(LAST)

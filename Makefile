@@ -9,7 +9,7 @@ TFARGS ?=          # extra Terraform flags, e.g. make up ENV=clean TFARGS="-var 
 PY  ?= python3
 
 .PHONY: help install test lint fmt typecheck dashboard \
-        plan up down seed telemetry-up config-on config-off validate-logs response-up \
+        plan up down seed telemetry-up telemetry-plan telemetry-down config-on config-off validate-logs response-up \
         scan attack verify sweep
 
 help:
@@ -50,20 +50,29 @@ down:          ## destroy the lab. Run it with the same ENV you built.
 	cd infra/lab && terraform init -reconfigure -backend-config=backend.hcl -input=false && terraform destroy -var-file=envs/$(ENV).tfvars $(TFARGS)
 	@echo "Lab destroyed. (The sweeper that lists leftovers arrives in phase N4.)"
 
-seed:          ## load synthetic data into the lab
-	$(PY) infra/lab/seed/seed.py --env $(ENV)
+seed:          ## load synthetic data into the currently-built lab
+	$(PY) infra/lab/seed/seed.py
 
-telemetry-up:  ## CloudTrail, evidence bucket, Flow Logs, Athena
-	cd infra/telemetry && terraform init -input=false && terraform apply
+telemetry-up:  ## CloudTrail, evidence bucket, Athena. Add Flow Logs: TFARGS="-var lab_vpc_id=$$(cd infra/lab && terraform output -raw vpc_id)"
+	scripts/tf_backend.sh infra/telemetry telemetry/terraform.tfstate
+	cd infra/telemetry && terraform init -reconfigure -backend-config=backend.hcl -input=false && terraform apply $(TFARGS)
+
+telemetry-plan: ## preview the telemetry stack
+	scripts/tf_backend.sh infra/telemetry telemetry/terraform.tfstate
+	cd infra/telemetry && terraform init -reconfigure -backend-config=backend.hcl -input=false && terraform plan $(TFARGS)
+
+telemetry-down: ## destroy the telemetry stack
+	scripts/tf_backend.sh infra/telemetry telemetry/terraform.tfstate
+	cd infra/telemetry && terraform init -reconfigure -backend-config=backend.hcl -input=false && terraform destroy $(TFARGS)
 
 config-on:     ## start the AWS Config recorder (costs money while on)
-	cd infra/telemetry && terraform apply -var config_enabled=true
+	cd infra/telemetry && terraform apply -var config_enabled=true $(TFARGS)
 
 config-off:    ## stop the AWS Config recorder
-	cd infra/telemetry && terraform apply -var config_enabled=false
+	cd infra/telemetry && terraform apply -var config_enabled=false $(TFARGS)
 
-validate-logs: ## check CloudTrail log integrity
-	pathtrace integrity --days 2
+validate-logs: ## check log integrity; days back, default 2: make validate-logs TFARGS=7
+	scripts/validate_logs.sh $(TFARGS)
 
 response-up:   ## deploy the response plane (SAM)
 	cd infra/response && sam build && sam deploy

@@ -88,9 +88,15 @@ def test_a_bad_key_is_refused_with_the_reason(raw, message):
         answer_key.parse(raw)
 
 
-def test_the_empty_stub_in_labs_parses_to_nothing_to_check():
-    stub = answer_key.load(outputs.REPO / "labs" / "answer_key.yaml")
-    assert stub.paths == [] and len(stub.decoys) == 6
+def test_the_real_answer_key_in_labs_parses(caplog):
+    # labs/answer_key.yaml was a stub (paths: []) until phase N2 task N2.5 filled it in with the
+    # real lab's ground truth. It now describes all twelve planted paths and six decoys; this test
+    # checks the file parses and has the right shape, not that it is still empty.
+    key = answer_key.load(outputs.REPO / "labs" / "answer_key.yaml")
+    assert {p.id for p in key.paths} == {f"P{i}" for i in range(1, 13)}
+    assert set(key.decoys) == {f"D{i}" for i in range(1, 7)}
+    assert key.assumed_breach  # at least the escalation identities are listed
+    assert key.vuln_findings  # at least one posture check is expected to fire on vuln
 
 
 def test_unreadable_yaml_is_an_answer_key_error(tmp_path):

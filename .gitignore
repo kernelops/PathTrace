@@ -36,8 +36,10 @@ override.tf.json
 terraform.tfvars
 *.auto.tfvars
 backend.hcl
-# bootstrap only: copied from backend.tf.example after the first apply
+# copied from backend.tf.example after the first apply of each stack
 infra/bootstrap/backend.tf
+infra/lab/backend.tf
+infra/telemetry/backend.tf
 # .terraform.lock.hcl IS committed (pins provider versions)
 
 # AWS SAM

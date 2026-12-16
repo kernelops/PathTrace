@@ -2,6 +2,11 @@ output "env" {
   value = var.env
 }
 
+output "vpc_id" {
+  description = "Pass this to infra/telemetry as -var lab_vpc_id=... to attach Flow Logs."
+  value       = aws_vpc.lab.id
+}
+
 output "switched_on" {
   description = "Planted paths and decoys that are on in this build."
   value       = sort(tolist(setunion(var.planted, var.decoys)))

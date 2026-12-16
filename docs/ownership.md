@@ -6,7 +6,7 @@ Updated as phases finish or change hands. The report and viva use it.
 |---|---|---|---|
 | N1 Account, repo, guardrails | Nishant | Nishant | Done |
 | N2 Lab (vuln, clean, nearmiss + 12 attacks) | Nishant | Nishant | Done, all 12 verified on AWS |
-| N3 Telemetry | Nishant | | In progress |
+| N3 Telemetry | Nishant | Nishant | Done: evidence bucket, CloudTrail, Config toggle, Flow Logs, Athena/Glue, CIS alarms |
 | N4 Collectors and live data | Nishant | | |
 | N5 Provenance engine | Nishant | | |
 | N6 Response plane | Nishant | | |
