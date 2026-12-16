@@ -13,10 +13,9 @@ Read this before building anything in AWS. It records what AWS enforces on our a
 
 ## How we sign in
 
-- **Console:** Builder ID sign-in. MFA is set in AWS Settings (Manage security and sign-in, or through Google/GitHub/Apple/Amazon if one of those was used to sign up).
-- **Terminal:** `aws login --profile pt-login` turns the browser sign-in into temporary keys (valid up to 12 hours). A second profile, `pt-admin`, passes those keys to tools that need a standard credential source such as Terraform. See `infra/bootstrap/README.md`.
-- **No `pt-admin` IAM user.** The roles `pt-deployer`, `pt-reader` and `pt-apply` trust the admin identity running the bootstrap instead.
-- IAM users can exist but are limited to programmatic access (AWS denies `iam:*LoginProfile*`).
+- **Console:** Builder ID sign-in. MFA is set in AWS Settings (Manage security and sign-in), or through Google/GitHub/Apple/Amazon if one of those was used to sign up.
+- **Terminal, default:** an IAM user `pt-admin` (programmatic access only, AWS denies console passwords) with an access key and an MFA device. The roles `pt-deployer`, `pt-reader` and `pt-apply` can be assumed only by `pt-admin`, and only with an MFA code. After the bootstrap, `pt-admin` is cut down to "assume those three roles".
+- **Terminal, alternative:** `aws login --profile pt-login` turns the browser sign-in into temporary keys (up to 12 hours), with no long-lived key. It needs the browser to complete the new-experience sign-in. See `infra/bootstrap/README.md`.
 
 ## Rules AWS enforces on this account (cannot be edited)
 
@@ -41,8 +40,8 @@ IAM Access Analyzer allows only policy validation and the `Check*` APIs (`CheckN
 | Area | Before | Now |
 |---|---|---|
 | Region | us-east-1 | **ap-southeast-2** everywhere (state bucket, trail, lab, response plane) |
-| Daily login | IAM user `pt-admin` with MFA | Builder ID console sign-in; `aws login` for the terminal |
-| Role trust | `pt-admin` user, MFA required | The admin role running the bootstrap (`require_mfa` optional) |
+| Daily login | IAM user `pt-admin` with MFA | Builder ID for the console; IAM user `pt-admin` (keys + MFA, programmatic only) for the terminal |
+| Role trust | `pt-admin` user, MFA required | Same: the identity running the bootstrap (`pt-admin`), MFA required |
 | Tier C services (GuardDuty, Security Hub, Macie, Inspector, Detective, Trusted Advisor) | Optional three-to-five-day window | **Not possible** on the Free plan. Drop phase N8.1. Keep the open-source comparison (N8.2) |
 | Verifier check V6, network part (Reachability Analyzer) | AWS second opinion on network fixes | **Not available.** V6 uses the IAM policy simulator and `CheckNoNewAccess` / `CheckAccessNotGranted` instead (formal checks, allowed) |
 | Cost Anomaly Detection | Optional | Removed. Budgets only |

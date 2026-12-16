@@ -5,5 +5,5 @@ alert_emails = ["you@example.com", "teammate@example.com"]
 # region                = "ap-southeast-2"   # your project's region (AWS Settings > Project > Additional info)
 # budget_limits_usd     = [5, 10, 20]
 # enable_budget_action  = true               # set false if the apply rejects budget actions
-# admin_principal_arns  = []                 # empty = trust the identity running this stack
-# require_mfa           = false              # your sign-in is already protected by MFA at sign-in
+# admin_principal_arns  = []                 # empty = trust the identity running this stack (pt-admin)
+# require_mfa           = true               # roles need an MFA code. Set false only for an "aws login" session

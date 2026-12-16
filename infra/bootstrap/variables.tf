@@ -11,9 +11,9 @@ variable "admin_principal_arns" {
 }
 
 variable "require_mfa" {
-  description = "Require an IAM-MFA flag when assuming the roles. Off by default: a console-credentials session ('aws login') is protected by the MFA on your Builder ID, and may not carry the IAM flag. Turn on only if you sign in as an IAM user with an MFA device."
+  description = "Require an MFA code when assuming the roles. Keep true when you use an IAM user with access keys (pt-admin): a leaked key alone then cannot assume anything. Set false only for an 'aws login' session, which is already protected by your sign-in MFA."
   type        = bool
-  default     = false
+  default     = true
 }
 
 variable "alert_emails" {

@@ -167,6 +167,12 @@ resource "aws_iam_policy" "deployer_boundary" {
         Resource = concat(local.core_policy_arns, [local.lab_boundary_arn])
       },
       {
+        Sid      = "CannotTouchTheAdminIdentity"
+        Effect   = "Deny"
+        Action   = "iam:*"
+        Resource = local.admin_principals
+      },
+      {
         # Terraform may create lab users and roles, but only with the containment boundary,
         # and it may not swap the boundary afterwards.
         Sid    = "LabPrincipalsMustCarryTheBoundary"
