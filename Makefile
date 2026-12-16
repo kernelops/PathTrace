@@ -5,6 +5,8 @@
 
 ENV ?= vuln
 GEN ?= baseline
+PROFILE ?=         # empty = use the credentials in this shell (. scripts/reader_env.sh). Or PROFILE=pt-reader
+PROFILE_ARG = $(if $(PROFILE),--profile $(PROFILE),)
 TFARGS ?=          # extra Terraform flags, e.g. make up ENV=clean TFARGS="-var enable_rds=true"
 PY  ?= python3
 
@@ -77,8 +79,8 @@ validate-logs: ## check log integrity; days back, default 2: make validate-logs 
 response-up:   ## deploy the response plane (SAM)
 	cd infra/response && sam build && sam deploy
 
-collect:       ## read the live account into data/snapshots: make collect ENV=vuln
-	pathtrace collect --profile pt-reader --region ap-southeast-2 --env $(ENV) --out data/snapshots
+collect:       ## read the live account: . scripts/reader_env.sh && make collect ENV=vuln
+	pathtrace collect $(PROFILE_ARG) --region ap-southeast-2 --env $(ENV) --out data/snapshots
 
 scan:          ## posture checks + attack paths on the newest snapshot for ENV (offline)
 	@latest=$$(ls -t data/snapshots/$(ENV)-*.json 2>/dev/null | head -1); \
@@ -92,4 +94,4 @@ verify:        ## propose and verify a fix: make verify PATH_ID=P1 GEN=baseline|
 	pathtrace verify --path $(PATH_ID) --generator $(GEN)
 
 sweep:         ## list anything still billing; fails if something is left
-	pathtrace sweep --profile pt-reader --region ap-southeast-2
+	pathtrace sweep $(PROFILE_ARG) --region ap-southeast-2

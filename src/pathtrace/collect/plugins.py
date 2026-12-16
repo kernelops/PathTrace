@@ -33,15 +33,17 @@ def iam(session: boto3.Session, region: str) -> dict[str, Any]:
             merged[key].extend(page.get(key, []))
 
     # The credential report is a CSV; c01-c03 parse it. Ask for it, then poll until it is ready.
+    # The report is generated asynchronously. The first ever call in an account takes the longest;
+    # after that it is usually ready immediately. If it is not ready in time, leave it empty: the
+    # three checks that need it (C01-C03) then report "did not run" rather than a wrong answer.
     report = ""
     try:
-        for _ in range(10):
-            state = iam.generate_credential_report()["State"]
-            if state == "COMPLETE":
+        for attempt in range(8):
+            if iam.generate_credential_report()["State"] == "COMPLETE":
+                report = iam.get_credential_report()["Content"].decode("utf-8")
                 break
-            time.sleep(2)
-        report = iam.get_credential_report()["Content"].decode("utf-8")
-    except Exception:  # noqa: BLE001 - report stays empty; the three checks that need it are skipped
+            time.sleep(1.5 * (attempt + 1))
+    except Exception:  # noqa: BLE001 - a denied or slow report must not fail the whole collection
         report = ""
 
     return {

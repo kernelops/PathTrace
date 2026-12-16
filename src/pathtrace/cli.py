@@ -867,6 +867,7 @@ def build_parser() -> argparse.ArgumentParser:
     collect.add_argument("--region", default="ap-southeast-2", help="region (default: ap-southeast-2)")
     collect.add_argument("--env", help="label for the file name (e.g. vuln, clean)")
     collect.add_argument("--out", default="data/snapshots", help="output directory (default: data/snapshots)")
+    collect.add_argument("--only", metavar="iam,s3", help="collect only these services (for debugging)")
     collect.set_defaults(handler=_collect)
 
     sweep = commands.add_parser("sweep", help="list anything still billing (needs AWS); exit 1 if any")
@@ -1098,9 +1099,20 @@ def _collect(args: argparse.Namespace) -> int:
 
     from pathtrace.collect import collect_account, write_snapshot
 
+    def progress(stage: str, detail: str) -> None:
+        if stage == "start":
+            print(f"  collecting {detail} ...", end="", flush=True)
+        elif stage == "done":
+            print(f" ok ({detail.split(' in ')[-1]})", flush=True)
+        elif stage == "failed":
+            print(" gap", flush=True)
+        else:
+            print(f"  {detail}", flush=True)
+
     try:
         session = boto3.Session(profile_name=args.profile) if args.profile else boto3.Session()
-        snapshot, errors = collect_account(session, args.region)
+        only = [s.strip() for s in args.only.split(",")] if args.only else None
+        snapshot, errors = collect_account(session, args.region, only=only, on_progress=progress)
         path = write_snapshot(snapshot, args.out, args.env)
     except Exception as exc:  # noqa: BLE001 - surface any AWS/credential error cleanly
         print(f"pathtrace: collect failed: {_printable(str(exc))}", file=sys.stderr)
