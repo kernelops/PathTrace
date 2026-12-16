@@ -778,15 +778,20 @@ from botocore.config import Config
 
 BOTO_CFG = Config(retries={"mode": "adaptive", "max_attempts": 10})
 
+
 class Plugin(Protocol):
     name: str
+
     def collect(self, session: boto3.Session, region: str) -> dict[str, Any]: ...
 
+
 REGISTRY: dict[str, Plugin] = {}
+
 
 def register(plugin_cls):
     REGISTRY[plugin_cls.name] = plugin_cls()
     return plugin_cls
+
 
 def paginate(client, op, key, **kw):
     out = []
@@ -801,6 +806,7 @@ def paginate(client, op, key, **kw):
 @register
 class IamPlugin:
     name = "iam"
+
     def collect(self, session, region):
         iam = session.client("iam", config=BOTO_CFG)
         auth = {"UserDetailList": [], "GroupDetailList": [], "RoleDetailList": [], "Policies": []}
@@ -810,10 +816,12 @@ class IamPlugin:
         iam.generate_credential_report()
         # poll until ready (State == 'COMPLETE'), then:
         report_csv = iam.get_credential_report()["Content"].decode()
-        return {"authorization_details": auth,
-                "credential_report": report_csv,
-                "password_policy": _safe(iam.get_account_password_policy),
-                "summary": iam.get_account_summary()["SummaryMap"]}
+        return {
+            "authorization_details": auth,
+            "credential_report": report_csv,
+            "password_policy": _safe(iam.get_account_password_policy),
+            "summary": iam.get_account_summary()["SummaryMap"],
+        }
 ```
 
 `_safe` returns `None` when the call raises `NoSuchEntity` (no password policy is itself a finding). Every plugin handles `AccessDenied` by recording a "not collected" marker, so a missing permission is visible instead of silently producing zero findings.
@@ -845,24 +853,35 @@ from pathtrace.posture.engine import check, Finding
 ADMIN_PORTS = (22, 3389)
 WORLD = {"0.0.0.0/0", "::/0"}
 
+
 def _covers(perm, port):
     if perm.get("IpProtocol") == "-1":
         return True
     lo, hi = perm.get("FromPort"), perm.get("ToPort")
     return lo is not None and lo <= port <= hi
 
-@check(id="C08", severity="high", service="ec2", cis_area="5 Networking",
-       title="Security group allows 22 or 3389 from the internet")
+
+@check(
+    id="C08",
+    severity="high",
+    service="ec2",
+    cis_area="5 Networking",
+    title="Security group allows 22 or 3389 from the internet",
+)
 def sg_admin_port_open(snap):
     for sg in snap["ec2_vpc"]["security_groups"]:
         for perm in sg["IpPermissions"]:
-            cidrs = {r["CidrIp"] for r in perm.get("IpRanges", [])} | \
-                    {r["CidrIpv6"] for r in perm.get("Ipv6Ranges", [])}
+            cidrs = {r["CidrIp"] for r in perm.get("IpRanges", [])} | {
+                r["CidrIpv6"] for r in perm.get("Ipv6Ranges", [])
+            }
             for port in ADMIN_PORTS:
                 if _covers(perm, port) and cidrs & WORLD:
-                    yield Finding(check_id="C08", resource_arn=sg["arn"],
-                                  evidence={"GroupId": sg["GroupId"], "Permission": perm},
-                                  fix_hint="Remove the rule; use Session Manager instead of SSH.")
+                    yield Finding(
+                        check_id="C08",
+                        resource_arn=sg["arn"],
+                        evidence={"GroupId": sg["GroupId"], "Permission": perm},
+                        fix_hint="Remove the rule; use Session Manager instead of SSH.",
+                    )
 ```
 
 Build the 15 core checks (C01 to C15) first, then C16 to C25 (plan §8). Map each to the CIS AWS Foundations Benchmark version you download (v3.0.0 or newer) and record the control ID in `rules/posture/Cxx.yml`.
@@ -932,9 +951,9 @@ Turn a snapshot into a directed graph of identities, network, compute and data. 
 ```python
 # src/pathtrace/iam_eval/evaluate.py  (simplified outline)
 def decide(principal, action, resource, ctx) -> Decision:
-    identity  = statements_for_principal(principal)        # user + groups, or role
-    boundary  = boundary_statements(principal)             # None if no boundary
-    resource_p = resource_policy_statements(resource)      # bucket, key, function, queue, topic, secret
+    identity = statements_for_principal(principal)  # user + groups, or role
+    boundary = boundary_statements(principal)  # None if no boundary
+    resource_p = resource_policy_statements(resource)  # bucket, key, function, queue, topic, secret
 
     # 1. Explicit deny anywhere wins
     for stmts in (identity, boundary or [], resource_p):
@@ -971,9 +990,9 @@ Details to get right, each with a unit test taken from the AWS policy evaluation
 def simulator_decision(iam, principal_arn, action, resource_arn, resource_policy=None):
     kw = dict(PolicySourceArn=principal_arn, ActionNames=[action], ResourceArns=[resource_arn])
     if resource_policy:
-        kw["ResourcePolicy"] = resource_policy        # include bucket/key policy in the simulation
+        kw["ResourcePolicy"] = resource_policy  # include bucket/key policy in the simulation
     r = iam.simulate_principal_policy(**kw)["EvaluationResults"][0]
-    return r["EvalDecision"]                          # 'allowed' | 'explicitDeny' | 'implicitDeny'
+    return r["EvalDecision"]  # 'allowed' | 'explicitDeny' | 'implicitDeny'
 ```
 
 Store every disagreement in `docs/evidence/m3_disagreements.csv` with a cause: evaluator bug (fix it), unsupported feature (document), or simulator limit (document). The simulator does not evaluate every service's resource policy the way the real request path does (KMS key policies, for example), so not every disagreement is your bug.
@@ -995,13 +1014,19 @@ Entry nodes: `internet`, `external-principal` (for trusts that allow `*` or anot
 
 ```python
 def e3_passrole_lambda(g, ev, actor):
-    if not (ev.allows(actor, "lambda:CreateFunction", "*") and
-            ev.allows(actor, "lambda:InvokeFunction", "*")):
+    if not (
+        ev.allows(actor, "lambda:CreateFunction", "*") and ev.allows(actor, "lambda:InvokeFunction", "*")
+    ):
         return
     for role in g.roles():
         if ev.allows(actor, "iam:PassRole", role.arn) and role.trusts_service("lambda.amazonaws.com"):
-            g.add_edge(actor.id, role.id, type="can-become", technique="E3",
-                       evidence={"passrole": True, "trust": role.trust_policy})
+            g.add_edge(
+                actor.id,
+                role.id,
+                type="can-become",
+                technique="E3",
+                evidence={"passrole": True, "trust": role.trust_policy},
+            )
 ```
 
 Decoy D6 (trust allows only EC2) must not produce an edge. E5 (UpdateAssumeRolePolicy) and E1 (CreatePolicyVersion) produce edges to the targeted role or to "admin over the containment boundary".
@@ -1015,20 +1040,21 @@ Decoy D6 (trust allows only EC2) must not produce an edge. E5 (UpdateAssumeRoleP
 ```python
 import networkx as nx
 
+
 def best_cut(g, entries, targets):
     # Collapse parallel edges: to disconnect u->v you must remove all of them,
     # so the cost is the sum, and one uncuttable edge makes the pair uncuttable.
     cost, uncuttable = {}, set()
     for u, v, d in g.edges(data=True):
-        c = d.get("fix_cost")               # None means "cannot be cut"
+        c = d.get("fix_cost")  # None means "cannot be cut"
         if c is None:
             uncuttable.add((u, v))
         else:
             cost[(u, v)] = cost.get((u, v), 0) + c
     h = nx.DiGraph()
-    for (u, v) in set(cost) | uncuttable:
+    for u, v in set(cost) | uncuttable:
         if (u, v) in uncuttable:
-            h.add_edge(u, v)                 # no capacity attribute = infinite
+            h.add_edge(u, v)  # no capacity attribute = infinite
         else:
             h.add_edge(u, v, capacity=cost[(u, v)])
     for e in entries:
@@ -1303,20 +1329,24 @@ Revoke the exact rule that was added. The `AuthorizeSecurityGroupIngress` CloudT
 ```python
 # src/pathtrace/respond/handlers/remediate_sg.py
 import boto3, json, time
+
 ec2 = boto3.client("ec2")
+
 
 def handler(event, _ctx):
     d = event["detail"]
     sg_id = d["requestParameters"]["groupId"]
     # AuthorizeSecurityGroupIngress returns the new rule IDs; for ModifySecurityGroupRules,
     # read the rule IDs from requestParameters instead.
-    rule_ids = [r["securityGroupRuleId"]
-                for r in d["responseElements"]["securityGroupRuleSet"]["items"]
-                if _is_world_admin(r)]
+    rule_ids = [
+        r["securityGroupRuleId"]
+        for r in d["responseElements"]["securityGroupRuleSet"]["items"]
+        if _is_world_admin(r)
+    ]
     sg = ec2.describe_security_groups(GroupIds=[sg_id])["SecurityGroups"][0]
     if {"Key": "pathtrace:scope", "Value": "lab"} not in sg.get("Tags", []):
         return {"skipped": "out of scope"}
-    save_undo(sg_id, rule_ids, d)                      # DynamoDB UNDO#
+    save_undo(sg_id, rule_ids, d)  # DynamoDB UNDO#
     ec2.revoke_security_group_ingress(GroupId=sg_id, SecurityGroupRuleIds=rule_ids)
     return {"revoked": rule_ids, "t3": time.time()}
 ```
@@ -1391,16 +1421,18 @@ Join every alert to the attack paths it affects, so severity reflects real expos
 ```python
 import ipaddress, json, requests, functools
 
+
 @functools.lru_cache
 def aws_ranges():
     data = requests.get("https://ip-ranges.amazonaws.com/ip-ranges.json", timeout=10).json()
     return [ipaddress.ip_network(p["ip_prefix"]) for p in data["prefixes"]]
 
+
 def should_lookup(ip: str) -> bool:
     try:
         addr = ipaddress.ip_address(ip)
     except ValueError:
-        return False            # values such as "ec2.amazonaws.com" or "AWS Internal"
+        return False  # values such as "ec2.amazonaws.com" or "AWS Internal"
     if not addr.is_global:
         return False
     return not any(addr in net for net in aws_ranges() if net.version == addr.version)
@@ -1411,15 +1443,18 @@ def should_lookup(ip: str) -> bool:
 ```python
 OTX = "https://otx.alienvault.com/api/v1/indicators/IPv4/{ip}/general"
 
+
 def otx_lookup(ip, api_key, cache):
     if (hit := cache.get(ip)) is not None:
         return hit
     r = requests.get(OTX.format(ip=ip), headers={"X-OTX-API-KEY": api_key}, timeout=10)
     r.raise_for_status()
     info = r.json().get("pulse_info", {})
-    result = {"pulses": info.get("count", 0),
-              "names": [p.get("name") for p in info.get("pulses", [])[:5]],   # untrusted text
-              "tags": sorted({t for p in info.get("pulses", []) for t in p.get("tags", [])})[:10]}
+    result = {
+        "pulses": info.get("count", 0),
+        "names": [p.get("name") for p in info.get("pulses", [])[:5]],  # untrusted text
+        "tags": sorted({t for p in info.get("pulses", []) for t in p.get("tags", [])})[:10],
+    }
     cache.put(ip, result, ttl_hours=24)
     return result
 ```
@@ -1504,28 +1539,33 @@ For a ranked path, propose a fix, prove on a copy of the state that it removes t
 from typing import Literal, Union, Annotated
 from pydantic import BaseModel, Field
 
+
 class SgRevokeIngress(BaseModel):
     op: Literal["sg.revoke_ingress"]
     sg: str = Field(pattern=r"^sg-[0-9a-f]{8,17}$")
     port: int = Field(ge=0, le=65535)
     cidr: str
 
+
 class IamRestrictResource(BaseModel):
     op: Literal["iam.policy.restrict_resource"]
-    principal: str            # role or user ARN
-    policy: str               # policy name or ARN
+    principal: str  # role or user ARN
+    policy: str  # policy name or ARN
     sid: str | None = None
     new_resources: list[str]
+
 
 class Ec2RequireImdsv2(BaseModel):
     op: Literal["ec2.require_imdsv2"]
     instance: str = Field(pattern=r"^i-[0-9a-f]{8,17}$")
+
 
 # ... iam.policy.remove_statement, iam.role.set_trust, iam.role.attach_policy, iam.boundary.set,
 #     s3.set_public_access_block, s3.remove_policy_statement, lambda.url.set_auth,
 #     apigw.require_authorizer, ebs.unshare_snapshot, kms.key_policy.remove_statement, sg.replace_cidr
 
 Op = Annotated[Union[SgRevokeIngress, IamRestrictResource, Ec2RequireImdsv2], Field(discriminator="op")]
+
 
 class Patch(BaseModel):
     patch_id: str
@@ -1564,24 +1604,33 @@ IAM Access Analyzer policy validation is listed as available on the Free plan ev
 # src/pathtrace/agent/graph.py (outline)
 from langgraph.graph import StateGraph, END
 
-class S(TypedDict):
-    path: dict; notes: list[str]; patch: dict | None; verdict: dict | None; attempts: int
 
-def investigate(s):   # LLM with tools: get_path, get_node, get_policy, neighbours, events_for(resource)
+class S(TypedDict):
+    path: dict
+    notes: list[str]
+    patch: dict | None
+    verdict: dict | None
+    attempts: int
+
+
+def investigate(s):  # LLM with tools: get_path, get_node, get_policy, neighbours, events_for(resource)
     ...
-def propose(s):       # LLM returns JSON matching Patch schema (structured output)
+def propose(s):  # LLM returns JSON matching Patch schema (structured output)
     ...
-def verify(s):        # calls the deterministic verifier, NOT an LLM
+def verify(s):  # calls the deterministic verifier, NOT an LLM
     s["verdict"] = verifier.run(Patch.model_validate(s["patch"]))
     s["attempts"] += 1
     return s
 
+
 g = StateGraph(S)
-g.add_node("investigate", investigate); g.add_node("propose", propose); g.add_node("verify", verify)
+g.add_node("investigate", investigate)
+g.add_node("propose", propose)
+g.add_node("verify", verify)
 g.set_entry_point("investigate")
-g.add_edge("investigate", "propose"); g.add_edge("propose", "verify")
-g.add_conditional_edges("verify",
-    lambda s: END if s["verdict"]["pass"] or s["attempts"] >= 3 else "propose")
+g.add_edge("investigate", "propose")
+g.add_edge("propose", "verify")
+g.add_conditional_edges("verify", lambda s: END if s["verdict"]["pass"] or s["attempts"] >= 3 else "propose")
 agent = g.compile()
 ```
 
@@ -1688,11 +1737,15 @@ def to_asff(f, account, region):
         "GeneratorId": f"pathtrace-{f.check_id}",
         "AwsAccountId": account,
         "Types": ["Software and Configuration Checks/AWS Security Best Practices"],
-        "CreatedAt": f.created_at, "UpdatedAt": f.updated_at,
+        "CreatedAt": f.created_at,
+        "UpdatedAt": f.updated_at,
         "Severity": {"Label": f.severity.upper()},
-        "Title": f.title, "Description": f.fix_hint[:1024],
+        "Title": f.title,
+        "Description": f.fix_hint[:1024],
         "Resources": [{"Type": "Other", "Id": f.resource_arn}],
     }
+
+
 # securityhub.batch_import_findings(Findings=[...])  # max 100 per call
 ```
 

@@ -90,9 +90,7 @@ def main() -> int:
 
     # A second object outside the app/ prefix, so the hardened web-role (which may read only app/*)
     # is seen to be unable to read everything.
-    s3.put_object(
-        Bucket=bucket, Key="exports/full_dump.json", Body=json.dumps(rows).encode()
-    )
+    s3.put_object(Bucket=bucket, Key="exports/full_dump.json", Body=json.dumps(rows).encode())
     return 0
 
 

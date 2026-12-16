@@ -828,6 +828,7 @@ make test        # runs ruff, mypy and pytest with no AWS access
 # tests/conftest.py
 import pytest
 
+
 @pytest.fixture(autouse=True)
 def fake_aws_env(monkeypatch):
     for k in ("AWS_PROFILE", "AWS_SESSION_TOKEN"):
