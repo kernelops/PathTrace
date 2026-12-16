@@ -8,7 +8,7 @@ Updated as phases finish or change hands. The report and viva use it.
 | N2 Lab (vuln, clean, nearmiss + 12 attacks) | Nishant | Nishant | Done, all 12 verified on AWS |
 | N3 Telemetry | Nishant | Nishant | Done, trail verified logging on AWS |
 | N4 Collectors and live data | Nishant | Nishant | Done: 12 plugins, store, sweeper, sanitiser; 25 paths found on the real vuln account |
-| N5 Provenance engine | Nishant | Nishant | Core (edge map, resolver) done + tested offline; AWS sources + CLI built. Live E3 run pending |
+| N5 Provenance engine | Nishant | Nishant | Done: resolved real edges to CloudTrail actor+event+time on the live vuln account (P5, P10) |
 | N6 Response plane | Nishant | | |
 | N7 Applying fixes and AWS checks | Nishant | | |
 | N8 Managed services and tool comparison | Nishant | | dropped on free plan; open-source comparison only |
