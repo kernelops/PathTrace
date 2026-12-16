@@ -1,7 +1,110 @@
-# Ground truth for evaluation (M1, M2). Phase N2, task N2.5.
-# Format: see docs/build.md Phase 1, step 8.
-paths: []
+# Ground truth for the three labs (task N2.5; used by experiment E1 for metrics M1 and M2).
+# Node names follow the graph builder (plan 9.1). SUFFIX is the account id; SNAPSHOT_ID is the
+# backup snapshot id. Render the real values with:  scripts/render_answer_key.sh
+# Findings are reconciled against the real scan in phase N4 (AWS encrypts new buckets by default,
+# so some encryption findings differ between the synthetic lab and the real one).
+
+paths:
+  - id: P1
+    entry: internet
+    target: s3:pt-customer-data-SUFFIX
+    min_severity: high
+    must_include_edges:
+      - {type: reaches, src: internet, dst: sg:pt-web, port: 22}
+      - {type: uses, src: ec2:web-server, dst: role:web-role}
+      - {type: can-access, src: role:web-role, dst: s3:pt-customer-data-SUFFIX}
+    expected_cut: [{type: reaches, src: internet, dst: sg:pt-web, key: tcp/22}]
+  - id: P2
+    entry: internet
+    target: ddb:customers
+    min_severity: high
+    must_include_edges:
+      - {type: reaches, src: internet, dst: sg:pt-web}
+      - {type: attached-to, src: sg:pt-web, dst: ec2:web-server}
+      - {type: can-access, src: role:web-role, dst: ddb:customers}
+  - id: P3
+    entry: internet
+    target: ddb:customers
+    min_severity: high
+    must_include_edges:
+      - {type: exposes, src: internet, dst: api:orders:GET_/orders}
+      - {type: reaches, src: api:orders:GET_/orders, dst: lambda:orders-fn}
+      - {type: uses, src: lambda:orders-fn, dst: role:orders-fn-role}
+  - id: P4
+    entry: internet
+    target: secret:db-creds
+    min_severity: high
+    must_include_edges:
+      - {type: exposes, src: internet, dst: lambda:url-fn}
+      - {type: uses, src: lambda:url-fn, dst: role:url-fn-role}
+      - {type: can-access, src: role:url-fn-role, dst: secret:db-creds}
+  - id: P5
+    entry: internet
+    target: s3:pt-public-assets-SUFFIX
+    min_severity: high
+    must_include_edges:
+      - {type: exposes, src: internet, dst: s3:pt-public-assets-SUFFIX}
+    expected_cut: [{type: exposes, src: internet, dst: s3:pt-public-assets-SUFFIX}]
+  - id: P6
+    entry: user:dev-priya
+    target: s3:pt-customer-data-SUFFIX
+    min_severity: critical
+    must_include_edges:
+      - {type: can-become, src: user:dev-priya, dst: role:dev-fn-role}
+  - id: P7
+    entry: user:ci-bot
+    target: s3:pt-customer-data-SUFFIX
+    min_severity: critical
+    must_include_edges:
+      - {type: can-become, src: user:ci-bot, dst: admin:user:ci-bot}
+      - {type: can-access, src: admin:user:ci-bot, dst: s3:pt-customer-data-SUFFIX}
+  - id: P8
+    entry: user:contractor
+    target: s3:pt-customer-data-SUFFIX
+    min_severity: critical
+    must_include_edges:
+      - {type: can-become, src: user:contractor, dst: role:admin-role}
+  - id: P9
+    entry: role:intern-role
+    target: s3:pt-customer-data-SUFFIX
+    min_severity: high
+    must_include_edges:
+      - {type: can-assume, src: role:intern-role, dst: role:analyst-role}
+      - {type: can-assume, src: role:analyst-role, dst: role:data-role}
+  - id: P10
+    entry: internet
+    target: snapshot:SNAPSHOT_ID
+    min_severity: high
+    must_include_edges:
+      - {type: exposes, src: internet, dst: snapshot:SNAPSHOT_ID}
+  - id: P11
+    entry: user:support-user
+    target: s3:pt-customer-data-SUFFIX
+    min_severity: high
+    must_include_edges:
+      - {type: can-become, src: user:support-user, dst: role:web-role}
+  - id: P12
+    entry: external-principal
+    target: s3:pt-customer-data-SUFFIX
+    min_severity: high
+    must_include_edges:
+      - {type: can-assume, src: external-principal, dst: role:partner-role}
+
 decoys: [D1, D2, D3, D4, D5, D6]
+
+assumed_breach: [dev-priya, ci-bot, contractor, support-user, intern-role]
+
 findings:
-  vuln: []
-  clean: []
+  # Planted misconfigurations the posture checks must flag on the vuln lab.
+  vuln:
+    - C06        # public bucket policy (P5)
+    - C08        # SSH open to the world (P1)
+    - C14        # Lambda function URL with no auth (P4)
+    - C15        # API route with no authorizer (P3)
+    - C16        # IMDSv1 allowed (P2)
+    - C17        # public EBS snapshot (P10)
+    - C22        # role trusts any principal (P12)
+  # Findings allowed to remain on the clean lab, with a reason (admin-capable roles that
+  # exist but are unreachable once the paths are fixed). Confirm/extend after the N4 scan.
+  clean:
+    - C04        # AdministratorAccess on dev-fn-role and admin-role (targets, not reachable)

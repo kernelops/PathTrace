@@ -60,3 +60,6 @@ _local/
 
 # Terraform build output (zipped lambda code)
 .build/
+
+# Rendered answer key with the real account id (keep it local)
+labs/answer_key.local.yaml
