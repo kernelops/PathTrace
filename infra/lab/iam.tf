@@ -25,7 +25,7 @@ locals {
     support  = ["P11"]
     partner  = ["P12"]
   }
-  label = { for k, ids in local.label_groups : k => join(",", [for i in ids : i if contains(local.on, i)]) }
+  label = { for k, ids in local.label_groups : k => join(".", [for i in ids : i if contains(local.on, i)]) }
   tags_for = {
     for k, v in local.label : k => v == "" ? {} : { "pathtrace:planted" = v }
   }
