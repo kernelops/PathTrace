@@ -8,7 +8,7 @@ GEN ?= baseline
 PY  ?= python3
 
 .PHONY: help install test lint fmt typecheck dashboard \
-        up down seed telemetry-up config-on config-off validate-logs response-up \
+        plan up down seed telemetry-up config-on config-off validate-logs response-up \
         scan attack verify sweep
 
 help:
@@ -36,12 +36,18 @@ dashboard:     ## run the Streamlit dashboard (phase S9)
 	streamlit run src/pathtrace/dashboard/app.py
 
 # ---------- AWS (Nishant) ----------
-up:            ## build the lab: make up ENV=vuln|clean|nearmiss
-	cd infra/lab && terraform init -input=false && terraform apply -var-file=envs/$(ENV).tfvars
+plan:          ## preview the lab: make plan ENV=clean|vuln|nearmiss   (needs: . scripts/deployer_env.sh)
+	scripts/tf_backend.sh infra/lab lab/$(ENV).tfstate
+	cd infra/lab && terraform init -reconfigure -backend-config=backend.hcl -input=false && terraform plan -var-file=envs/$(ENV).tfvars
 
-down:          ## destroy the lab, then sweep
-	cd infra/lab && terraform destroy -var-file=envs/$(ENV).tfvars
-	$(MAKE) sweep
+up:            ## build the lab: make up ENV=clean|vuln|nearmiss   (needs: . scripts/deployer_env.sh)
+	scripts/tf_backend.sh infra/lab lab/$(ENV).tfstate
+	cd infra/lab && terraform init -reconfigure -backend-config=backend.hcl -input=false && terraform apply -var-file=envs/$(ENV).tfvars
+
+down:          ## destroy the lab. Run it with the same ENV you built.
+	scripts/tf_backend.sh infra/lab lab/$(ENV).tfstate
+	cd infra/lab && terraform init -reconfigure -backend-config=backend.hcl -input=false && terraform destroy -var-file=envs/$(ENV).tfvars
+	@echo "Lab destroyed. (The sweeper that lists leftovers arrives in phase N4.)"
 
 seed:          ## load synthetic data into the lab
 	$(PY) infra/lab/seed/seed.py --env $(ENV)

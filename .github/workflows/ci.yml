@@ -26,6 +26,18 @@ jobs:
       - run: ruff format --check src tests
       - run: pytest
 
+  terraform:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+      - run: terraform fmt -check -recursive infra
+      - name: validate every stack (no AWS access needed)
+        run: |
+          for d in infra/bootstrap infra/lab; do
+            (cd "$d" && terraform init -backend=false -input=false && terraform validate)
+          done
+
   secrets:
     runs-on: ubuntu-latest
     steps:
