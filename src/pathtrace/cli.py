@@ -862,6 +862,18 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--version", action="version", version="pathtrace 0.1.0")
     commands = parser.add_subparsers(dest="command", metavar="<command>")
 
+    collect = commands.add_parser("collect", help="read a live AWS account into a snapshot (needs AWS)")
+    collect.add_argument("--profile", help="AWS profile to use (e.g. pt-reader)")
+    collect.add_argument("--region", default="ap-southeast-2", help="region (default: ap-southeast-2)")
+    collect.add_argument("--env", help="label for the file name (e.g. vuln, clean)")
+    collect.add_argument("--out", default="data/snapshots", help="output directory (default: data/snapshots)")
+    collect.set_defaults(handler=_collect)
+
+    sweep = commands.add_parser("sweep", help="list anything still billing (needs AWS); exit 1 if any")
+    sweep.add_argument("--profile", help="AWS profile to use (e.g. pt-reader)")
+    sweep.add_argument("--region", default="ap-southeast-2", help="region (default: ap-southeast-2)")
+    sweep.set_defaults(handler=_sweep)
+
     scan = commands.add_parser("scan", help="run the posture checks on a saved snapshot (offline)")
     scan.add_argument("--from", dest="source", required=True, metavar="FILE", help="snapshot JSON file")
     scan.add_argument(
@@ -1078,6 +1090,51 @@ def build_parser() -> argparse.ArgumentParser:
     dashboard.set_defaults(handler=_dashboard)
 
     return parser
+
+
+def _collect(args: argparse.Namespace) -> int:
+    """Read a live AWS account into a snapshot file (needs AWS credentials)."""
+    import boto3
+
+    from pathtrace.collect import collect_account, write_snapshot
+
+    try:
+        session = boto3.Session(profile_name=args.profile) if args.profile else boto3.Session()
+        snapshot, errors = collect_account(session, args.region)
+        path = write_snapshot(snapshot, args.out, args.env)
+    except Exception as exc:  # noqa: BLE001 - surface any AWS/credential error cleanly
+        print(f"pathtrace: collect failed: {_printable(str(exc))}", file=sys.stderr)
+        return 2
+    print(f"wrote {path}")
+    print(f"  services collected: {len(snapshot.services)}")
+    if errors:
+        print(f"  services with a gap (permission or service error): {', '.join(sorted(errors))}")
+        for name, msg in sorted(errors.items()):
+            print(f"    {name}: {_printable(msg)}")
+    return 0
+
+
+def _sweep(args: argparse.Namespace) -> int:
+    """List anything still billing. Exit 1 if anything is found, so a session can gate on it."""
+    import boto3
+
+    from pathtrace.collect.sweep import find_billable
+
+    try:
+        session = boto3.Session(profile_name=args.profile) if args.profile else boto3.Session()
+        rows = find_billable(session, args.region)
+    except Exception as exc:  # noqa: BLE001
+        print(f"pathtrace: sweep failed: {_printable(str(exc))}", file=sys.stderr)
+        return 2
+    if not rows:
+        print("sweep: nothing billable found. Safe to stop.")
+        return 0
+    print(f"sweep: {len(rows)} billable resource(s) still present:")
+    for r in rows:
+        note = f"  ({_printable(r['note'])})" if r.get("note") else ""
+        print(f"  {r['kind']:28} {_printable(r['id'])}{note}")
+    print("\nTear these down (e.g. make down ENV=...) before stopping.")
+    return 1
 
 
 def main(argv: list[str] | None = None) -> int:

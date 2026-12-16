@@ -10,7 +10,7 @@ PY  ?= python3
 
 .PHONY: help install test lint fmt typecheck dashboard \
         plan up down seed telemetry-up telemetry-plan telemetry-down config-on config-off validate-logs response-up \
-        scan attack verify sweep
+        collect scan attack verify sweep
 
 help:
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-14s %s\n", $$1, $$2}'
@@ -77,8 +77,13 @@ validate-logs: ## check log integrity; days back, default 2: make validate-logs 
 response-up:   ## deploy the response plane (SAM)
 	cd infra/response && sam build && sam deploy
 
-scan:          ## collect, check, graph, paths, provenance
-	pathtrace scan --env $(ENV) --profile pt-reader --publish-paths
+collect:       ## read the live account into data/snapshots: make collect ENV=vuln
+	pathtrace collect --profile pt-reader --region ap-southeast-2 --env $(ENV) --out data/snapshots
+
+scan:          ## posture checks + attack paths on the newest snapshot for ENV (offline)
+	@latest=$$(ls -t data/snapshots/$(ENV)-*.json 2>/dev/null | head -1); \
+	if [ -z "$$latest" ]; then echo "no snapshot for ENV=$(ENV); run: make collect ENV=$(ENV)"; exit 1; fi; \
+	echo "scanning $$latest"; pathtrace scan --from "$$latest" --env $(ENV)
 
 attack:        ## run an attack script: make attack SCENARIO=P1
 	bash attacks/$(SCENARIO).sh
@@ -87,4 +92,4 @@ verify:        ## propose and verify a fix: make verify PATH_ID=P1 GEN=baseline|
 	pathtrace verify --path $(PATH_ID) --generator $(GEN)
 
 sweep:         ## list anything still billing; fails if something is left
-	pathtrace sweep --profile pt-reader
+	pathtrace sweep --profile pt-reader --region ap-southeast-2
