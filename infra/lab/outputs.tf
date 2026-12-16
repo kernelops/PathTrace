@@ -45,3 +45,13 @@ output "web_server" {
 output "backup_snapshot" {
   value = aws_ebs_snapshot.backup.id
 }
+
+output "api_url" {
+  description = "The orders API. Try: <api_url>/orders?id=1"
+  value       = aws_apigatewayv2_api.orders.api_endpoint
+}
+
+output "function_url" {
+  description = "The url-fn function URL."
+  value       = aws_lambda_function_url.url.function_url
+}

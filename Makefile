@@ -5,6 +5,7 @@
 
 ENV ?= vuln
 GEN ?= baseline
+TFARGS ?=          # extra Terraform flags, e.g. make up ENV=clean TFARGS="-var enable_rds=true"
 PY  ?= python3
 
 .PHONY: help install test lint fmt typecheck dashboard \
@@ -38,15 +39,15 @@ dashboard:     ## run the Streamlit dashboard (phase S9)
 # ---------- AWS (Nishant) ----------
 plan:          ## preview the lab: make plan ENV=clean|vuln|nearmiss   (needs: . scripts/deployer_env.sh)
 	scripts/tf_backend.sh infra/lab lab/$(ENV).tfstate
-	cd infra/lab && terraform init -reconfigure -backend-config=backend.hcl -input=false && terraform plan -var-file=envs/$(ENV).tfvars
+	cd infra/lab && terraform init -reconfigure -backend-config=backend.hcl -input=false && terraform plan -var-file=envs/$(ENV).tfvars $(TFARGS)
 
 up:            ## build the lab: make up ENV=clean|vuln|nearmiss   (needs: . scripts/deployer_env.sh)
 	scripts/tf_backend.sh infra/lab lab/$(ENV).tfstate
-	cd infra/lab && terraform init -reconfigure -backend-config=backend.hcl -input=false && terraform apply -var-file=envs/$(ENV).tfvars
+	cd infra/lab && terraform init -reconfigure -backend-config=backend.hcl -input=false && terraform apply -var-file=envs/$(ENV).tfvars $(TFARGS)
 
 down:          ## destroy the lab. Run it with the same ENV you built.
 	scripts/tf_backend.sh infra/lab lab/$(ENV).tfstate
-	cd infra/lab && terraform init -reconfigure -backend-config=backend.hcl -input=false && terraform destroy -var-file=envs/$(ENV).tfvars
+	cd infra/lab && terraform init -reconfigure -backend-config=backend.hcl -input=false && terraform destroy -var-file=envs/$(ENV).tfvars $(TFARGS)
 	@echo "Lab destroyed. (The sweeper that lists leftovers arrives in phase N4.)"
 
 seed:          ## load synthetic data into the lab

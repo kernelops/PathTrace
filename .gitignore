@@ -57,3 +57,6 @@ data/snapshots/
 
 # Local-only files (original proposals, plan PDF generator)
 _local/
+
+# Terraform build output (zipped lambda code)
+.build/
