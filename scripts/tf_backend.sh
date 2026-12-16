@@ -8,6 +8,6 @@ account="$(aws sts get-caller-identity --query Account --output text)"
 cat > "$dir/backend.hcl" <<HCL
 bucket = "pt-tfstate-${account}"
 key    = "${key}"
-region = "us-east-1"
+region = "${AWS_REGION:-ap-southeast-2}"
 HCL
 echo "wrote $dir/backend.hcl (ignored by Git)"

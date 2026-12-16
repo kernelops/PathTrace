@@ -21,27 +21,23 @@ output "attacker_user" {
   value = aws_iam_user.attacker.arn
 }
 
-# Paste into ~/.aws/config (never into Git). Find MFA_SERIAL in the console:
-# IAM > Users > pt-admin > Security credentials > "Assigned MFA device" (an ARN ending in :mfa/<name>).
+# Paste into ~/.aws/config (never into Git). pt-admin is defined in README.md, step 2.
 output "aws_config_snippet" {
-  description = "Profiles to add to ~/.aws/config. Replace MFA_SERIAL with your MFA device ARN."
+  description = "Role profiles to add to ~/.aws/config."
   value       = <<-EOT
     [profile pt-deployer]
     role_arn       = ${aws_iam_role.deployer.arn}
     source_profile = pt-admin
-    mfa_serial     = MFA_SERIAL
     region         = ${var.region}
 
     [profile pt-reader]
     role_arn       = ${aws_iam_role.reader.arn}
     source_profile = pt-admin
-    mfa_serial     = MFA_SERIAL
     region         = ${var.region}
 
     [profile pt-apply]
     role_arn         = ${aws_iam_role.apply.arn}
     source_profile   = pt-admin
-    mfa_serial       = MFA_SERIAL
     duration_seconds = 900
     region           = ${var.region}
   EOT

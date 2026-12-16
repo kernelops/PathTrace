@@ -4,21 +4,18 @@
 #   trust policy      says WHO may become the role (assume it)
 #   permission policy says WHAT the role may do once assumed
 #
-# Every role below trusts exactly one principal, your pt-admin user, and only when
-# that session was authenticated with MFA.
-
-data "aws_iam_user" "admin" {
-  user_name = var.admin_user_name # plan fails early with a clear message if Lesson 1 was not done
-}
+# Every role below can be assumed only by your own admin identity: by default the
+# role behind your "aws login" session (see variables.tf). With require_mfa = true it
+# also demands an IAM-MFA flag.
 
 locals {
   trust_pt_admin_with_mfa = jsonencode({
     Version = "2012-10-17"
     Statement = [{
       Effect    = "Allow"
-      Principal = { AWS = data.aws_iam_user.admin.arn }
+      Principal = { AWS = local.admin_principals }
       Action    = "sts:AssumeRole"
-      Condition = { Bool = { "aws:MultiFactorAuthPresent" = "true" } }
+      Condition = var.require_mfa ? { Bool = { "aws:MultiFactorAuthPresent" = "true" } } : null
     }]
   })
 }
@@ -133,6 +130,7 @@ resource "aws_iam_role_policy_attachment" "reader_extra" {
 #   aws sts assume-role ... --duration-seconds 900     (the shortest AWS allows)
 # The role's own maximum is 1 hour, which is the lowest value AWS accepts for roles.
 # TODO(N7): tighten this list when the patch format is frozen (handoff H9).
+# Reachability Analyzer (tiros:*) is not in the Free plan allow-list, so it is not granted here.
 # ---------------------------------------------------------------------------
 resource "aws_iam_role" "apply" {
   name                 = "pt-apply"
@@ -209,19 +207,6 @@ resource "aws_iam_policy" "apply_fixes" {
           "iam:GetPolicy", "iam:GetPolicyVersion", "iam:ListPolicyVersions",
           "s3:GetBucketPolicy", "s3:GetBucketPublicAccessBlock", "s3:GetBucketAcl",
           "lambda:GetFunctionUrlConfig", "kms:GetKeyPolicy",
-        ]
-        Resource = "*"
-      },
-      {
-        # Reachability Analyzer is AWS's second opinion on network fixes (verifier check V6).
-        # tiros:* are its service permissions. Confirm the list in the current AWS docs.
-        Sid    = "ReachabilityAnalyzer"
-        Effect = "Allow"
-        Action = [
-          "ec2:CreateNetworkInsightsPath", "ec2:DeleteNetworkInsightsPath",
-          "ec2:StartNetworkInsightsAnalysis", "ec2:DeleteNetworkInsightsAnalysis",
-          "ec2:DescribeNetworkInsightsPaths", "ec2:DescribeNetworkInsightsAnalyses",
-          "ec2:CreateTags", "tiros:CreateQuery", "tiros:GetQueryAnswer", "tiros:GetQueryExplanation",
         ]
         Resource = "*"
       },

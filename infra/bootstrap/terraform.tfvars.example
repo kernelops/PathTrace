@@ -2,7 +2,8 @@
 alert_emails = ["you@example.com", "teammate@example.com"]
 
 # Defaults, change only if you need to:
-# admin_user_name          = "pt-admin"
-# budget_limits_usd        = [5, 10, 20]
-# enable_budget_action     = true    # set false if the apply rejects budget actions on your plan
-# enable_anomaly_detection = false   # turn on after enabling Cost Explorer once in the console
+# region                = "ap-southeast-2"   # your project's region (AWS Settings > Project > Additional info)
+# budget_limits_usd     = [5, 10, 20]
+# enable_budget_action  = true               # set false if the apply rejects budget actions
+# admin_principal_arns  = []                 # empty = trust the identity running this stack
+# require_mfa           = false              # your sign-in is already protected by MFA at sign-in

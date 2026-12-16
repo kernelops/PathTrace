@@ -15,7 +15,7 @@ terraform {
 
 provider "aws" {
   region = var.region
-  # Credentials come from the AWS_PROFILE environment variable (pt-admin for this stack).
+  # Credentials come from the AWS_PROFILE environment variable (the pt-admin profile, see README.md).
 
   default_tags {
     tags = {
@@ -27,6 +27,11 @@ provider "aws" {
 }
 
 data "aws_caller_identity" "current" {}
+
+# Turns the session you are running as (assumed-role/.../session) into the role itself.
+data "aws_iam_session_context" "current" {
+  arn = data.aws_caller_identity.current.arn
+}
 
 locals {
   account_id = data.aws_caller_identity.current.account_id
@@ -51,7 +56,7 @@ locals {
     "arn:aws:s3:::pt-decoy-*",
   ]
 
-  admin_user_arn = "arn:aws:iam::${local.account_id}:user/${var.admin_user_name}"
+  admin_principals = length(var.admin_principal_arns) > 0 ? var.admin_principal_arns : [data.aws_iam_session_context.current.issuer_arn]
 
   # Roles and policies that only pt-admin may change (the deployer is denied them).
   core_role_arns = [for r in ["pt-deployer", "pt-reader", "pt-apply", "pt-budget-action"] : "arn:aws:iam::${local.account_id}:role/${r}"]

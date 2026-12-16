@@ -1,13 +1,19 @@
 variable "region" {
-  description = "The one region PathTrace uses. IAM events are recorded in us-east-1, so keep it there."
+  description = "Your project's region. AWS picks it from your contact country (India: ap-southeast-2) and it cannot be changed. Check it in AWS Settings, Project, Additional Info."
   type        = string
-  default     = "us-east-1"
+  default     = "ap-southeast-2"
 }
 
-variable "admin_user_name" {
-  description = "Your daily IAM user (created by hand in Lesson 1). The roles in this stack trust only this user, and only with MFA."
-  type        = string
-  default     = "pt-admin"
+variable "admin_principal_arns" {
+  description = "Who may assume pt-deployer, pt-reader and pt-apply. Leave empty to trust exactly the identity that runs this stack (your 'aws login' session role)."
+  type        = list(string)
+  default     = []
+}
+
+variable "require_mfa" {
+  description = "Require an IAM-MFA flag when assuming the roles. Off by default: a console-credentials session ('aws login') is protected by the MFA on your Builder ID, and may not carry the IAM flag. Turn on only if you sign in as an IAM user with an MFA device."
+  type        = bool
+  default     = false
 }
 
 variable "alert_emails" {
@@ -32,8 +38,3 @@ variable "enable_budget_action" {
   default     = true
 }
 
-variable "enable_anomaly_detection" {
-  description = "Cost Anomaly Detection with a daily email. Needs Cost Explorer turned on once in the console first."
-  type        = bool
-  default     = false
-}
