@@ -875,6 +875,22 @@ def build_parser() -> argparse.ArgumentParser:
     sweep.add_argument("--region", default="ap-southeast-2", help="region (default: ap-southeast-2)")
     sweep.set_defaults(handler=_sweep)
 
+    prov = commands.add_parser(
+        "provenance", help="find the change behind each attack-path edge (events from AWS or a file)"
+    )
+    prov.add_argument("--from", dest="source", required=True, metavar="FILE", help="snapshot JSON file")
+    prov.add_argument("--events", metavar="FILE", help="offline: a saved normalised-events JSON file")
+    prov.add_argument("--profile", help="AWS profile for live evidence (e.g. pt-reader)")
+    prov.add_argument("--region", default="ap-southeast-2")
+    prov.add_argument("--assumed-breach", metavar="FILE", help="identities to start paths from")
+    prov.add_argument(
+        "--deployer-arns", default="role/pt-deployer", help="comma list: changes by these are IaC"
+    )
+    prov.add_argument("--trail-arn", help="trail ARN, to run the log-integrity check")
+    prov.add_argument("--validate-days", type=int, default=0, help="days back to validate logs (0 = skip)")
+    prov.add_argument("--out", default="data/provenance/vuln.json", help="where to write the provenance file")
+    prov.set_defaults(handler=_provenance)
+
     scan = commands.add_parser("scan", help="run the posture checks on a saved snapshot (offline)")
     scan.add_argument("--from", dest="source", required=True, metavar="FILE", help="snapshot JSON file")
     scan.add_argument(
@@ -1123,6 +1139,92 @@ def _collect(args: argparse.Namespace) -> int:
         print(f"  services with a gap (permission or service error): {', '.join(sorted(errors))}")
         for name, msg in sorted(errors.items()):
             print(f"    {name}: {_printable(msg)}")
+    return 0
+
+
+def _provenance(args: argparse.Namespace) -> int:
+    """Find the change behind every attack-path edge. Reads a snapshot (offline) for the paths, then
+    an evidence source for the events: a saved events file (offline) or live AWS (Athena/LookupEvents).
+    """
+    import json
+
+    from pathtrace.normalise import load_snapshot
+    from pathtrace.paths import AttackPathEngine, load_assumed_breach
+    from pathtrace.provenance import InMemoryEvidenceSource, ProvenanceResolver, validate_window
+
+    try:
+        snapshot = load_snapshot(args.source)
+        breach = load_assumed_breach(args.assumed_breach) if args.assumed_breach else []
+        engine = AttackPathEngine(assumed_breach=breach)
+        graph = engine.build(snapshot)
+        paths = engine.find_paths(graph)
+    except (OSError, ValueError) as exc:
+        print(f"pathtrace: error: {_printable(str(exc))}", file=sys.stderr)
+        return 2
+    if not paths:
+        print("no attack paths in this snapshot; nothing to trace")
+        return 0
+
+    validated = False
+    if args.events:  # offline: a saved normalised-events file
+        source: Any = InMemoryEvidenceSource.from_file(args.events)
+    else:  # live AWS
+        import boto3
+
+        from pathtrace.provenance import (
+            AthenaEvidenceSource,
+            CompositeEvidenceSource,
+            LookupEventsSource,
+        )
+
+        session = boto3.Session(profile_name=args.profile) if args.profile else boto3.Session()
+        source = CompositeEvidenceSource(
+            AthenaEvidenceSource(session, args.region),
+            LookupEventsSource(session, args.region),
+        )
+        if args.trail_arn and args.validate_days:
+            from datetime import UTC, datetime, timedelta
+
+            start = datetime.now(UTC) - timedelta(days=args.validate_days)
+            validated = validate_window(args.trail_arn, start, profile=args.profile)
+            status = "validated" if validated else "NOT validated"
+            print(f"  log integrity for the last {args.validate_days} days: {status}")
+
+    resolver = ProvenanceResolver(
+        edges=graph.edges,
+        nodes=graph.nodes,
+        deployer_arns=args.deployer_arns.split(",") if args.deployer_arns else [],
+        validated=validated,
+    )
+    annotated = resolver.annotate(paths, source)
+
+    # Write the provenance/<env>.json the dashboard reads, plus a short console summary.
+    edges_out: list[dict[str, Any]] = []
+    for path in annotated:
+        for edge in path.edges:
+            if edge.provenance:
+                edges_out.append(
+                    {
+                        "src": edge.src,
+                        "dst": edge.dst,
+                        "type": edge.type,
+                        "key": edge.key,
+                        "provenance": edge.provenance.model_dump(mode="json", exclude_none=True),
+                    }
+                )
+    out_path = Path(args.out)
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    out_path.write_text(json.dumps({"edges": edges_out}, indent=2), encoding="utf-8")
+
+    print(f"traced {len(annotated)} path(s); wrote {out_path}")
+    for path in sorted(annotated, key=lambda p: -p.score)[:10]:
+        ce = path.completing_event
+        when = ce.time.isoformat() if ce and ce.time else "unknown"
+        who = ce.actor if ce and ce.actor else "unknown"
+        print(f"  {path.entry} -> {path.target}")
+        print(
+            f"      born {when}  by {_printable(who or 'unknown')}" + (f"  ({ce.event_name})" if ce else "")
+        )
     return 0
 
 

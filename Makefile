@@ -12,7 +12,7 @@ PY  ?= python3
 
 .PHONY: help install test lint fmt typecheck dashboard \
         plan up down seed telemetry-up telemetry-plan telemetry-down config-on config-off validate-logs response-up \
-        collect scan attack verify sweep
+        collect scan provenance attack verify sweep
 
 help:
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-14s %s\n", $$1, $$2}'
@@ -81,6 +81,13 @@ response-up:   ## deploy the response plane (SAM)
 
 collect:       ## read the live account: . scripts/reader_env.sh && make collect ENV=vuln
 	pathtrace collect $(PROFILE_ARG) --region ap-southeast-2 --env $(ENV) --out data/snapshots
+
+provenance:    ## trace who created each attack-path edge for ENV (live AWS evidence)
+	@latest=$$(ls -t data/snapshots/$(ENV)-*.json 2>/dev/null | head -1); \
+	if [ -z "$$latest" ]; then echo "no snapshot for ENV=$(ENV); run: make collect ENV=$(ENV)"; exit 1; fi; \
+	trail=$$(cd infra/telemetry && terraform output -raw trail_arn 2>/dev/null); \
+	pathtrace provenance --from "$$latest" $(PROFILE_ARG) --region ap-southeast-2 \
+	  --trail-arn "$$trail" --validate-days 2 --out data/provenance/$(ENV).json
 
 scan:          ## posture checks + attack paths on the newest snapshot for ENV (offline)
 	@latest=$$(ls -t data/snapshots/$(ENV)-*.json 2>/dev/null | head -1); \

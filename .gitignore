@@ -65,3 +65,6 @@ _local/
 
 # Rendered answer key with the real account id (keep it local)
 labs/answer_key.local.yaml
+
+# Provenance output from live runs (may contain account ids / IPs); sanitise before committing
+data/provenance/
