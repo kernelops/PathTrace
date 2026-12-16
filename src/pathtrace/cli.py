@@ -342,6 +342,130 @@ def _index(args: argparse.Namespace) -> int:
     return 0
 
 
+def _respond_aws(args: argparse.Namespace) -> tuple[Any, Any]:
+    """(Aws, Store) for the response table, using the credentials in this shell or `--profile`."""
+    import boto3
+
+    from pathtrace.respond.clients import Aws
+    from pathtrace.respond.config import Settings
+    from pathtrace.respond.store import Store
+
+    session = boto3.Session(profile_name=args.profile) if args.profile else boto3.Session()
+    aws = Aws(
+        Settings(table=args.table, region=args.region),
+        factory=lambda service, region: session.client(service, region_name=region),
+    )
+    return aws, Store(aws, args.table)
+
+
+def _respond_upload(args: argparse.Namespace) -> int:
+    """Put a path index (and the rule context) where the Correlate step reads them (needs AWS)."""
+    from pathtrace.correlate.index import PathIndex
+    from pathtrace.detect.context import Context
+
+    try:
+        with open(args.index, encoding="utf-8") as handle:
+            document = json.load(handle)
+        PathIndex.from_dict(document)  # refuse a file the Lambda could not read
+        context = None
+        if args.context:
+            with open(args.context, encoding="utf-8") as handle:
+                context = json.load(handle)
+            Context.from_dict(context)
+        _, store = _respond_aws(args)
+        scan = args.scan or datetime.now(UTC).strftime("scan-%Y%m%dT%H%M%SZ")
+        written = store.put_paths(scan, document)
+        if context is not None:
+            store.put_context(context)
+    except Exception as exc:  # noqa: BLE001 - a CLI reports any failure, one line, exit 2
+        print(f"pathtrace: error: {_printable(str(exc))}", file=sys.stderr)
+        return 2
+    print(f"Uploaded {len(document.get('paths', []))} paths as {scan} ({written} items)")
+    if context is not None:
+        print("Uploaded the rule context")
+    return 0
+
+
+def _respond_export(args: argparse.Namespace) -> int:
+    """Write responses.json (the dashboard's Response page) from the runs in the table (needs AWS)."""
+    from pathtrace.respond.export import export_runs
+
+    try:
+        _, store = _respond_aws(args)
+        exported = export_runs(store)
+        with open(args.out, "w", encoding="utf-8", newline="\n") as handle:
+            json.dump(exported.document(), handle, indent=2)
+            handle.write("\n")
+    except Exception as exc:  # noqa: BLE001
+        print(f"pathtrace: error: {_printable(str(exc))}", file=sys.stderr)
+        return 2
+    print(
+        f"Wrote {len(exported.runs)} runs to {args.out} "
+        f"({exported.in_progress} still in progress, {exported.replays} replays left out)"
+    )
+    for problem in exported.invalid:
+        print(f"pathtrace: skipped a run the dashboard would reject: {_printable(problem)}", file=sys.stderr)
+    return 1 if exported.invalid else 0
+
+
+def _respond_summary(args: argparse.Namespace) -> int:
+    """MTTD and MTTR per delivery and mode, from responses.json or from the table (metric M8)."""
+    from pathtrace.respond import metrics
+
+    try:
+        if args.source:
+            with open(args.source, encoding="utf-8") as handle:
+                runs = json.load(handle)["runs"]
+        else:
+            _, store = _respond_aws(args)
+            runs = store.list_runs()
+        rows = metrics.summarise(runs)
+    except Exception as exc:  # noqa: BLE001
+        print(f"pathtrace: error: {_printable(str(exc))}", file=sys.stderr)
+        return 2
+    print(json.dumps(rows, indent=2) if args.format == "json" else metrics.format_summary(rows))
+    return 0
+
+
+def _respond_undo(args: argparse.Namespace) -> int:
+    """Put back what a run changed, from its stored undo record (needs AWS and credentials that may write)."""
+    from pathtrace.respond.undo import undo
+
+    try:
+        aws, store = _respond_aws(args)
+        done = undo(aws, store, args.run_id)
+    except Exception as exc:  # noqa: BLE001
+        print(f"pathtrace: error: {_printable(str(exc))}", file=sys.stderr)
+        return 2
+    print(f"Undone: {', '.join(done)}")
+    return 0
+
+
+def _respond_template(args: argparse.Namespace) -> int:
+    """Write (or check) the EventBridge rules block of infra/response/template.yaml."""
+    from pathtrace.detect.runtime import load_compiled
+    from pathtrace.respond.template import render
+
+    try:
+        compiled = load_compiled(args.rules)
+        with open(args.template, encoding="utf-8", newline="") as handle:
+            current = handle.read()
+        wanted = render(current.replace("\r\n", "\n"), compiled)
+    except (OSError, ValueError) as exc:
+        print(f"pathtrace: error: {_printable(str(exc))}", file=sys.stderr)
+        return 2
+    if args.check:
+        if wanted == current.replace("\r\n", "\n"):
+            print(f"{args.template} is up to date")
+            return 0
+        print(f"pathtrace: {args.template} is out of date; run `pathtrace respond template`", file=sys.stderr)
+        return 1
+    with open(args.template, "w", encoding="utf-8", newline="\n") as handle:
+        handle.write(wanted)
+    print(f"Wrote the rules block of {args.template}")
+    return 0
+
+
 def _otx_client(args: argparse.Namespace) -> Any:
     import os
 
@@ -1064,6 +1188,46 @@ def build_parser() -> argparse.ArgumentParser:
     index.add_argument("--out", required=True, metavar="FILE", help="index file to write")
     index.add_argument("--assumed-breach", metavar="FILE", help="identities to start from as if leaked")
     index.set_defaults(handler=_index, no_paths=False)
+
+    respond = commands.add_parser("respond", help="work with the AWS response plane (phase N6)")
+    respond_commands = respond.add_subparsers(dest="respond_command", metavar="<subcommand>", required=True)
+
+    def add_table_options(sub: argparse.ArgumentParser) -> None:
+        sub.add_argument("--profile", help="AWS profile to use")
+        sub.add_argument("--region", default="ap-southeast-2", help="region (default: ap-southeast-2)")
+        sub.add_argument("--table", default="pathtrace-response", help="DynamoDB table of the response stack")
+
+    upload = respond_commands.add_parser(
+        "upload",
+        help="put a path index (from `pathtrace index`) and the rule context in the table (needs AWS)",
+    )
+    add_table_options(upload)
+    upload.add_argument("--index", required=True, metavar="FILE", help="path index JSON")
+    upload.add_argument("--context", metavar="FILE", help="account facts the rules need (context.json)")
+    upload.add_argument("--scan", metavar="ID", help="name of this upload (default: the UTC time)")
+    upload.set_defaults(handler=_respond_upload)
+    export = respond_commands.add_parser("export", help="write responses.json from the table (needs AWS)")
+    add_table_options(export)
+    export.add_argument("--out", default="responses.json", metavar="FILE")
+    export.set_defaults(handler=_respond_export)
+    summary = respond_commands.add_parser("summary", help="MTTD and MTTR per delivery and mode (metric M8)")
+    add_table_options(summary)
+    summary.add_argument(
+        "--from", dest="source", metavar="FILE", help="a responses.json instead of the table"
+    )
+    summary.add_argument("--format", choices=("text", "json"), default="text")
+    summary.set_defaults(handler=_respond_summary)
+    undo = respond_commands.add_parser("undo", help="put back what a run changed (needs AWS)")
+    add_table_options(undo)
+    undo.add_argument("run_id", metavar="RUN_ID", help="for example run-3f9c0a12b4d7e8a1c2b3d4e5")
+    undo.set_defaults(handler=_respond_undo)
+    template = respond_commands.add_parser(
+        "template", help="write the EventBridge rules block of infra/response/template.yaml"
+    )
+    template.add_argument("--template", default="infra/response/template.yaml", metavar="FILE")
+    template.add_argument("--rules", default=DEFAULT_COMPILED_RULES, metavar="FILE", help="compiled rules")
+    template.add_argument("--check", action="store_true", help="exit 1 if the block is out of date")
+    template.set_defaults(handler=_respond_template)
 
     correlate = commands.add_parser(
         "correlate", help="detect, enrich with OTX, join alerts to attack paths and re-score them (offline)"

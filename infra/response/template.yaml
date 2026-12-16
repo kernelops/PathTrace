@@ -1,0 +1,804 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Transform: AWS::Serverless-2016-10-31
+Description: >
+  PathTrace response plane (phase N6): EventBridge rules and a CloudTrail poller feed a Step Functions
+  workflow that records, asks a person, or remediates, then checks the result and emails. Written, not yet
+  deployed. See infra/response/README.md.
+
+# The EventBridge rules in the block marked GENERATED are written from rules/detections/*.yml by
+#   pathtrace respond template
+# Do not edit that block by hand; `pathtrace respond template --check` fails when it is out of date.
+
+Parameters:
+  AlertEmail:
+    Type: String
+    Description: Where alerts and approval requests are sent. Confirm the subscription email AWS sends.
+  TableName:
+    Type: String
+    Default: pathtrace-response
+    Description: The one DynamoDB table. `pathtrace respond ...` commands use this name by default.
+  KillSwitchInitial:
+    Type: String
+    Default: "false"
+    AllowedValues: ["true", "false"]
+    Description: >
+      Value of /pathtrace/response/enabled at first deploy. false means alerts are recorded and emailed but
+      nothing is changed. Switch it on with `aws ssm put-parameter --overwrite`, not by redeploying.
+  AutoMinSeverity:
+    Type: String
+    Default: medium
+    AllowedValues: [low, medium, high, critical]
+    Description: An `auto` rule acts only at this severity (after correlation) or above.
+  CooldownSeconds:
+    Type: Number
+    Default: 600
+  ActionCap:
+    Type: Number
+    Default: 10
+    Description: Most automatic changes per hour in the whole account.
+  OtxSecretName:
+    Type: String
+    Default: pathtrace/otx-api-key
+  ArchiveRetentionDays:
+    Type: Number
+    Default: 7
+
+Globals:
+  Function:
+    Runtime: python3.12
+    Timeout: 30
+    MemorySize: 256
+    Tracing: Active
+    Layers: [!Ref PathTraceLib]
+    Environment:
+      Variables:
+        TABLE_NAME: !Ref AlertsTable
+        TOPIC_ARN: !Ref AlertTopic
+        KILL_SWITCH_PARAM: /pathtrace/response/enabled
+        DETECTIONS_PATH: /opt/detections.json
+        OTX_SECRET_ID: !Ref OtxSecretName
+        ALLOWED_SCOPES: lab
+        COOLDOWN_SECONDS: !Ref CooldownSeconds
+        ACTION_CAP: !Ref ActionCap
+        AUTO_MIN_SEVERITY: !Ref AutoMinSeverity
+        APPROVAL_TIMEOUT: "900" # keep equal to TimeoutSeconds of RequestApproval in statemachine.asl.json
+        METRICS_NAMESPACE: PathTrace/Response
+
+Resources:
+  # ---------- the library: pydantic for Linux, the pathtrace package, detections.json ----------
+  # Built by scripts/build_layer.sh into infra/response/build/layer (run it before `sam build`).
+  PathTraceLib:
+    Type: AWS::Serverless::LayerVersion
+    Properties:
+      LayerName: !Sub "${AWS::StackName}-lib"
+      ContentUri: build/layer
+      CompatibleRuntimes: [python3.12]
+      RetentionPolicy: Delete
+
+  # ---------- storage and messaging ----------
+  AlertsTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Ref TableName
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - {AttributeName: pk, AttributeType: S}
+        - {AttributeName: sk, AttributeType: S}
+      KeySchema:
+        - {AttributeName: pk, KeyType: HASH}
+        - {AttributeName: sk, KeyType: RANGE}
+      TimeToLiveSpecification: {AttributeName: ttl, Enabled: true}
+      PointInTimeRecoverySpecification: {PointInTimeRecoveryEnabled: true}
+
+  AlertTopic:
+    Type: AWS::SNS::Topic
+    Properties:
+      DisplayName: PathTrace
+      Subscription:
+        - {Protocol: email, Endpoint: !Ref AlertEmail}
+
+  IngestDLQ:
+    Type: AWS::SQS::Queue
+    Properties:
+      MessageRetentionPeriod: 1209600 # 14 days
+      SqsManagedSseEnabled: true
+
+  IngestQueue:
+    Type: AWS::SQS::Queue
+    Properties:
+      VisibilityTimeout: 180 # six times the function timeout, as AWS advises for an SQS trigger
+      SqsManagedSseEnabled: true
+      RedrivePolicy:
+        deadLetterTargetArn: !GetAtt IngestDLQ.Arn
+        maxReceiveCount: 3
+
+  # ---------- the switch and the secret ----------
+  KillSwitch:
+    Type: AWS::SSM::Parameter
+    Properties:
+      Name: /pathtrace/response/enabled
+      Type: String
+      Value: !Ref KillSwitchInitial
+      Description: "Only the text true lets the response plane change anything."
+
+  OtxSecret:
+    Type: AWS::SecretsManager::Secret
+    Properties:
+      Name: !Ref OtxSecretName
+      Description: 'AlienVault OTX key. Set it with: aws secretsmanager put-secret-value --secret-id <name> --secret-string "{\"api_key\":\"...\"}"'
+      SecretString: '{"api_key": ""}'
+
+  # ---------- EventBridge rules, from detections.json ----------
+  # BEGIN GENERATED RULES: edit rules/detections/*.yml, then run `pathtrace respond template`
+  RulePTD01:
+    Type: AWS::Events::Rule
+    Properties:
+      Description: "PT-D01: CloudTrail logging stopped, a trail deleted, or its event selectors cut"
+      State: ENABLED
+      EventPattern: {"detail": {"errorCode": [{"exists": false}], "eventName": ["StopLogging", "DeleteTrail", "UpdateTrail", "PutEventSelectors"], "eventSource": ["cloudtrail.amazonaws.com"]}, "detail-type": ["AWS API Call via CloudTrail"]}
+      Targets:
+        - Id: ingest
+          Arn: !GetAtt IngestQueue.Arn
+  RulePTD02:
+    Type: AWS::Events::Rule
+    Properties:
+      Description: "PT-D02: VPC Flow Logs deleted"
+      State: ENABLED
+      EventPattern: {"detail": {"errorCode": [{"exists": false}], "eventName": ["DeleteFlowLogs"], "eventSource": ["ec2.amazonaws.com"]}, "detail-type": ["AWS API Call via CloudTrail"]}
+      Targets:
+        - Id: ingest
+          Arn: !GetAtt IngestQueue.Arn
+  RulePTD03:
+    Type: AWS::Events::Rule
+    Properties:
+      Description: "PT-D03: Security group opened to 0.0.0.0/0 on an admin port"
+      State: ENABLED
+      EventPattern: {"detail": {"errorCode": [{"exists": false}], "eventName": ["AuthorizeSecurityGroupIngress", "ModifySecurityGroupRules"], "eventSource": ["ec2.amazonaws.com"]}, "detail-type": ["AWS API Call via CloudTrail"]}
+      Targets:
+        - Id: ingest
+          Arn: !GetAtt IngestQueue.Arn
+  RulePTD04:
+    Type: AWS::Events::Rule
+    Properties:
+      Description: "PT-D04: S3 Block Public Access removed, or a bucket made public"
+      State: ENABLED
+      EventPattern: {"detail": {"errorCode": [{"exists": false}], "eventName": ["PutBucketPublicAccessBlock", "DeleteBucketPublicAccessBlock", "PutPublicAccessBlock", "DeletePublicAccessBlock", "PutAccountPublicAccessBlock", "DeleteAccountPublicAccessBlock", "PutBucketPolicy", "PutBucketAcl"], "eventSource": ["s3.amazonaws.com"]}, "detail-type": ["AWS API Call via CloudTrail"]}
+      Targets:
+        - Id: ingest
+          Arn: !GetAtt IngestQueue.Arn
+  RulePTD09:
+    Type: AWS::Events::Rule
+    Properties:
+      Description: "PT-D09: Root user activity, or console sign-in without MFA"
+      State: ENABLED_WITH_ALL_CLOUDTRAIL_MANAGEMENT_EVENTS
+      EventPattern: {"$or": [{"detail": {"userIdentity": {"type": ["Root"]}}}, {"detail": {"additionalEventData": {"MFAUsed": ["No"]}, "eventName": ["ConsoleLogin"]}, "detail-type": ["AWS Console Sign In via CloudTrail"]}]}
+      Targets:
+        - Id: ingest
+          Arn: !GetAtt IngestQueue.Arn
+  RulePTD10:
+    Type: AWS::Events::Rule
+    Properties:
+      Description: "PT-D10: Sign-in or API call from an address that OTX lists"
+      State: ENABLED
+      EventPattern: {"detail": {"sourceIPAddress": [{"cidr": "0.0.0.0/0"}, {"cidr": "::/0"}]}}
+      Targets:
+        - Id: ingest
+          Arn: !GetAtt IngestQueue.Arn
+  RulePTD11:
+    Type: AWS::Events::Rule
+    Properties:
+      Description: "PT-D11: Instance-role credentials used from an address outside the instance"
+      State: ENABLED_WITH_ALL_CLOUDTRAIL_MANAGEMENT_EVENTS
+      EventPattern: {"detail": {"sourceIPAddress": [{"cidr": "0.0.0.0/0"}, {"cidr": "::/0"}], "userIdentity": {"arn": [{"wildcard": "arn:aws:sts::*:assumed-role/*/i-*"}], "type": ["AssumedRole"]}}}
+      Targets:
+        - Id: ingest
+          Arn: !GetAtt IngestQueue.Arn
+  RulePTD13:
+    Type: AWS::Events::Rule
+    Properties:
+      Description: "PT-D13: Secret or SecureString parameter read by an unusual principal"
+      State: ENABLED_WITH_ALL_CLOUDTRAIL_MANAGEMENT_EVENTS
+      EventPattern: {"detail": {"$or": [{"eventName": ["GetSecretValue", "BatchGetSecretValue"], "eventSource": ["secretsmanager.amazonaws.com"]}, {"eventName": ["GetParameter", "GetParameters", "GetParametersByPath"], "eventSource": ["ssm.amazonaws.com"], "requestParameters": {"withDecryption": [true]}}]}, "detail-type": ["AWS API Call via CloudTrail"]}
+      Targets:
+        - Id: ingest
+          Arn: !GetAtt IngestQueue.Arn
+  RulePTD14:
+    Type: AWS::Events::Rule
+    Properties:
+      Description: "PT-D14: Snapshot, image or RDS snapshot shared outside the account"
+      State: ENABLED
+      EventPattern: {"detail": {"errorCode": [{"exists": false}], "eventName": ["ModifySnapshotAttribute", "ModifyImageAttribute", "ModifyDBSnapshotAttribute", "ModifyDBClusterSnapshotAttribute"], "eventSource": ["ec2.amazonaws.com", "rds.amazonaws.com"]}, "detail-type": ["AWS API Call via CloudTrail"]}
+      Targets:
+        - Id: ingest
+          Arn: !GetAtt IngestQueue.Arn
+  RulePTD15:
+    Type: AWS::Events::Rule
+    Properties:
+      Description: "PT-D15: KMS key disabled or scheduled for deletion"
+      State: ENABLED
+      EventPattern: {"detail": {"errorCode": [{"exists": false}], "eventName": ["DisableKey", "ScheduleKeyDeletion"], "eventSource": ["kms.amazonaws.com"]}, "detail-type": ["AWS API Call via CloudTrail"]}
+      Targets:
+        - Id: ingest
+          Arn: !GetAtt IngestQueue.Arn
+  RulePTD16:
+    Type: AWS::Events::Rule
+    Properties:
+      Description: "PT-D16: Lambda created with a privileged role, or the code of a privileged function updated"
+      State: ENABLED
+      EventPattern: {"detail": {"errorCode": [{"exists": false}], "eventName": [{"prefix": "CreateFunction"}, {"prefix": "UpdateFunctionCode"}, {"prefix": "UpdateFunctionConfiguration"}], "eventSource": ["lambda.amazonaws.com"]}, "detail-type": ["AWS API Call via CloudTrail"]}
+      Targets:
+        - Id: ingest
+          Arn: !GetAtt IngestQueue.Arn
+  RulePTD17:
+    Type: AWS::Events::Rule
+    Properties:
+      Description: "PT-D17: Instance metadata options changed to allow IMDSv1"
+      State: ENABLED
+      EventPattern: {"detail": {"errorCode": [{"exists": false}], "eventName": ["ModifyInstanceMetadataOptions"], "eventSource": ["ec2.amazonaws.com"]}, "detail-type": ["AWS API Call via CloudTrail"]}
+      Targets:
+        - Id: ingest
+          Arn: !GetAtt IngestQueue.Arn
+  RulePTD18:
+    Type: AWS::Events::Rule
+    Properties:
+      Description: "PT-D18: AWS Config recorder stopped or delivery channel deleted"
+      State: ENABLED
+      EventPattern: {"detail": {"errorCode": [{"exists": false}], "eventName": ["StopConfigurationRecorder", "DeleteConfigurationRecorder", "DeleteDeliveryChannel"], "eventSource": ["config.amazonaws.com"]}, "detail-type": ["AWS API Call via CloudTrail"]}
+      Targets:
+        - Id: ingest
+          Arn: !GetAtt IngestQueue.Arn
+  RulePTD20:
+    Type: AWS::Events::Rule
+    Properties:
+      Description: "PT-D20: Function URL set to AuthType NONE, or an API route made unauthenticated"
+      State: ENABLED
+      EventPattern: {"detail": {"$or": [{"eventName": [{"prefix": "CreateFunctionUrlConfig"}, {"prefix": "UpdateFunctionUrlConfig"}], "eventSource": ["lambda.amazonaws.com"]}, {"eventName": ["CreateRoute", "UpdateRoute", "PutMethod", "UpdateMethod", "DeleteAuthorizer"], "eventSource": ["apigateway.amazonaws.com"]}], "errorCode": [{"exists": false}]}, "detail-type": ["AWS API Call via CloudTrail"]}
+      Targets:
+        - Id: ingest
+          Arn: !GetAtt IngestQueue.Arn
+  IngestQueuePolicy:
+    Type: AWS::SQS::QueuePolicy
+    Properties:
+      Queues: [!Ref IngestQueue]
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: {Service: events.amazonaws.com}
+            Action: sqs:SendMessage
+            Resource: !GetAtt IngestQueue.Arn
+            Condition:
+              ArnEquals:
+                aws:SourceArn:
+                  - !GetAtt RulePTD01.Arn
+                  - !GetAtt RulePTD02.Arn
+                  - !GetAtt RulePTD03.Arn
+                  - !GetAtt RulePTD04.Arn
+                  - !GetAtt RulePTD09.Arn
+                  - !GetAtt RulePTD10.Arn
+                  - !GetAtt RulePTD11.Arn
+                  - !GetAtt RulePTD13.Arn
+                  - !GetAtt RulePTD14.Arn
+                  - !GetAtt RulePTD15.Arn
+                  - !GetAtt RulePTD16.Arn
+                  - !GetAtt RulePTD17.Arn
+                  - !GetAtt RulePTD18.Arn
+                  - !GetAtt RulePTD20.Arn
+  # END GENERATED RULES
+
+  # Keeps four allowed services' events for a week so that a rule change can be tested again without
+  # attacking again: aws events start-replay (scripts/replay.sh).
+  EventArchive:
+    Type: AWS::Events::Archive
+    Properties:
+      ArchiveName: !Sub "${AWS::StackName}-archive"
+      SourceArn: !Sub "arn:${AWS::Partition}:events:${AWS::Region}:${AWS::AccountId}:event-bus/default"
+      RetentionDays: !Ref ArchiveRetentionDays
+      EventPattern:
+        source: [aws.ec2, aws.iam, aws.s3, aws.cloudtrail]
+
+  # ---------- entry points ----------
+  IngestFn:
+    Type: AWS::Serverless::Function
+    Properties:
+      Description: EventBridge events from SQS to a run and a workflow execution.
+      Handler: pathtrace.respond.handlers.ingest.handler
+      InlineCode: "# the code is in the PathTraceLib layer"
+      Environment:
+        Variables:
+          STATE_MACHINE_ARN: !Ref ResponseSM
+      Events:
+        Queue:
+          Type: SQS
+          Properties:
+            Queue: !GetAtt IngestQueue.Arn
+            BatchSize: 5
+            FunctionResponseTypes: [ReportBatchItemFailures]
+            ScalingConfig: {MaximumConcurrency: 2} # not ReservedConcurrentExecutions: new accounts have a small total
+      Policies:
+        - DynamoDBCrudPolicy: {TableName: !Ref AlertsTable}
+        - Statement:
+            - {Effect: Allow, Action: states:StartExecution, Resource: !Ref ResponseSM}
+            - {Effect: Allow, Action: secretsmanager:GetSecretValue, Resource: !Ref OtxSecret}
+            - Effect: Allow
+              Action: cloudwatch:PutMetricData
+              Resource: "*"
+              Condition: {StringEquals: {"cloudwatch:namespace": PathTrace/Response}}
+
+  PollFn:
+    Type: AWS::Serverless::Function
+    Properties:
+      Description: Reads CloudTrail LookupEvents in us-east-1 every minute for the IAM and sign-in events (delivery global).
+      Handler: pathtrace.respond.handlers.poll.handler
+      InlineCode: "# the code is in the PathTraceLib layer"
+      Timeout: 60
+      Environment:
+        Variables:
+          STATE_MACHINE_ARN: !Ref ResponseSM
+      Events:
+        EveryMinute:
+          Type: Schedule
+          Properties:
+            Schedule: rate(1 minute)
+      Policies:
+        - DynamoDBCrudPolicy: {TableName: !Ref AlertsTable}
+        - Statement:
+            - {Effect: Allow, Action: cloudtrail:LookupEvents, Resource: "*"}
+            - {Effect: Allow, Action: states:StartExecution, Resource: !Ref ResponseSM}
+            - {Effect: Allow, Action: secretsmanager:GetSecretValue, Resource: !Ref OtxSecret}
+            - Effect: Allow
+              Action: cloudwatch:PutMetricData
+              Resource: "*"
+              Condition: {StringEquals: {"cloudwatch:namespace": PathTrace/Response}}
+
+  # ---------- workflow steps ----------
+  CheckKillSwitchFn:
+    Type: AWS::Serverless::Function
+    Properties:
+      Handler: pathtrace.respond.handlers.check_kill_switch.handler
+      InlineCode: "# the code is in the PathTraceLib layer"
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action: ssm:GetParameter
+              Resource: !Sub "arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/pathtrace/response/enabled"
+
+  EnrichFn:
+    Type: AWS::Serverless::Function
+    Properties:
+      Handler: pathtrace.respond.handlers.enrich.handler
+      InlineCode: "# the code is in the PathTraceLib layer"
+      Policies:
+        - DynamoDBCrudPolicy: {TableName: !Ref AlertsTable}
+        - Statement:
+            - {Effect: Allow, Action: secretsmanager:GetSecretValue, Resource: !Ref OtxSecret}
+
+  CorrelateFn:
+    Type: AWS::Serverless::Function
+    Properties:
+      Handler: pathtrace.respond.handlers.correlate.handler
+      InlineCode: "# the code is in the PathTraceLib layer"
+      Policies:
+        - DynamoDBReadPolicy: {TableName: !Ref AlertsTable}
+
+  DecideFn:
+    Type: AWS::Serverless::Function
+    Properties:
+      Handler: pathtrace.respond.handlers.decide.handler
+      InlineCode: "# the code is in the PathTraceLib layer"
+      Policies:
+        - DynamoDBReadPolicy: {TableName: !Ref AlertsTable}
+
+  RequestApprovalFn:
+    Type: AWS::Serverless::Function
+    Properties:
+      Description: Stores the task token, emails an approval link that holds only a random id.
+      Handler: pathtrace.respond.handlers.request_approval.handler
+      InlineCode: "# the code is in the PathTraceLib layer"
+      Environment:
+        Variables:
+          API_URL: !Sub "https://${ApprovalApi}.execute-api.${AWS::Region}.amazonaws.com"
+      Policies:
+        - DynamoDBCrudPolicy: {TableName: !Ref AlertsTable}
+        - SNSPublishMessagePolicy: {TopicName: !GetAtt AlertTopic.TopicName}
+
+  ApproveFn:
+    Type: AWS::Serverless::Function
+    Properties:
+      Description: GET /approve and GET /deny. Single use, behind the Cognito authorizer.
+      Handler: pathtrace.respond.handlers.approve_callback.handler
+      InlineCode: "# the code is in the PathTraceLib layer"
+      Events:
+        Approve:
+          Type: HttpApi
+          Properties: {ApiId: !Ref ApprovalApi, Path: /approve, Method: GET}
+        Deny:
+          Type: HttpApi
+          Properties: {ApiId: !Ref ApprovalApi, Path: /deny, Method: GET}
+      Policies:
+        - DynamoDBCrudPolicy: {TableName: !Ref AlertsTable}
+        - Statement:
+            # A task token is not a resource, so these two calls cannot be narrowed further.
+            - {Effect: Allow, Action: ["states:SendTaskSuccess", "states:SendTaskFailure"], Resource: "*"}
+
+  VerifyActionFn:
+    Type: AWS::Serverless::Function
+    Properties:
+      Description: Read-only. Reads the resource again after a change.
+      Handler: pathtrace.respond.handlers.verify_action.handler
+      InlineCode: "# the code is in the PathTraceLib layer"
+      Environment:
+        Variables:
+          ALLOWED_SCOPES: lab,telemetry
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action:
+                - ec2:DescribeSecurityGroupRules
+                - ec2:DescribeSnapshotAttribute
+                - ec2:DescribeInstances
+                - cloudtrail:GetTrailStatus
+                - config:DescribeConfigurationRecorderStatus
+                - s3:GetBucketPublicAccessBlock
+                - kms:DescribeKey
+                - iam:ListAccessKeys
+                - iam:ListAttachedUserPolicies
+                - iam:ListAttachedRolePolicies
+                - iam:ListAttachedGroupPolicies
+                - iam:GetRolePolicy
+              Resource: "*"
+
+  NotifyFn:
+    Type: AWS::Serverless::Function
+    Properties:
+      Description: Closes the run, publishes MTTD and MTTR, sends the email.
+      Handler: pathtrace.respond.handlers.notify.handler
+      InlineCode: "# the code is in the PathTraceLib layer"
+      Policies:
+        - DynamoDBCrudPolicy: {TableName: !Ref AlertsTable}
+        - SNSPublishMessagePolicy: {TopicName: !GetAtt AlertTopic.TopicName}
+        - Statement:
+            - Effect: Allow
+              Action: cloudwatch:PutMetricData
+              Resource: "*"
+              Condition: {StringEquals: {"cloudwatch:namespace": PathTrace/Response}}
+
+  # ---------- one function per remediation, each allowed exactly one change ----------
+  # Every function also reads the table (cooldown, cap, undo) and the kill switch. The change itself is
+  # limited to resources tagged pathtrace:scope = lab, or to IAM entities under the path /pathtrace/. The
+  # code checks the same thing; the policy is the check that cannot have a bug in it.
+  RemediateSgFn:
+    Type: AWS::Serverless::Function
+    Properties:
+      Description: revoke_sg_rule
+      Handler: pathtrace.respond.handlers.remediate_sg.handler
+      InlineCode: "# the code is in the PathTraceLib layer"
+      Policies:
+        - DynamoDBCrudPolicy: {TableName: !Ref AlertsTable}
+        - Statement:
+            - {Effect: Allow, Action: ssm:GetParameter, Resource: !Sub "arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/pathtrace/response/enabled"}
+            - {Effect: Allow, Action: ["ec2:DescribeSecurityGroups", "ec2:DescribeSecurityGroupRules"], Resource: "*"}
+            - Effect: Allow
+              Action: ec2:RevokeSecurityGroupIngress
+              Resource: !Sub "arn:${AWS::Partition}:ec2:${AWS::Region}:${AWS::AccountId}:security-group/*"
+              Condition: {StringEquals: {"aws:ResourceTag/pathtrace:scope": lab}}
+
+  RemediateLoggingFn:
+    Type: AWS::Serverless::Function
+    Properties:
+      Description: start_logging. The trail is tagged scope=telemetry, so this one function allows both.
+      Handler: pathtrace.respond.handlers.remediate_logging.handler
+      InlineCode: "# the code is in the PathTraceLib layer"
+      Environment:
+        Variables:
+          ALLOWED_SCOPES: lab,telemetry
+      Policies:
+        - DynamoDBCrudPolicy: {TableName: !Ref AlertsTable}
+        - Statement:
+            - {Effect: Allow, Action: ssm:GetParameter, Resource: !Sub "arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/pathtrace/response/enabled"}
+            - {Effect: Allow, Action: ["cloudtrail:DescribeTrails", "cloudtrail:GetTrailStatus", "cloudtrail:ListTags"], Resource: "*"}
+            - Effect: Allow
+              Action: cloudtrail:StartLogging
+              Resource: "*"
+              Condition: {StringEquals: {"aws:ResourceTag/pathtrace:scope": [lab, telemetry]}}
+
+  RemediateS3Fn:
+    Type: AWS::Serverless::Function
+    Properties:
+      Description: reenable_public_access_block
+      Handler: pathtrace.respond.handlers.remediate_s3.handler
+      InlineCode: "# the code is in the PathTraceLib layer"
+      Policies:
+        - DynamoDBCrudPolicy: {TableName: !Ref AlertsTable}
+        - Statement:
+            - {Effect: Allow, Action: ssm:GetParameter, Resource: !Sub "arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/pathtrace/response/enabled"}
+            - {Effect: Allow, Action: ["s3:GetBucketTagging", "s3:GetBucketPublicAccessBlock"], Resource: "arn:aws:s3:::*"}
+            - Effect: Allow
+              Action: s3:PutBucketPublicAccessBlock
+              Resource: "arn:aws:s3:::*"
+              Condition: {StringEquals: {"aws:ResourceTag/pathtrace:scope": lab}}
+
+  RemediateAccessKeyFn:
+    Type: AWS::Serverless::Function
+    Properties:
+      Description: disable_access_key (needs approval)
+      Handler: pathtrace.respond.handlers.remediate_access_key.handler
+      InlineCode: "# the code is in the PathTraceLib layer"
+      Policies:
+        - DynamoDBCrudPolicy: {TableName: !Ref AlertsTable}
+        - Statement:
+            - {Effect: Allow, Action: ssm:GetParameter, Resource: !Sub "arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/pathtrace/response/enabled"}
+            - Effect: Allow
+              Action: [iam:GetUser, iam:ListAccessKeys, iam:UpdateAccessKey]
+              Resource: !Sub "arn:${AWS::Partition}:iam::${AWS::AccountId}:user/pathtrace/*"
+
+  RemediateAdminPolicyFn:
+    Type: AWS::Serverless::Function
+    Properties:
+      Description: detach_admin_policy (needs approval)
+      Handler: pathtrace.respond.handlers.remediate_admin_policy.handler
+      InlineCode: "# the code is in the PathTraceLib layer"
+      Policies:
+        - DynamoDBCrudPolicy: {TableName: !Ref AlertsTable}
+        - Statement:
+            - {Effect: Allow, Action: ssm:GetParameter, Resource: !Sub "arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/pathtrace/response/enabled"}
+            - Effect: Allow
+              Action: [iam:GetUser, iam:ListAttachedUserPolicies, iam:DetachUserPolicy]
+              Resource: !Sub "arn:${AWS::Partition}:iam::${AWS::AccountId}:user/pathtrace/*"
+            - Effect: Allow
+              Action: [iam:GetRole, iam:ListAttachedRolePolicies, iam:DetachRolePolicy]
+              Resource: !Sub "arn:${AWS::Partition}:iam::${AWS::AccountId}:role/pathtrace/*"
+            - Effect: Allow
+              Action: [iam:GetGroup, iam:ListAttachedGroupPolicies, iam:DetachGroupPolicy]
+              Resource: !Sub "arn:${AWS::Partition}:iam::${AWS::AccountId}:group/pathtrace/*"
+
+  RemediateSessionsFn:
+    Type: AWS::Serverless::Function
+    Properties:
+      Description: revoke_sessions (needs approval)
+      Handler: pathtrace.respond.handlers.remediate_sessions.handler
+      InlineCode: "# the code is in the PathTraceLib layer"
+      Policies:
+        - DynamoDBCrudPolicy: {TableName: !Ref AlertsTable}
+        - Statement:
+            - {Effect: Allow, Action: ssm:GetParameter, Resource: !Sub "arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/pathtrace/response/enabled"}
+            - Effect: Allow
+              Action: [iam:GetRole, iam:GetRolePolicy, iam:PutRolePolicy]
+              Resource: !Sub "arn:${AWS::Partition}:iam::${AWS::AccountId}:role/pathtrace/*"
+
+  RemediateSnapshotFn:
+    Type: AWS::Serverless::Function
+    Properties:
+      Description: unshare_snapshot
+      Handler: pathtrace.respond.handlers.remediate_snapshot.handler
+      InlineCode: "# the code is in the PathTraceLib layer"
+      Policies:
+        - DynamoDBCrudPolicy: {TableName: !Ref AlertsTable}
+        - Statement:
+            - {Effect: Allow, Action: ssm:GetParameter, Resource: !Sub "arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/pathtrace/response/enabled"}
+            - {Effect: Allow, Action: ["ec2:DescribeSnapshots", "ec2:DescribeSnapshotAttribute"], Resource: "*"}
+            - Effect: Allow
+              Action: ec2:ModifySnapshotAttribute
+              Resource: !Sub "arn:${AWS::Partition}:ec2:${AWS::Region}::snapshot/*"
+              Condition: {StringEquals: {"aws:ResourceTag/pathtrace:scope": lab}}
+
+  RemediateKmsFn:
+    Type: AWS::Serverless::Function
+    Properties:
+      Description: cancel_key_deletion (needs approval)
+      Handler: pathtrace.respond.handlers.remediate_kms.handler
+      InlineCode: "# the code is in the PathTraceLib layer"
+      Policies:
+        - DynamoDBCrudPolicy: {TableName: !Ref AlertsTable}
+        - Statement:
+            - {Effect: Allow, Action: ssm:GetParameter, Resource: !Sub "arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/pathtrace/response/enabled"}
+            - Effect: Allow
+              Action: [kms:DescribeKey, kms:ListResourceTags, kms:CancelKeyDeletion, kms:EnableKey]
+              Resource: !Sub "arn:${AWS::Partition}:kms:${AWS::Region}:${AWS::AccountId}:key/*"
+              Condition: {StringEquals: {"aws:ResourceTag/pathtrace:scope": lab}}
+
+  RemediateImdsFn:
+    Type: AWS::Serverless::Function
+    Properties:
+      Description: enforce_imdsv2
+      Handler: pathtrace.respond.handlers.remediate_imds.handler
+      InlineCode: "# the code is in the PathTraceLib layer"
+      Policies:
+        - DynamoDBCrudPolicy: {TableName: !Ref AlertsTable}
+        - Statement:
+            - {Effect: Allow, Action: ssm:GetParameter, Resource: !Sub "arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/pathtrace/response/enabled"}
+            - {Effect: Allow, Action: ec2:DescribeInstances, Resource: "*"}
+            - Effect: Allow
+              Action: ec2:ModifyInstanceMetadataOptions
+              Resource: !Sub "arn:${AWS::Partition}:ec2:${AWS::Region}:${AWS::AccountId}:instance/*"
+              Condition: {StringEquals: {"aws:ResourceTag/pathtrace:scope": lab}}
+
+  RemediateConfigFn:
+    Type: AWS::Serverless::Function
+    Properties:
+      Description: start_config_recorder. A recorder cannot be tagged; the code allows only names starting pt-.
+      Handler: pathtrace.respond.handlers.remediate_config.handler
+      InlineCode: "# the code is in the PathTraceLib layer"
+      Policies:
+        - DynamoDBCrudPolicy: {TableName: !Ref AlertsTable}
+        - Statement:
+            - {Effect: Allow, Action: ssm:GetParameter, Resource: !Sub "arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/pathtrace/response/enabled"}
+            - {Effect: Allow, Action: ["config:DescribeConfigurationRecorderStatus", "config:StartConfigurationRecorder"], Resource: "*"}
+
+  # ---------- the workflow ----------
+  ResponseSM:
+    Type: AWS::Serverless::StateMachine
+    Properties:
+      Type: STANDARD
+      DefinitionUri: statemachine.asl.json
+      DefinitionSubstitutions:
+        CheckKillSwitchFnArn: !GetAtt CheckKillSwitchFn.Arn
+        EnrichFnArn: !GetAtt EnrichFn.Arn
+        CorrelateFnArn: !GetAtt CorrelateFn.Arn
+        DecideFnArn: !GetAtt DecideFn.Arn
+        RequestApprovalFnArn: !GetAtt RequestApprovalFn.Arn
+        RemediateSgFnArn: !GetAtt RemediateSgFn.Arn
+        RemediateLoggingFnArn: !GetAtt RemediateLoggingFn.Arn
+        RemediateS3FnArn: !GetAtt RemediateS3Fn.Arn
+        RemediateAccessKeyFnArn: !GetAtt RemediateAccessKeyFn.Arn
+        RemediateAdminPolicyFnArn: !GetAtt RemediateAdminPolicyFn.Arn
+        RemediateSessionsFnArn: !GetAtt RemediateSessionsFn.Arn
+        RemediateSnapshotFnArn: !GetAtt RemediateSnapshotFn.Arn
+        RemediateKmsFnArn: !GetAtt RemediateKmsFn.Arn
+        RemediateImdsFnArn: !GetAtt RemediateImdsFn.Arn
+        RemediateConfigFnArn: !GetAtt RemediateConfigFn.Arn
+        VerifyActionFnArn: !GetAtt VerifyActionFn.Arn
+        NotifyFnArn: !GetAtt NotifyFn.Arn
+      Tracing: {Enabled: true}
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action: lambda:InvokeFunction
+              Resource:
+                - !GetAtt CheckKillSwitchFn.Arn
+                - !GetAtt EnrichFn.Arn
+                - !GetAtt CorrelateFn.Arn
+                - !GetAtt DecideFn.Arn
+                - !GetAtt RequestApprovalFn.Arn
+                - !GetAtt RemediateSgFn.Arn
+                - !GetAtt RemediateLoggingFn.Arn
+                - !GetAtt RemediateS3Fn.Arn
+                - !GetAtt RemediateAccessKeyFn.Arn
+                - !GetAtt RemediateAdminPolicyFn.Arn
+                - !GetAtt RemediateSessionsFn.Arn
+                - !GetAtt RemediateSnapshotFn.Arn
+                - !GetAtt RemediateKmsFn.Arn
+                - !GetAtt RemediateImdsFn.Arn
+                - !GetAtt RemediateConfigFn.Arn
+                - !GetAtt VerifyActionFn.Arn
+                - !GetAtt NotifyFn.Arn
+
+  # ---------- the approval endpoint ----------
+  UserPool:
+    Type: AWS::Cognito::UserPool
+    Properties:
+      UserPoolName: !Sub "${AWS::StackName}-approvers"
+      AdminCreateUserConfig: {AllowAdminCreateUserOnly: true}
+      UsernameAttributes: [email]
+      AutoVerifiedAttributes: [email]
+      Policies:
+        PasswordPolicy: {MinimumLength: 12, RequireLowercase: true, RequireUppercase: true, RequireNumbers: true, RequireSymbols: false}
+
+  UserPoolClient:
+    Type: AWS::Cognito::UserPoolClient
+    Properties:
+      UserPoolId: !Ref UserPool
+      GenerateSecret: false
+      ExplicitAuthFlows: [ALLOW_USER_PASSWORD_AUTH, ALLOW_REFRESH_TOKEN_AUTH]
+      IdTokenValidity: 60
+      TokenValidityUnits: {IdToken: minutes}
+
+  ApprovalApi:
+    Type: AWS::Serverless::HttpApi
+    Properties:
+      Auth:
+        DefaultAuthorizer: CognitoJwt
+        Authorizers:
+          CognitoJwt:
+            IdentitySource: $request.header.Authorization
+            JwtConfiguration:
+              issuer: !Sub "https://cognito-idp.${AWS::Region}.amazonaws.com/${UserPool}"
+              audience: [!Ref UserPoolClient]
+      DefaultRouteSettings: {ThrottlingBurstLimit: 5, ThrottlingRateLimit: 2}
+
+  # ---------- alarms: a failure must be heard ----------
+  DeadLetterAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmDescription: A message that could not be ingested after three tries is waiting in the dead-letter queue.
+      Namespace: AWS/SQS
+      MetricName: ApproximateNumberOfMessagesVisible
+      Dimensions: [{Name: QueueName, Value: !GetAtt IngestDLQ.QueueName}]
+      Statistic: Maximum
+      Period: 60
+      EvaluationPeriods: 1
+      Threshold: 1
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref AlertTopic]
+
+  WorkflowFailedAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmDescription: A response workflow execution failed.
+      Namespace: AWS/States
+      MetricName: ExecutionsFailed
+      Dimensions: [{Name: StateMachineArn, Value: !Ref ResponseSM}]
+      Statistic: Sum
+      Period: 300
+      EvaluationPeriods: 1
+      Threshold: 1
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref AlertTopic]
+
+  # ---------- the same revoke as a Systems Manager runbook (N6.3) ----------
+  # For the comparison in the report: speed, permissions and failure handling of a Lambda against a runbook.
+  # Start it by hand: aws ssm start-automation-execution --document-name PathTrace-RevokeSgRule \
+  #   --parameters GroupId=sg-...,SecurityGroupRuleIds=sgr-...,AutomationAssumeRole=<RunbookRoleArn>
+  RunbookRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - {Effect: Allow, Principal: {Service: ssm.amazonaws.com}, Action: "sts:AssumeRole"}
+      Policies:
+        - PolicyName: revoke-lab-security-group-rule
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action: ec2:RevokeSecurityGroupIngress
+                Resource: !Sub "arn:${AWS::Partition}:ec2:${AWS::Region}:${AWS::AccountId}:security-group/*"
+                Condition: {StringEquals: {"aws:ResourceTag/pathtrace:scope": lab}}
+
+  RevokeSgRunbook:
+    Type: AWS::SSM::Document
+    Properties:
+      Name: PathTrace-RevokeSgRule
+      DocumentType: Automation
+      DocumentFormat: YAML
+      Content:
+        schemaVersion: "0.3"
+        description: Revoke named security group rules. Same change as the remediate_sg Lambda.
+        assumeRole: "{{ AutomationAssumeRole }}"
+        parameters:
+          GroupId: {type: String, allowedPattern: "^sg-[0-9a-f]{8,17}$"}
+          SecurityGroupRuleIds: {type: StringList}
+          AutomationAssumeRole: {type: String}
+        mainSteps:
+          - name: revoke
+            action: aws:executeAwsApi
+            inputs:
+              Service: ec2
+              Api: RevokeSecurityGroupIngress
+              GroupId: "{{ GroupId }}"
+              SecurityGroupRuleIds: "{{ SecurityGroupRuleIds }}"
+
+Outputs:
+  ApiUrl:
+    Value: !Sub "https://${ApprovalApi}.execute-api.${AWS::Region}.amazonaws.com"
+  UserPoolId:
+    Value: !Ref UserPool
+  UserPoolClientId:
+    Value: !Ref UserPoolClient
+  StateMachineArn:
+    Value: !Ref ResponseSM
+  QueueUrl:
+    Value: !Ref IngestQueue
+  DeadLetterQueueUrl:
+    Value: !Ref IngestDLQ
+  TableName:
+    Value: !Ref AlertsTable
+  TopicArn:
+    Value: !Ref AlertTopic
+  ArchiveName:
+    Value: !Sub "${AWS::StackName}-archive"
+  RunbookRoleArn:
+    Value: !GetAtt RunbookRole.Arn

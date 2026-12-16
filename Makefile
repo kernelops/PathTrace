@@ -15,7 +15,7 @@ TFARGS ?=          # extra Terraform flags, e.g. make up ENV=clean TFARGS="-var 
 PY  ?= python3
 
 .PHONY: help install test lint fmt typecheck dashboard \
-        plan up down seed telemetry-up telemetry-plan telemetry-down config-on config-off validate-logs response-up \
+        plan up down seed telemetry-up telemetry-plan telemetry-down config-on config-off validate-logs response-up check-patterns \
         collect scan provenance attack fix verify apply undo sweep
 
 help:
@@ -80,8 +80,11 @@ config-off:    ## stop the AWS Config recorder
 validate-logs: ## check log integrity; days back, default 2: make validate-logs TFARGS=7
 	scripts/validate_logs.sh $(TFARGS)
 
-response-up:   ## deploy the response plane (SAM)
-	cd infra/response && sam build && sam deploy
+response-up:   ## deploy the response plane (SAM): make response-up SAMARGS="--parameter-overrides AlertEmail=you@example.com"
+	PY=$(PY) scripts/build_layer.sh
+	cd infra/response && sam build && sam deploy $(SAMARGS)
+check-patterns: ## test every EventBridge rule pattern with AWS's matcher (needs AWS credentials)
+	PY=$(PY) scripts/check_patterns.sh
 
 collect:       ## read the live account: . scripts/reader_env.sh && make collect ENV=vuln
 	pathtrace collect $(PROFILE_ARG) --region ap-southeast-2 --env $(ENV) --out data/snapshots

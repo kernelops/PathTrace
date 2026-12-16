@@ -1,0 +1,17 @@
+version = 0.1
+
+# Deploy: scripts/build_layer.sh && cd infra/response && sam build && sam deploy --parameter-overrides AlertEmail=you@example.com
+# Nothing personal is kept here. The email address is passed on the command line (or put in samconfig.local.toml,
+# which is not committed).
+
+[default.build.parameters]
+parallel = true
+
+[default.deploy.parameters]
+stack_name = "pathtrace-response"
+region = "ap-southeast-2"
+capabilities = "CAPABILITY_IAM"
+resolve_s3 = true
+confirm_changeset = true
+# The response plane's own resources are not scope=lab, so the plane can never act on itself.
+tags = "pathtrace:scope=response pathtrace:stack=response"

@@ -1,0 +1,701 @@
+{
+  "Comment": "PathTrace response workflow (plan section 12, Figure 5)",
+  "StartAt": "CheckKillSwitch",
+  "States": {
+    "CheckKillSwitch": {
+      "Type": "Task",
+      "Resource": "${CheckKillSwitchFnArn}",
+      "ResultPath": "$",
+      "Comment": "SSM /pathtrace/response/enabled. Anything but true means record only.",
+      "Retry": [
+        {
+          "ErrorEquals": [
+            "Lambda.ServiceException",
+            "Lambda.AWSLambdaException",
+            "Lambda.SdkClientException",
+            "Lambda.TooManyRequestsException"
+          ],
+          "IntervalSeconds": 2,
+          "MaxAttempts": 3,
+          "BackoffRate": 2.0
+        }
+      ],
+      "Catch": [
+        {
+          "ErrorEquals": [
+            "States.ALL"
+          ],
+          "ResultPath": "$.error",
+          "Next": "NotifyFailure"
+        }
+      ],
+      "Next": "KillSwitchChoice"
+    },
+    "KillSwitchChoice": {
+      "Type": "Choice",
+      "Choices": [
+        {
+          "Variable": "$.switch.enabled",
+          "BooleanEquals": false,
+          "Next": "RecordOnly"
+        }
+      ],
+      "Default": "Enrich"
+    },
+    "Enrich": {
+      "Type": "Task",
+      "Resource": "${EnrichFnArn}",
+      "ResultPath": "$",
+      "Comment": "OTX lookup. A failure here never stops a response.",
+      "Retry": [
+        {
+          "ErrorEquals": [
+            "Lambda.ServiceException",
+            "Lambda.AWSLambdaException",
+            "Lambda.SdkClientException",
+            "Lambda.TooManyRequestsException"
+          ],
+          "IntervalSeconds": 2,
+          "MaxAttempts": 3,
+          "BackoffRate": 2.0
+        }
+      ],
+      "Catch": [
+        {
+          "ErrorEquals": [
+            "States.ALL"
+          ],
+          "ResultPath": "$.soft_error",
+          "Next": "Correlate"
+        }
+      ],
+      "Next": "Correlate"
+    },
+    "Correlate": {
+      "Type": "Task",
+      "Resource": "${CorrelateFnArn}",
+      "ResultPath": "$",
+      "Comment": "Join the alert to the uploaded attack paths and re-score them.",
+      "Retry": [
+        {
+          "ErrorEquals": [
+            "Lambda.ServiceException",
+            "Lambda.AWSLambdaException",
+            "Lambda.SdkClientException",
+            "Lambda.TooManyRequestsException"
+          ],
+          "IntervalSeconds": 2,
+          "MaxAttempts": 3,
+          "BackoffRate": 2.0
+        }
+      ],
+      "Catch": [
+        {
+          "ErrorEquals": [
+            "States.ALL"
+          ],
+          "ResultPath": "$.soft_error",
+          "Next": "Decide"
+        }
+      ],
+      "Next": "Decide"
+    },
+    "Decide": {
+      "Type": "Task",
+      "Resource": "${DecideFnArn}",
+      "ResultPath": "$",
+      "Comment": "mode, severity, target, cooldown.",
+      "Retry": [
+        {
+          "ErrorEquals": [
+            "Lambda.ServiceException",
+            "Lambda.AWSLambdaException",
+            "Lambda.SdkClientException",
+            "Lambda.TooManyRequestsException"
+          ],
+          "IntervalSeconds": 2,
+          "MaxAttempts": 3,
+          "BackoffRate": 2.0
+        }
+      ],
+      "Catch": [
+        {
+          "ErrorEquals": [
+            "States.ALL"
+          ],
+          "ResultPath": "$.error",
+          "Next": "NotifyFailure"
+        }
+      ],
+      "Next": "RouteChoice"
+    },
+    "RouteChoice": {
+      "Type": "Choice",
+      "Choices": [
+        {
+          "Variable": "$.decision.route",
+          "StringEquals": "remediate",
+          "Next": "ChooseAction"
+        },
+        {
+          "Variable": "$.decision.route",
+          "StringEquals": "approve",
+          "Next": "RequestApproval"
+        }
+      ],
+      "Default": "RecordOnly"
+    },
+    "RequestApproval": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::lambda:invoke.waitForTaskToken",
+      "Comment": "Waits for GET /approve or /deny. Silence for 15 minutes counts as a denial.",
+      "Parameters": {
+        "FunctionName": "${RequestApprovalFnArn}",
+        "Payload": {
+          "state.$": "$",
+          "token.$": "$$.Task.Token"
+        }
+      },
+      "TimeoutSeconds": 900,
+      "ResultPath": "$.approval",
+      "Catch": [
+        {
+          "ErrorEquals": [
+            "Denied",
+            "States.Timeout"
+          ],
+          "ResultPath": "$.error",
+          "Next": "RecordDenied"
+        },
+        {
+          "ErrorEquals": [
+            "States.ALL"
+          ],
+          "ResultPath": "$.error",
+          "Next": "NotifyFailure"
+        }
+      ],
+      "Next": "ChooseAction"
+    },
+    "ChooseAction": {
+      "Type": "Choice",
+      "Choices": [
+        {
+          "Variable": "$.run.action",
+          "StringEquals": "revoke_sg_rule",
+          "Next": "Remediate_revoke_sg_rule"
+        },
+        {
+          "Variable": "$.run.action",
+          "StringEquals": "start_logging",
+          "Next": "Remediate_start_logging"
+        },
+        {
+          "Variable": "$.run.action",
+          "StringEquals": "reenable_public_access_block",
+          "Next": "Remediate_reenable_public_access_block"
+        },
+        {
+          "Variable": "$.run.action",
+          "StringEquals": "disable_access_key",
+          "Next": "Remediate_disable_access_key"
+        },
+        {
+          "Variable": "$.run.action",
+          "StringEquals": "detach_admin_policy",
+          "Next": "Remediate_detach_admin_policy"
+        },
+        {
+          "Variable": "$.run.action",
+          "StringEquals": "revoke_sessions",
+          "Next": "Remediate_revoke_sessions"
+        },
+        {
+          "Variable": "$.run.action",
+          "StringEquals": "unshare_snapshot",
+          "Next": "Remediate_unshare_snapshot"
+        },
+        {
+          "Variable": "$.run.action",
+          "StringEquals": "cancel_key_deletion",
+          "Next": "Remediate_cancel_key_deletion"
+        },
+        {
+          "Variable": "$.run.action",
+          "StringEquals": "enforce_imdsv2",
+          "Next": "Remediate_enforce_imdsv2"
+        },
+        {
+          "Variable": "$.run.action",
+          "StringEquals": "start_config_recorder",
+          "Next": "Remediate_start_config_recorder"
+        }
+      ],
+      "Default": "UnknownAction"
+    },
+    "Remediate_revoke_sg_rule": {
+      "Type": "Task",
+      "Resource": "${RemediateSgFnArn}",
+      "ResultPath": "$",
+      "Comment": "Revoke the security group rule that opens an admin port to the world",
+      "Retry": [
+        {
+          "ErrorEquals": [
+            "Lambda.ServiceException",
+            "Lambda.AWSLambdaException",
+            "Lambda.SdkClientException",
+            "Lambda.TooManyRequestsException"
+          ],
+          "IntervalSeconds": 2,
+          "MaxAttempts": 3,
+          "BackoffRate": 2.0
+        }
+      ],
+      "Catch": [
+        {
+          "ErrorEquals": [
+            "States.ALL"
+          ],
+          "ResultPath": "$.error",
+          "Next": "NotifyFailure"
+        }
+      ],
+      "Next": "VerifyAction"
+    },
+    "Remediate_start_logging": {
+      "Type": "Task",
+      "Resource": "${RemediateLoggingFnArn}",
+      "ResultPath": "$",
+      "Comment": "Start CloudTrail logging again",
+      "Retry": [
+        {
+          "ErrorEquals": [
+            "Lambda.ServiceException",
+            "Lambda.AWSLambdaException",
+            "Lambda.SdkClientException",
+            "Lambda.TooManyRequestsException"
+          ],
+          "IntervalSeconds": 2,
+          "MaxAttempts": 3,
+          "BackoffRate": 2.0
+        }
+      ],
+      "Catch": [
+        {
+          "ErrorEquals": [
+            "States.ALL"
+          ],
+          "ResultPath": "$.error",
+          "Next": "NotifyFailure"
+        }
+      ],
+      "Next": "VerifyAction"
+    },
+    "Remediate_reenable_public_access_block": {
+      "Type": "Task",
+      "Resource": "${RemediateS3FnArn}",
+      "ResultPath": "$",
+      "Comment": "Turn on all four S3 Block Public Access settings",
+      "Retry": [
+        {
+          "ErrorEquals": [
+            "Lambda.ServiceException",
+            "Lambda.AWSLambdaException",
+            "Lambda.SdkClientException",
+            "Lambda.TooManyRequestsException"
+          ],
+          "IntervalSeconds": 2,
+          "MaxAttempts": 3,
+          "BackoffRate": 2.0
+        }
+      ],
+      "Catch": [
+        {
+          "ErrorEquals": [
+            "States.ALL"
+          ],
+          "ResultPath": "$.error",
+          "Next": "NotifyFailure"
+        }
+      ],
+      "Next": "VerifyAction"
+    },
+    "Remediate_disable_access_key": {
+      "Type": "Task",
+      "Resource": "${RemediateAccessKeyFnArn}",
+      "ResultPath": "$",
+      "Comment": "Make the new IAM access key inactive",
+      "Retry": [
+        {
+          "ErrorEquals": [
+            "Lambda.ServiceException",
+            "Lambda.AWSLambdaException",
+            "Lambda.SdkClientException",
+            "Lambda.TooManyRequestsException"
+          ],
+          "IntervalSeconds": 2,
+          "MaxAttempts": 3,
+          "BackoffRate": 2.0
+        }
+      ],
+      "Catch": [
+        {
+          "ErrorEquals": [
+            "States.ALL"
+          ],
+          "ResultPath": "$.error",
+          "Next": "NotifyFailure"
+        }
+      ],
+      "Next": "VerifyAction"
+    },
+    "Remediate_detach_admin_policy": {
+      "Type": "Task",
+      "Resource": "${RemediateAdminPolicyFnArn}",
+      "ResultPath": "$",
+      "Comment": "Detach the administrator policy",
+      "Retry": [
+        {
+          "ErrorEquals": [
+            "Lambda.ServiceException",
+            "Lambda.AWSLambdaException",
+            "Lambda.SdkClientException",
+            "Lambda.TooManyRequestsException"
+          ],
+          "IntervalSeconds": 2,
+          "MaxAttempts": 3,
+          "BackoffRate": 2.0
+        }
+      ],
+      "Catch": [
+        {
+          "ErrorEquals": [
+            "States.ALL"
+          ],
+          "ResultPath": "$.error",
+          "Next": "NotifyFailure"
+        }
+      ],
+      "Next": "VerifyAction"
+    },
+    "Remediate_revoke_sessions": {
+      "Type": "Task",
+      "Resource": "${RemediateSessionsFnArn}",
+      "ResultPath": "$",
+      "Comment": "Revoke the role's active sessions",
+      "Retry": [
+        {
+          "ErrorEquals": [
+            "Lambda.ServiceException",
+            "Lambda.AWSLambdaException",
+            "Lambda.SdkClientException",
+            "Lambda.TooManyRequestsException"
+          ],
+          "IntervalSeconds": 2,
+          "MaxAttempts": 3,
+          "BackoffRate": 2.0
+        }
+      ],
+      "Catch": [
+        {
+          "ErrorEquals": [
+            "States.ALL"
+          ],
+          "ResultPath": "$.error",
+          "Next": "NotifyFailure"
+        }
+      ],
+      "Next": "VerifyAction"
+    },
+    "Remediate_unshare_snapshot": {
+      "Type": "Task",
+      "Resource": "${RemediateSnapshotFnArn}",
+      "ResultPath": "$",
+      "Comment": "Remove the snapshot's public or cross-account sharing",
+      "Retry": [
+        {
+          "ErrorEquals": [
+            "Lambda.ServiceException",
+            "Lambda.AWSLambdaException",
+            "Lambda.SdkClientException",
+            "Lambda.TooManyRequestsException"
+          ],
+          "IntervalSeconds": 2,
+          "MaxAttempts": 3,
+          "BackoffRate": 2.0
+        }
+      ],
+      "Catch": [
+        {
+          "ErrorEquals": [
+            "States.ALL"
+          ],
+          "ResultPath": "$.error",
+          "Next": "NotifyFailure"
+        }
+      ],
+      "Next": "VerifyAction"
+    },
+    "Remediate_cancel_key_deletion": {
+      "Type": "Task",
+      "Resource": "${RemediateKmsFnArn}",
+      "ResultPath": "$",
+      "Comment": "Cancel the key deletion and enable the key",
+      "Retry": [
+        {
+          "ErrorEquals": [
+            "Lambda.ServiceException",
+            "Lambda.AWSLambdaException",
+            "Lambda.SdkClientException",
+            "Lambda.TooManyRequestsException"
+          ],
+          "IntervalSeconds": 2,
+          "MaxAttempts": 3,
+          "BackoffRate": 2.0
+        }
+      ],
+      "Catch": [
+        {
+          "ErrorEquals": [
+            "States.ALL"
+          ],
+          "ResultPath": "$.error",
+          "Next": "NotifyFailure"
+        }
+      ],
+      "Next": "VerifyAction"
+    },
+    "Remediate_enforce_imdsv2": {
+      "Type": "Task",
+      "Resource": "${RemediateImdsFnArn}",
+      "ResultPath": "$",
+      "Comment": "Require IMDSv2 on the instance",
+      "Retry": [
+        {
+          "ErrorEquals": [
+            "Lambda.ServiceException",
+            "Lambda.AWSLambdaException",
+            "Lambda.SdkClientException",
+            "Lambda.TooManyRequestsException"
+          ],
+          "IntervalSeconds": 2,
+          "MaxAttempts": 3,
+          "BackoffRate": 2.0
+        }
+      ],
+      "Catch": [
+        {
+          "ErrorEquals": [
+            "States.ALL"
+          ],
+          "ResultPath": "$.error",
+          "Next": "NotifyFailure"
+        }
+      ],
+      "Next": "VerifyAction"
+    },
+    "Remediate_start_config_recorder": {
+      "Type": "Task",
+      "Resource": "${RemediateConfigFnArn}",
+      "ResultPath": "$",
+      "Comment": "Start the AWS Config recorder again",
+      "Retry": [
+        {
+          "ErrorEquals": [
+            "Lambda.ServiceException",
+            "Lambda.AWSLambdaException",
+            "Lambda.SdkClientException",
+            "Lambda.TooManyRequestsException"
+          ],
+          "IntervalSeconds": 2,
+          "MaxAttempts": 3,
+          "BackoffRate": 2.0
+        }
+      ],
+      "Catch": [
+        {
+          "ErrorEquals": [
+            "States.ALL"
+          ],
+          "ResultPath": "$.error",
+          "Next": "NotifyFailure"
+        }
+      ],
+      "Next": "VerifyAction"
+    },
+    "UnknownAction": {
+      "Type": "Fail",
+      "Error": "UnknownAction",
+      "Cause": "Decide sent a run to an action with no remediation."
+    },
+    "VerifyAction": {
+      "Type": "Task",
+      "Resource": "${VerifyActionFnArn}",
+      "ResultPath": "$",
+      "Comment": "Read the resource again. Fails the run if the change is not there.",
+      "Retry": [
+        {
+          "ErrorEquals": [
+            "Lambda.ServiceException",
+            "Lambda.AWSLambdaException",
+            "Lambda.SdkClientException",
+            "Lambda.TooManyRequestsException"
+          ],
+          "IntervalSeconds": 2,
+          "MaxAttempts": 3,
+          "BackoffRate": 2.0
+        }
+      ],
+      "Catch": [
+        {
+          "ErrorEquals": [
+            "States.ALL"
+          ],
+          "ResultPath": "$.error",
+          "Next": "NotifyFailure"
+        }
+      ],
+      "Next": "Notify"
+    },
+    "Notify": {
+      "Type": "Task",
+      "Resource": "${NotifyFnArn}",
+      "ResultPath": "$",
+      "Comment": "Save the run, publish MTTD and MTTR, send the email.",
+      "Parameters": {
+        "state.$": "$",
+        "outcome": "done"
+      },
+      "Retry": [
+        {
+          "ErrorEquals": [
+            "Lambda.ServiceException",
+            "Lambda.AWSLambdaException",
+            "Lambda.SdkClientException",
+            "Lambda.TooManyRequestsException"
+          ],
+          "IntervalSeconds": 2,
+          "MaxAttempts": 3,
+          "BackoffRate": 2.0
+        }
+      ],
+      "Catch": [
+        {
+          "ErrorEquals": [
+            "States.ALL"
+          ],
+          "ResultPath": "$.notify_error",
+          "Next": "Failed"
+        }
+      ],
+      "Next": "Done"
+    },
+    "RecordOnly": {
+      "Type": "Task",
+      "Resource": "${NotifyFnArn}",
+      "ResultPath": "$",
+      "Comment": "Nothing is changed: kill switch off, notify-only rule, below minimum severity, cooldown or no safe target.",
+      "Parameters": {
+        "state.$": "$",
+        "outcome": "recorded"
+      },
+      "Retry": [
+        {
+          "ErrorEquals": [
+            "Lambda.ServiceException",
+            "Lambda.AWSLambdaException",
+            "Lambda.SdkClientException",
+            "Lambda.TooManyRequestsException"
+          ],
+          "IntervalSeconds": 2,
+          "MaxAttempts": 3,
+          "BackoffRate": 2.0
+        }
+      ],
+      "Catch": [
+        {
+          "ErrorEquals": [
+            "States.ALL"
+          ],
+          "ResultPath": "$.notify_error",
+          "Next": "Failed"
+        }
+      ],
+      "Next": "Done"
+    },
+    "RecordDenied": {
+      "Type": "Task",
+      "Resource": "${NotifyFnArn}",
+      "ResultPath": "$",
+      "Comment": "Denied by a person, or no answer in time.",
+      "Parameters": {
+        "state.$": "$",
+        "outcome": "denied"
+      },
+      "Retry": [
+        {
+          "ErrorEquals": [
+            "Lambda.ServiceException",
+            "Lambda.AWSLambdaException",
+            "Lambda.SdkClientException",
+            "Lambda.TooManyRequestsException"
+          ],
+          "IntervalSeconds": 2,
+          "MaxAttempts": 3,
+          "BackoffRate": 2.0
+        }
+      ],
+      "Catch": [
+        {
+          "ErrorEquals": [
+            "States.ALL"
+          ],
+          "ResultPath": "$.notify_error",
+          "Next": "Failed"
+        }
+      ],
+      "Next": "Done"
+    },
+    "NotifyFailure": {
+      "Type": "Task",
+      "Resource": "${NotifyFnArn}",
+      "ResultPath": "$",
+      "Comment": "A step failed. Email what happened.",
+      "Parameters": {
+        "state.$": "$",
+        "outcome": "failed"
+      },
+      "Retry": [
+        {
+          "ErrorEquals": [
+            "Lambda.ServiceException",
+            "Lambda.AWSLambdaException",
+            "Lambda.SdkClientException",
+            "Lambda.TooManyRequestsException"
+          ],
+          "IntervalSeconds": 2,
+          "MaxAttempts": 3,
+          "BackoffRate": 2.0
+        }
+      ],
+      "Catch": [
+        {
+          "ErrorEquals": [
+            "States.ALL"
+          ],
+          "ResultPath": "$.notify_error",
+          "Next": "Failed"
+        }
+      ],
+      "Next": "Failed"
+    },
+    "Done": {
+      "Type": "Succeed"
+    },
+    "Failed": {
+      "Type": "Fail",
+      "Error": "ResponseFailed",
+      "Cause": "A step failed; the details are in the run and the email."
+    }
+  }
+}

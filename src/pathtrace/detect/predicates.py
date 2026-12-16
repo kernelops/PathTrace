@@ -298,12 +298,22 @@ def _covers_admin_port(protocol: Any, low: Any, high: Any) -> bool:
         return False
 
 
+def world_admin_rules(request: Mapping[str, Any]) -> list[tuple[str, Any, Any, Any]]:
+    """(cidr, protocol, from_port, to_port) of each rule in an Authorize or Modify request that opens an
+    admin port (or all ports) to the world. The response plane uses it to find what to revoke."""
+    return [
+        (cidr, p, lo, hi)
+        for cidr, p, lo, hi in _rules_in(request)
+        if cidr in WORLD and _covers_admin_port(p, lo, hi)
+    ]
+
+
 @predicate()
 def sg_world_admin_port(event: Event, ctx: Context) -> bool:
     """D03: a security group rule opens 22 or 3389 (or all ports) to 0.0.0.0/0 or ::/0."""
     if not _call(event, "ec2.amazonaws.com", "AuthorizeSecurityGroupIngress", "ModifySecurityGroupRules"):
         return False
-    return any(cidr in WORLD and _covers_admin_port(p, lo, hi) for cidr, p, lo, hi in _rules_in(_req(event)))
+    return bool(world_admin_rules(_req(event)))
 
 
 # ---------- D04: S3 made public ----------
