@@ -10,8 +10,11 @@ locals {
   # deployer may only create /pathtrace/ principals with the containment boundary.
   decoy_path = "/pathtrace-decoy/"
 
-  # An account number that is not ours, used for the "outside account" in P12.
-  other_account = "999988887777"
+  # The one account that partner-role trusts when P12 is off (together with an ExternalId).
+  # IAM refuses a trust policy that names an account which does not exist, so an invented number
+  # fails with "Invalid principal". We pin it to our own account instead: still a single named
+  # account plus ExternalId, which is the hardened form P12 is meant to show.
+  other_account = data.aws_caller_identity.current.account_id
 
   all_paths  = [for i in range(1, 13) : "P${i}"]
   all_decoys = [for i in range(1, 7) : "D${i}"]
