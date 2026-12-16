@@ -1,0 +1,50 @@
+#!/bin/bash
+# First-boot script for the lab web server. Installs a web server that serves one static page.
+set -eu
+
+dnf install -y nginx
+echo "<h1>PathTrace lab web server</h1><p>Synthetic. Nothing sensitive is here.</p>" > /usr/share/nginx/html/index.html
+systemctl enable --now nginx
+%{ if ssrf ~}
+
+# ---- DEMO ONLY (path P2) -------------------------------------------------------------------
+# A deliberately vulnerable "fetch this URL for me" service (server-side request forgery).
+# It listens on 8080, and the security group lets only your own IP reach it.
+mkdir -p /opt/ssrf
+cat > /opt/ssrf/app.py <<'PY'
+import http.server
+import urllib.parse
+import urllib.request
+
+
+class Handler(http.server.BaseHTTPRequestHandler):
+    def do_GET(self):
+        parts = urllib.parse.urlparse(self.path)
+        if parts.path == "/fetch":
+            url = urllib.parse.parse_qs(parts.query).get("url", [""])[0]
+            try:
+                body, code = urllib.request.urlopen(url, timeout=3).read(), 200
+            except Exception as err:
+                body, code = str(err).encode(), 502
+        else:
+            body, code = b"PathTrace lab app: use /fetch?url=...\n", 200
+        self.send_response(code)
+        self.end_headers()
+        self.wfile.write(body)
+
+
+http.server.HTTPServer(("0.0.0.0", 8080), Handler).serve_forever()
+PY
+cat > /etc/systemd/system/ssrf-demo.service <<'UNIT'
+[Unit]
+Description=PathTrace SSRF demo (lab only)
+After=network.target
+[Service]
+ExecStart=/usr/bin/python3 /opt/ssrf/app.py
+Restart=always
+[Install]
+WantedBy=multi-user.target
+UNIT
+systemctl daemon-reload
+systemctl enable --now ssrf-demo
+%{ endif ~}

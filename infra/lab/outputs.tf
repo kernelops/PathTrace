@@ -32,3 +32,16 @@ output "lab_principals" {
     ]
   }
 }
+
+output "web_server" {
+  description = "The web server (public IP appears a minute after launch)."
+  value = {
+    instance_id = aws_instance.web.id
+    public_ip   = aws_instance.web.public_ip
+    vpc_id      = aws_vpc.lab.id
+  }
+}
+
+output "backup_snapshot" {
+  value = aws_ebs_snapshot.backup.id
+}

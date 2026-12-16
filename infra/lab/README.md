@@ -26,8 +26,8 @@ which reads "if P6 is on, allow PassRole on everything, otherwise only on the po
 
 | Slice | Files | Covers | Costs money? |
 |---|---|---|---|
-| **A** (done) | `iam.tf`, `data.tf` | P6 to P9, P11, P12 identities, D2, D4 to D6; buckets, table, secret, decoy key; P5 | Almost nothing |
-| B | `network.tf`, `compute.tf` | P1, P2, P10, D1, D3; the web server | EC2 and public IPv4, cents per hour |
+| **A** (built, tested on `clean`) | `iam.tf`, `data.tf` | P6 to P9, P11, P12 identities, D2, D4 to D6; buckets, table, secret, decoy key; P5 | Almost nothing |
+| **B** (written) | `network.tf`, `compute.tf`, `userdata/` | P1, P2, P10, D1, D3; the web server | EC2 and public IPv4, cents per hour |
 | C | `serverless.tf` | P3, P4, optional RDS | Cents |
 | D | `seed/`, `attacks/`, `labs/answer_key.yaml` | Fake data, attack scripts, ground truth | none |
 
