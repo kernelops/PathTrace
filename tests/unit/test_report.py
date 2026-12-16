@@ -268,3 +268,33 @@ def test_an_unknown_format_is_an_error_and_writes_nothing(tmp_path):
     with pytest.raises(ValueError, match="unknown report format: docx"):
         write_reports(WS, tmp_path / "out", formats=("html", "docx"))
     assert not (tmp_path / "out").exists()
+
+
+# ---------- what the Free-plan account adds to a report ----------
+
+
+def test_the_limitations_say_that_organisation_policies_are_not_modelled():
+    for scan in ("vuln", "nearmiss", "clean"):
+        notes = " ".join(build_report(WS, scan, now=NOW).limitations)
+        assert "Service control policies and resource control policies are not modelled" in notes
+
+
+def test_a_report_with_a_security_group_fix_says_aws_has_no_second_opinion_on_it():
+    notes = " ".join(build_report(WS, "vuln", now=NOW).limitations)
+    assert "no second opinion on security-group fixes" in notes and "Reachability Analyzer" in notes
+
+
+def test_a_report_with_alerts_from_iam_rules_says_they_were_found_by_polling():
+    report = build_report(WS, "vuln", now=NOW)
+    notes = " ".join(report.limitations)
+    assert {a["rule_id"] for a in report.alerts["alerts"]} == {"PT-D03", "PT-D10"}  # D10 is fed by polling
+    assert "polling CloudTrail" in notes and "PT-D10" in notes and "reported separately" in notes
+    assert "PT-D03" not in notes.split("polling CloudTrail")[0].split("Alerts for IAM calls")[-1]
+    clean = " ".join(build_report(WS, "clean", now=NOW).limitations)
+    assert "polling CloudTrail" not in clean  # no alerts for this scan, so nothing to say
+
+
+def test_the_html_response_section_shows_regional_and_polled_events_apart():
+    html = render_html(build_report(WS, "vuln", now=NOW))
+    assert "Regional (EventBridge)" in html and "IAM and sign-in (polled)" in html
+    assert "<script" not in html.lower()

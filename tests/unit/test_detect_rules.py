@@ -165,11 +165,15 @@ def test_the_compiled_file_is_up_to_date():
 
 def test_the_compiled_file_has_every_rule_and_the_fields_n6_reads():
     data = json.loads(COMPILED.read_text(encoding="utf-8"))
-    assert data["version"] == 1
+    assert data["version"] == 2 and data["global_region"] == "us-east-1"
     assert list(data["rules"]) == IDS
     for rule_id, entry in data["rules"].items():
         assert {"title", "severity", "attack", "runs_in", "predicate", "needs", "response"} <= set(entry)
-        assert ("pattern" in entry) == ("aws" in entry["runs_in"]), rule_id
+        in_eventbridge = "aws" in entry["runs_in"] and entry["delivery"] in ("regional", "both")
+        assert ("pattern" in entry) == in_eventbridge, rule_id
+        assert ("poll" in entry) == ("aws" in entry["runs_in"] and entry["delivery"] in ("global", "both")), (
+            rule_id
+        )
         assert ("state" in entry) == ("pattern" in entry), rule_id
         assert entry["predicate"] in REGISTRY
 

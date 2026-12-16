@@ -222,7 +222,7 @@ def test_a_function_url_is_put_behind_iam():
     function = next(f for f in services(applied)["lambda"]["functions"] if f["FunctionName"] == "url-fn")
     assert function["UrlConfigs"][0]["AuthType"] == "AWS_IAM"
     by_arn = run(
-        {"op": "lambda.url.set_auth", "function": f"arn:aws:lambda:us-east-1:{ACCOUNT}:function:url-fn"}
+        {"op": "lambda.url.set_auth", "function": f"arn:aws:lambda:ap-southeast-2:{ACCOUNT}:function:url-fn"}
     )
     assert (
         next(f for f in services(by_arn)["lambda"]["functions"] if f["FunctionName"] == "url-fn")[
@@ -278,7 +278,7 @@ def kms_snapshot() -> Snapshot:
         "keys": [
             {
                 "KeyId": "key-1",
-                "Arn": f"arn:aws:kms:us-east-1:{ACCOUNT}:key/key-1",
+                "Arn": f"arn:aws:kms:ap-southeast-2:{ACCOUNT}:key/key-1",
                 "Policy": {
                     "Version": "2012-10-17",
                     "Statement": [
@@ -603,3 +603,68 @@ def test_operations_apply_in_order():
         {"op": "iam.policy.remove_statement", "principal": "dev-priya", "policy": "dev", "index": 0},
     )  # the second removes what is now the first statement
     assert inline(user(applied, "dev-priya"), "dev", "UserPolicyList")["Statement"] == [KEEP_STATEMENT]
+
+
+# ---------- the document as it was, for Access Analyzer CheckNoNewAccess ----------
+
+
+def test_remove_statement_keeps_a_copy_of_the_document_before():
+    applied = run(
+        {"op": "iam.policy.remove_statement", "principal": "dev-priya", "policy": "dev", "index": 0}
+    )
+    changed = applied.changed[0]
+    assert changed.before is not None and changed.before != changed.document
+    assert len(changed.before["Statement"]) > len(
+        [s for s in changed.document["Statement"] if s != KEEP_STATEMENT]
+    )
+    original = next(
+        u
+        for u in SNAP.services["iam"]["authorization_details"]["UserDetailList"]
+        if u["UserName"] == "dev-priya"
+    )["UserPolicyList"][0]["PolicyDocument"]
+    assert changed.before == original  # and the snapshot it came from was not touched
+
+
+def test_restrict_resource_keeps_the_wide_resource_in_before():
+    applied = run(
+        {
+            "op": "iam.policy.restrict_resource",
+            "principal": "dev-priya",
+            "policy": "dev",
+            "index": 0,
+            "new_resources": [f"arn:aws:iam::{ACCOUNT}:role/pathtrace/pt-low-role"],
+        }
+    )
+    changed = applied.changed[0]
+    assert changed.before["Statement"][0]["Resource"] == "*"
+    assert changed.document["Statement"][0]["Resource"].endswith("pt-low-role")
+
+
+def test_set_trust_keeps_the_old_trust_policy_in_before():
+    new = {
+        "Version": "2012-10-17",
+        "Statement": [
+            {
+                "Effect": "Allow",
+                "Principal": {"AWS": f"arn:aws:iam::{ACCOUNT}:root"},
+                "Action": "sts:AssumeRole",
+            }
+        ],
+    }
+    applied = run({"op": "iam.role.set_trust", "role": "partner-role", "trust_policy": new})
+    changed = applied.changed[0]
+    assert changed.document == new and changed.before != new
+    assert changed.before["Statement"][0]["Principal"] == {"AWS": "*"}
+
+
+def test_a_bucket_policy_and_a_key_policy_keep_their_before_copies():
+    bucket_patch = run({"op": "s3.remove_policy_statement", "bucket": "pt-public-assets-suffix", "index": 0})
+    # removing the last statement leaves no document to check, so there is nothing to compare
+    assert bucket_patch.changed == []
+    base = kms_snapshot()
+    key_patch = run(
+        {"op": "kms.key_policy.remove_statement", "key": "key-1", "sid": "Everyone"}, snapshot=base
+    )
+    changed = key_patch.changed[0]
+    assert [s["Sid"] for s in changed.before["Statement"]] == ["Admin", "Everyone"]
+    assert [s["Sid"] for s in changed.document["Statement"]] == ["Admin"]

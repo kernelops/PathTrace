@@ -20,6 +20,11 @@ ALWAYS_UNTRUSTED: tuple[str, ...] = (
 )
 
 
+REGION_PATTERN = r"^[a-z]{2}(-[a-z]+)+-\d{1,2}$"  # us-east-1, ap-southeast-2, us-gov-west-1
+# Where AWS records IAM, global STS and console sign-in calls, whatever region the account uses.
+GLOBAL_EVENT_REGION = "us-east-1"
+
+
 class Api(Contract):
     service: str  # CloudTrail eventSource, e.g. "ec2.amazonaws.com"
     operation: str  # CloudTrail eventName, e.g. "AuthorizeSecurityGroupIngress"
@@ -37,6 +42,9 @@ class Event(Contract):
 
     event_id: str
     time: AwareDatetime
+    # Where AWS recorded the call (CloudTrail awsRegion). IAM, global STS and console sign-in calls are
+    # recorded in us-east-1 whatever region the account uses, so this tells them from regional events.
+    region: str | None = Field(default=None, pattern=REGION_PATTERN)
     actor: Actor
     api: Api
     src_ip: Untrusted | None = None  # may be a service name such as "ec2.amazonaws.com"

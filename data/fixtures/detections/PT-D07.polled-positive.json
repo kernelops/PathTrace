@@ -1,0 +1,11 @@
+{
+  "EventId": "2660ddd7-3fce-5d9f-bcee-350cc727e2cf",
+  "EventName": "CreatePolicyVersion",
+  "ReadOnly": "false",
+  "AccessKeyId": "ASIA-REDACTED",
+  "EventTime": "2026-12-02T14:07:11Z",
+  "EventSource": "iam.amazonaws.com",
+  "Username": "dev-priya",
+  "Resources": [],
+  "CloudTrailEvent": "{\"awsRegion\": \"us-east-1\", \"eventCategory\": \"Management\", \"eventID\": \"2660ddd7-3fce-5d9f-bcee-350cc727e2cf\", \"eventName\": \"CreatePolicyVersion\", \"eventSource\": \"iam.amazonaws.com\", \"eventTime\": \"2026-12-02T14:07:11Z\", \"eventType\": \"AwsApiCall\", \"eventVersion\": \"1.10\", \"managementEvent\": true, \"readOnly\": false, \"recipientAccountId\": \"111122223333\", \"requestID\": \"a0e4eb32-d7d9-518a-abe3-94fedf0ab7f3\", \"requestParameters\": {\"policyArn\": \"arn:aws:iam::111122223333:policy/pathtrace/ci-policy\", \"policyDocument\": \"{\\\"Version\\\": \\\"2012-10-17\\\", \\\"Statement\\\": [{\\\"Effect\\\": \\\"Allow\\\", \\\"Action\\\": \\\"*\\\", \\\"Resource\\\": \\\"*\\\"}]}\", \"setAsDefault\": true}, \"responseElements\": null, \"sourceIPAddress\": \"203.0.113.10\", \"userAgent\": \"aws-cli/2.22.0\", \"userIdentity\": {\"accessKeyId\": \"ASIA-REDACTED\", \"accountId\": \"111122223333\", \"arn\": \"arn:aws:iam::111122223333:user/pathtrace/dev-priya\", \"principalId\": \"AIDADEVPRIYA000000001\", \"type\": \"IAMUser\", \"userName\": \"dev-priya\"}}"
+}

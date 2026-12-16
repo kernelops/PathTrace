@@ -124,20 +124,26 @@ def test_alerts_say_when_a_scan_has_no_events():
 def test_the_response_page_shows_mttd_mttr_and_a_disabled_approve_without_an_executor():
     at = start("Response")
     metrics = {m.label: m.value for m in at.metric}
-    assert metrics["MTTD median"] == "3.4 s" and metrics["MTTR p95"] == "18.6 s"
+    assert metrics["MTTD median"] == "3.5 s" and metrics["MTTR p95"] == "18.6 s"
+    split = at.dataframe[0].value
+    assert list(split["runs"]) == [5, 2] and "polled from us-east-1" in split["events"][1]
+    assert any("cannot run EventBridge" in c.value for c in at.caption)
     approve = at.button(key="approve-run-2")
     assert approve.disabled
     assert any("No executor is connected" in w.value for w in at.warning)
 
 
-def test_approving_through_the_page_needs_an_executor_a_code_and_a_verified_patch(monkeypatch):
+def test_approving_through_the_page_needs_an_executor_the_patch_id_and_a_verified_patch(monkeypatch):
     monkeypatch.setenv("PATHTRACE_EXECUTOR", "demo")
     at = start("Response")
     assert not at.button(key="approve-run-2").disabled
-    at.text_input(key="mfa-run-2").set_value("12").run()
+    assert at.text_input(key="confirm-run-2").label == "Type pt-86003668-01 to confirm"
+    assert at.text_input(key="confirm-run-2").proto.type == 0  # the patch id is shown as typed, not hidden
+    assert any("Patch id: pt-86003668-01" in t.value for t in at.text)
+    at.text_input(key="confirm-run-2").set_value("123456").run()
     at.button(key="approve-run-2").click().run()
-    assert any("six digits" in e.value for e in at.error) and not at.success
-    at.text_input(key="mfa-run-2").set_value("123456").run()
+    assert any("type the patch id" in e.value for e in at.error) and not at.success
+    at.text_input(key="confirm-run-2").set_value("pt-86003668-01").run()
     at.button(key="approve-run-2").click().run()
     assert not at.exception
     assert any("Approved and applied" in s.value for s in at.success)
@@ -149,9 +155,24 @@ def test_denying_and_undoing_through_the_page(monkeypatch):
     at = start("Response")
     at.button(key="deny-run-2").click().run()
     assert any("Denied" in i.value for i in at.info)
-    at.text_input(key="undo-mfa-run-4").set_value("123456").run()
+    assert at.text_input(key="undo-confirm-run-4").label == "Type pt-auto-4 to confirm"
+    at.text_input(key="undo-confirm-run-4").set_value("pt-auto-4").run()
     at.button(key="undo-run-4").click().run()
     assert any("Undone" in s.value for s in at.success) and not at.exception
+
+
+def test_with_an_mfa_executor_the_page_asks_for_a_hidden_six_digit_code(monkeypatch):
+    monkeypatch.setenv("PATHTRACE_EXECUTOR", "demo-mfa")
+    at = start("Response")
+    box = at.text_input(key="confirm-run-2")
+    assert box.label == "MFA code to apply pt-86003668-01"
+    assert box.proto.type == 1 and box.proto.max_chars == 6  # a hidden field, six characters
+    box.set_value("12").run()
+    at.button(key="approve-run-2").click().run()
+    assert any("six digits" in e.value for e in at.error)
+    at.text_input(key="confirm-run-2").set_value("123456").run()
+    at.button(key="approve-run-2").click().run()
+    assert any("Approved and applied" in s.value for s in at.success) and not at.exception
 
 
 def test_the_verification_page_shows_checks_both_pictures_and_offers_the_bundle():

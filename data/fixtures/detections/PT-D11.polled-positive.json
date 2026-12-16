@@ -1,0 +1,11 @@
+{
+  "EventId": "f0d4f8f6-25f0-51e2-8c02-94477b888f8a",
+  "EventName": "ListRoles",
+  "ReadOnly": "true",
+  "AccessKeyId": "ASIA-REDACTED",
+  "EventTime": "2026-12-02T14:07:11Z",
+  "EventSource": "iam.amazonaws.com",
+  "Username": "i-0abc123def4567890",
+  "Resources": [],
+  "CloudTrailEvent": "{\"awsRegion\": \"us-east-1\", \"eventCategory\": \"Management\", \"eventID\": \"f0d4f8f6-25f0-51e2-8c02-94477b888f8a\", \"eventName\": \"ListRoles\", \"eventSource\": \"iam.amazonaws.com\", \"eventTime\": \"2026-12-02T14:07:11Z\", \"eventType\": \"AwsApiCall\", \"eventVersion\": \"1.10\", \"managementEvent\": true, \"readOnly\": true, \"recipientAccountId\": \"111122223333\", \"requestID\": \"40224786-15ea-56f8-84b1-5acc3daf24c0\", \"requestParameters\": null, \"responseElements\": null, \"sourceIPAddress\": \"203.0.113.99\", \"userAgent\": \"aws-cli/2.22.0\", \"userIdentity\": {\"accessKeyId\": \"ASIA-REDACTED\", \"accountId\": \"111122223333\", \"arn\": \"arn:aws:sts::111122223333:assumed-role/web-role/i-0abc123def4567890\", \"principalId\": \"AROAEXAMPLE000000001:i-0abc123def4567890\", \"sessionContext\": {\"sessionIssuer\": {\"accountId\": \"111122223333\", \"arn\": \"arn:aws:iam::111122223333:role/pathtrace/web-role\", \"type\": \"Role\"}}, \"type\": \"AssumedRole\"}}"
+}

@@ -23,7 +23,7 @@ from typing import Any
 from pathtrace.schemas import Snapshot
 
 ACCOUNT = "111122223333"
-REGION = "us-east-1"
+REGION = "ap-southeast-2"
 LAB_PATH = "/pathtrace/"
 CLASSES = ("pii", "internal", "public")
 FULL_BLOCK = {

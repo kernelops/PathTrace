@@ -6,7 +6,7 @@
     "source": "aws.s3",
     "account": "111122223333",
     "time": "2026-12-02T14:07:11Z",
-    "region": "us-east-1",
+    "region": "ap-southeast-2",
     "resources": [
       "arn:aws:s3:::pt-customer-data-suffix/customers.csv"
     ],
@@ -29,7 +29,7 @@
       "eventTime": "2026-12-02T14:07:11Z",
       "eventSource": "s3.amazonaws.com",
       "eventName": "GetObject",
-      "awsRegion": "us-east-1",
+      "awsRegion": "ap-southeast-2",
       "sourceIPAddress": "203.0.113.10",
       "userAgent": "aws-cli/2.22.0",
       "requestParameters": {
@@ -60,7 +60,7 @@
     "source": "aws.s3",
     "account": "111122223333",
     "time": "2026-12-02T14:07:15Z",
-    "region": "us-east-1",
+    "region": "ap-southeast-2",
     "resources": [
       "arn:aws:s3:::pt-customer-data-suffix/customers.csv"
     ],
@@ -83,7 +83,7 @@
       "eventTime": "2026-12-02T14:07:15Z",
       "eventSource": "s3.amazonaws.com",
       "eventName": "GetObject",
-      "awsRegion": "us-east-1",
+      "awsRegion": "ap-southeast-2",
       "sourceIPAddress": "203.0.113.10",
       "userAgent": "aws-cli/2.22.0",
       "requestParameters": {
@@ -114,7 +114,7 @@
     "source": "aws.s3",
     "account": "111122223333",
     "time": "2026-12-02T14:07:19Z",
-    "region": "us-east-1",
+    "region": "ap-southeast-2",
     "resources": [
       "arn:aws:s3:::pt-customer-data-suffix/customers.csv"
     ],
@@ -137,7 +137,7 @@
       "eventTime": "2026-12-02T14:07:19Z",
       "eventSource": "s3.amazonaws.com",
       "eventName": "GetObject",
-      "awsRegion": "us-east-1",
+      "awsRegion": "ap-southeast-2",
       "sourceIPAddress": "203.0.113.10",
       "userAgent": "aws-cli/2.22.0",
       "requestParameters": {
@@ -168,7 +168,7 @@
     "source": "aws.s3",
     "account": "111122223333",
     "time": "2026-12-02T14:07:23Z",
-    "region": "us-east-1",
+    "region": "ap-southeast-2",
     "resources": [
       "arn:aws:s3:::pt-customer-data-suffix/customers.csv"
     ],
@@ -191,7 +191,7 @@
       "eventTime": "2026-12-02T14:07:23Z",
       "eventSource": "s3.amazonaws.com",
       "eventName": "GetObject",
-      "awsRegion": "us-east-1",
+      "awsRegion": "ap-southeast-2",
       "sourceIPAddress": "203.0.113.10",
       "userAgent": "aws-cli/2.22.0",
       "requestParameters": {
@@ -222,7 +222,7 @@
     "source": "aws.s3",
     "account": "111122223333",
     "time": "2026-12-02T14:07:27Z",
-    "region": "us-east-1",
+    "region": "ap-southeast-2",
     "resources": [
       "arn:aws:s3:::pt-customer-data-suffix/customers.csv"
     ],
@@ -245,7 +245,7 @@
       "eventTime": "2026-12-02T14:07:27Z",
       "eventSource": "s3.amazonaws.com",
       "eventName": "GetObject",
-      "awsRegion": "us-east-1",
+      "awsRegion": "ap-southeast-2",
       "sourceIPAddress": "203.0.113.10",
       "userAgent": "aws-cli/2.22.0",
       "requestParameters": {
@@ -276,7 +276,7 @@
     "source": "aws.s3",
     "account": "111122223333",
     "time": "2026-12-02T14:07:31Z",
-    "region": "us-east-1",
+    "region": "ap-southeast-2",
     "resources": [
       "arn:aws:s3:::pt-customer-data-suffix/customers.csv"
     ],
@@ -299,7 +299,7 @@
       "eventTime": "2026-12-02T14:07:31Z",
       "eventSource": "s3.amazonaws.com",
       "eventName": "GetObject",
-      "awsRegion": "us-east-1",
+      "awsRegion": "ap-southeast-2",
       "sourceIPAddress": "203.0.113.10",
       "userAgent": "aws-cli/2.22.0",
       "requestParameters": {
@@ -330,7 +330,7 @@
     "source": "aws.s3",
     "account": "111122223333",
     "time": "2026-12-02T14:07:35Z",
-    "region": "us-east-1",
+    "region": "ap-southeast-2",
     "resources": [
       "arn:aws:s3:::pt-customer-data-suffix/customers.csv"
     ],
@@ -353,7 +353,7 @@
       "eventTime": "2026-12-02T14:07:35Z",
       "eventSource": "s3.amazonaws.com",
       "eventName": "GetObject",
-      "awsRegion": "us-east-1",
+      "awsRegion": "ap-southeast-2",
       "sourceIPAddress": "203.0.113.10",
       "userAgent": "aws-cli/2.22.0",
       "requestParameters": {
@@ -384,7 +384,7 @@
     "source": "aws.s3",
     "account": "111122223333",
     "time": "2026-12-02T14:07:39Z",
-    "region": "us-east-1",
+    "region": "ap-southeast-2",
     "resources": [
       "arn:aws:s3:::pt-customer-data-suffix/customers.csv"
     ],
@@ -407,7 +407,7 @@
       "eventTime": "2026-12-02T14:07:39Z",
       "eventSource": "s3.amazonaws.com",
       "eventName": "GetObject",
-      "awsRegion": "us-east-1",
+      "awsRegion": "ap-southeast-2",
       "sourceIPAddress": "203.0.113.10",
       "userAgent": "aws-cli/2.22.0",
       "requestParameters": {
@@ -438,7 +438,7 @@
     "source": "aws.s3",
     "account": "111122223333",
     "time": "2026-12-02T14:07:43Z",
-    "region": "us-east-1",
+    "region": "ap-southeast-2",
     "resources": [
       "arn:aws:s3:::pt-customer-data-suffix/customers.csv"
     ],
@@ -461,7 +461,7 @@
       "eventTime": "2026-12-02T14:07:43Z",
       "eventSource": "s3.amazonaws.com",
       "eventName": "GetObject",
-      "awsRegion": "us-east-1",
+      "awsRegion": "ap-southeast-2",
       "sourceIPAddress": "203.0.113.10",
       "userAgent": "aws-cli/2.22.0",
       "requestParameters": {
@@ -492,7 +492,7 @@
     "source": "aws.s3",
     "account": "111122223333",
     "time": "2026-12-02T14:07:47Z",
-    "region": "us-east-1",
+    "region": "ap-southeast-2",
     "resources": [
       "arn:aws:s3:::pt-customer-data-suffix/customers.csv"
     ],
@@ -515,7 +515,7 @@
       "eventTime": "2026-12-02T14:07:47Z",
       "eventSource": "s3.amazonaws.com",
       "eventName": "GetObject",
-      "awsRegion": "us-east-1",
+      "awsRegion": "ap-southeast-2",
       "sourceIPAddress": "203.0.113.10",
       "userAgent": "aws-cli/2.22.0",
       "requestParameters": {
@@ -546,7 +546,7 @@
     "source": "aws.s3",
     "account": "111122223333",
     "time": "2026-12-02T14:07:51Z",
-    "region": "us-east-1",
+    "region": "ap-southeast-2",
     "resources": [
       "arn:aws:s3:::pt-customer-data-suffix/customers.csv"
     ],
@@ -569,7 +569,7 @@
       "eventTime": "2026-12-02T14:07:51Z",
       "eventSource": "s3.amazonaws.com",
       "eventName": "GetObject",
-      "awsRegion": "us-east-1",
+      "awsRegion": "ap-southeast-2",
       "sourceIPAddress": "203.0.113.10",
       "userAgent": "aws-cli/2.22.0",
       "requestParameters": {
@@ -600,7 +600,7 @@
     "source": "aws.s3",
     "account": "111122223333",
     "time": "2026-12-02T14:07:55Z",
-    "region": "us-east-1",
+    "region": "ap-southeast-2",
     "resources": [
       "arn:aws:s3:::pt-customer-data-suffix/customers.csv"
     ],
@@ -623,7 +623,7 @@
       "eventTime": "2026-12-02T14:07:55Z",
       "eventSource": "s3.amazonaws.com",
       "eventName": "GetObject",
-      "awsRegion": "us-east-1",
+      "awsRegion": "ap-southeast-2",
       "sourceIPAddress": "203.0.113.10",
       "userAgent": "aws-cli/2.22.0",
       "requestParameters": {
@@ -654,7 +654,7 @@
     "source": "aws.s3",
     "account": "111122223333",
     "time": "2026-12-02T14:07:59Z",
-    "region": "us-east-1",
+    "region": "ap-southeast-2",
     "resources": [
       "arn:aws:s3:::pt-customer-data-suffix/customers.csv"
     ],
@@ -677,7 +677,7 @@
       "eventTime": "2026-12-02T14:07:59Z",
       "eventSource": "s3.amazonaws.com",
       "eventName": "GetObject",
-      "awsRegion": "us-east-1",
+      "awsRegion": "ap-southeast-2",
       "sourceIPAddress": "203.0.113.10",
       "userAgent": "aws-cli/2.22.0",
       "requestParameters": {
@@ -708,7 +708,7 @@
     "source": "aws.s3",
     "account": "111122223333",
     "time": "2026-12-02T14:08:03Z",
-    "region": "us-east-1",
+    "region": "ap-southeast-2",
     "resources": [
       "arn:aws:s3:::pt-customer-data-suffix/customers.csv"
     ],
@@ -731,7 +731,7 @@
       "eventTime": "2026-12-02T14:08:03Z",
       "eventSource": "s3.amazonaws.com",
       "eventName": "GetObject",
-      "awsRegion": "us-east-1",
+      "awsRegion": "ap-southeast-2",
       "sourceIPAddress": "203.0.113.10",
       "userAgent": "aws-cli/2.22.0",
       "requestParameters": {
@@ -762,7 +762,7 @@
     "source": "aws.s3",
     "account": "111122223333",
     "time": "2026-12-02T14:08:07Z",
-    "region": "us-east-1",
+    "region": "ap-southeast-2",
     "resources": [
       "arn:aws:s3:::pt-customer-data-suffix/customers.csv"
     ],
@@ -785,7 +785,7 @@
       "eventTime": "2026-12-02T14:08:07Z",
       "eventSource": "s3.amazonaws.com",
       "eventName": "GetObject",
-      "awsRegion": "us-east-1",
+      "awsRegion": "ap-southeast-2",
       "sourceIPAddress": "203.0.113.10",
       "userAgent": "aws-cli/2.22.0",
       "requestParameters": {
@@ -816,7 +816,7 @@
     "source": "aws.s3",
     "account": "111122223333",
     "time": "2026-12-02T14:08:11Z",
-    "region": "us-east-1",
+    "region": "ap-southeast-2",
     "resources": [
       "arn:aws:s3:::pt-customer-data-suffix/customers.csv"
     ],
@@ -839,7 +839,7 @@
       "eventTime": "2026-12-02T14:08:11Z",
       "eventSource": "s3.amazonaws.com",
       "eventName": "GetObject",
-      "awsRegion": "us-east-1",
+      "awsRegion": "ap-southeast-2",
       "sourceIPAddress": "203.0.113.10",
       "userAgent": "aws-cli/2.22.0",
       "requestParameters": {
@@ -870,7 +870,7 @@
     "source": "aws.s3",
     "account": "111122223333",
     "time": "2026-12-02T14:08:15Z",
-    "region": "us-east-1",
+    "region": "ap-southeast-2",
     "resources": [
       "arn:aws:s3:::pt-customer-data-suffix/customers.csv"
     ],
@@ -893,7 +893,7 @@
       "eventTime": "2026-12-02T14:08:15Z",
       "eventSource": "s3.amazonaws.com",
       "eventName": "GetObject",
-      "awsRegion": "us-east-1",
+      "awsRegion": "ap-southeast-2",
       "sourceIPAddress": "203.0.113.10",
       "userAgent": "aws-cli/2.22.0",
       "requestParameters": {
@@ -924,7 +924,7 @@
     "source": "aws.s3",
     "account": "111122223333",
     "time": "2026-12-02T14:08:19Z",
-    "region": "us-east-1",
+    "region": "ap-southeast-2",
     "resources": [
       "arn:aws:s3:::pt-customer-data-suffix/customers.csv"
     ],
@@ -947,7 +947,7 @@
       "eventTime": "2026-12-02T14:08:19Z",
       "eventSource": "s3.amazonaws.com",
       "eventName": "GetObject",
-      "awsRegion": "us-east-1",
+      "awsRegion": "ap-southeast-2",
       "sourceIPAddress": "203.0.113.10",
       "userAgent": "aws-cli/2.22.0",
       "requestParameters": {
@@ -978,7 +978,7 @@
     "source": "aws.s3",
     "account": "111122223333",
     "time": "2026-12-02T14:08:23Z",
-    "region": "us-east-1",
+    "region": "ap-southeast-2",
     "resources": [
       "arn:aws:s3:::pt-customer-data-suffix/customers.csv"
     ],
@@ -1001,7 +1001,7 @@
       "eventTime": "2026-12-02T14:08:23Z",
       "eventSource": "s3.amazonaws.com",
       "eventName": "GetObject",
-      "awsRegion": "us-east-1",
+      "awsRegion": "ap-southeast-2",
       "sourceIPAddress": "203.0.113.10",
       "userAgent": "aws-cli/2.22.0",
       "requestParameters": {
@@ -1032,7 +1032,7 @@
     "source": "aws.s3",
     "account": "111122223333",
     "time": "2026-12-02T14:08:27Z",
-    "region": "us-east-1",
+    "region": "ap-southeast-2",
     "resources": [
       "arn:aws:s3:::pt-customer-data-suffix/customers.csv"
     ],
@@ -1055,7 +1055,7 @@
       "eventTime": "2026-12-02T14:08:27Z",
       "eventSource": "s3.amazonaws.com",
       "eventName": "GetObject",
-      "awsRegion": "us-east-1",
+      "awsRegion": "ap-southeast-2",
       "sourceIPAddress": "203.0.113.10",
       "userAgent": "aws-cli/2.22.0",
       "requestParameters": {
@@ -1086,7 +1086,7 @@
     "source": "aws.s3",
     "account": "111122223333",
     "time": "2026-12-02T14:08:31Z",
-    "region": "us-east-1",
+    "region": "ap-southeast-2",
     "resources": [
       "arn:aws:s3:::pt-customer-data-suffix/customers.csv"
     ],
@@ -1109,7 +1109,7 @@
       "eventTime": "2026-12-02T14:08:31Z",
       "eventSource": "s3.amazonaws.com",
       "eventName": "GetObject",
-      "awsRegion": "us-east-1",
+      "awsRegion": "ap-southeast-2",
       "sourceIPAddress": "203.0.113.10",
       "userAgent": "aws-cli/2.22.0",
       "requestParameters": {
@@ -1140,7 +1140,7 @@
     "source": "aws.s3",
     "account": "111122223333",
     "time": "2026-12-02T14:08:35Z",
-    "region": "us-east-1",
+    "region": "ap-southeast-2",
     "resources": [
       "arn:aws:s3:::pt-customer-data-suffix/customers.csv"
     ],
@@ -1163,7 +1163,7 @@
       "eventTime": "2026-12-02T14:08:35Z",
       "eventSource": "s3.amazonaws.com",
       "eventName": "GetObject",
-      "awsRegion": "us-east-1",
+      "awsRegion": "ap-southeast-2",
       "sourceIPAddress": "203.0.113.10",
       "userAgent": "aws-cli/2.22.0",
       "requestParameters": {
@@ -1194,7 +1194,7 @@
     "source": "aws.s3",
     "account": "111122223333",
     "time": "2026-12-02T14:08:39Z",
-    "region": "us-east-1",
+    "region": "ap-southeast-2",
     "resources": [
       "arn:aws:s3:::pt-customer-data-suffix/customers.csv"
     ],
@@ -1217,7 +1217,7 @@
       "eventTime": "2026-12-02T14:08:39Z",
       "eventSource": "s3.amazonaws.com",
       "eventName": "GetObject",
-      "awsRegion": "us-east-1",
+      "awsRegion": "ap-southeast-2",
       "sourceIPAddress": "203.0.113.10",
       "userAgent": "aws-cli/2.22.0",
       "requestParameters": {
@@ -1248,7 +1248,7 @@
     "source": "aws.s3",
     "account": "111122223333",
     "time": "2026-12-02T14:08:43Z",
-    "region": "us-east-1",
+    "region": "ap-southeast-2",
     "resources": [
       "arn:aws:s3:::pt-customer-data-suffix/customers.csv"
     ],
@@ -1271,7 +1271,7 @@
       "eventTime": "2026-12-02T14:08:43Z",
       "eventSource": "s3.amazonaws.com",
       "eventName": "GetObject",
-      "awsRegion": "us-east-1",
+      "awsRegion": "ap-southeast-2",
       "sourceIPAddress": "203.0.113.10",
       "userAgent": "aws-cli/2.22.0",
       "requestParameters": {
@@ -1302,7 +1302,7 @@
     "source": "aws.s3",
     "account": "111122223333",
     "time": "2026-12-02T14:08:47Z",
-    "region": "us-east-1",
+    "region": "ap-southeast-2",
     "resources": [
       "arn:aws:s3:::pt-customer-data-suffix/customers.csv"
     ],
@@ -1325,7 +1325,7 @@
       "eventTime": "2026-12-02T14:08:47Z",
       "eventSource": "s3.amazonaws.com",
       "eventName": "GetObject",
-      "awsRegion": "us-east-1",
+      "awsRegion": "ap-southeast-2",
       "sourceIPAddress": "203.0.113.10",
       "userAgent": "aws-cli/2.22.0",
       "requestParameters": {
@@ -1356,7 +1356,7 @@
     "source": "aws.s3",
     "account": "111122223333",
     "time": "2026-12-02T14:08:51Z",
-    "region": "us-east-1",
+    "region": "ap-southeast-2",
     "resources": [
       "arn:aws:s3:::pt-customer-data-suffix/customers.csv"
     ],
@@ -1379,7 +1379,7 @@
       "eventTime": "2026-12-02T14:08:51Z",
       "eventSource": "s3.amazonaws.com",
       "eventName": "GetObject",
-      "awsRegion": "us-east-1",
+      "awsRegion": "ap-southeast-2",
       "sourceIPAddress": "203.0.113.10",
       "userAgent": "aws-cli/2.22.0",
       "requestParameters": {
@@ -1410,7 +1410,7 @@
     "source": "aws.s3",
     "account": "111122223333",
     "time": "2026-12-02T14:08:55Z",
-    "region": "us-east-1",
+    "region": "ap-southeast-2",
     "resources": [
       "arn:aws:s3:::pt-customer-data-suffix/customers.csv"
     ],
@@ -1433,7 +1433,7 @@
       "eventTime": "2026-12-02T14:08:55Z",
       "eventSource": "s3.amazonaws.com",
       "eventName": "GetObject",
-      "awsRegion": "us-east-1",
+      "awsRegion": "ap-southeast-2",
       "sourceIPAddress": "203.0.113.10",
       "userAgent": "aws-cli/2.22.0",
       "requestParameters": {
@@ -1464,7 +1464,7 @@
     "source": "aws.s3",
     "account": "111122223333",
     "time": "2026-12-02T14:08:59Z",
-    "region": "us-east-1",
+    "region": "ap-southeast-2",
     "resources": [
       "arn:aws:s3:::pt-customer-data-suffix/customers.csv"
     ],
@@ -1487,7 +1487,7 @@
       "eventTime": "2026-12-02T14:08:59Z",
       "eventSource": "s3.amazonaws.com",
       "eventName": "GetObject",
-      "awsRegion": "us-east-1",
+      "awsRegion": "ap-southeast-2",
       "sourceIPAddress": "203.0.113.10",
       "userAgent": "aws-cli/2.22.0",
       "requestParameters": {
@@ -1518,7 +1518,7 @@
     "source": "aws.s3",
     "account": "111122223333",
     "time": "2026-12-02T14:09:03Z",
-    "region": "us-east-1",
+    "region": "ap-southeast-2",
     "resources": [
       "arn:aws:s3:::pt-customer-data-suffix/customers.csv"
     ],
@@ -1541,7 +1541,7 @@
       "eventTime": "2026-12-02T14:09:03Z",
       "eventSource": "s3.amazonaws.com",
       "eventName": "GetObject",
-      "awsRegion": "us-east-1",
+      "awsRegion": "ap-southeast-2",
       "sourceIPAddress": "203.0.113.10",
       "userAgent": "aws-cli/2.22.0",
       "requestParameters": {
@@ -1572,7 +1572,7 @@
     "source": "aws.s3",
     "account": "111122223333",
     "time": "2026-12-02T14:09:07Z",
-    "region": "us-east-1",
+    "region": "ap-southeast-2",
     "resources": [
       "arn:aws:s3:::pt-customer-data-suffix/customers.csv"
     ],
@@ -1595,7 +1595,7 @@
       "eventTime": "2026-12-02T14:09:07Z",
       "eventSource": "s3.amazonaws.com",
       "eventName": "GetObject",
-      "awsRegion": "us-east-1",
+      "awsRegion": "ap-southeast-2",
       "sourceIPAddress": "203.0.113.10",
       "userAgent": "aws-cli/2.22.0",
       "requestParameters": {

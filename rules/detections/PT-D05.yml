@@ -7,6 +7,7 @@ attack:
   also: [T1136.003]
 severity: high
 runs_in: [aws, offline]
+delivery: global
 eventbridge:
   detail-type: [AWS API Call via CloudTrail]
   detail:

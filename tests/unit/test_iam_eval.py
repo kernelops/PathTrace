@@ -968,3 +968,16 @@ def test_allows_is_true_only_for_a_definite_allow():
     ev = cond_user({"IpAddress": {"aws:SourceIp": "203.0.113.0/24"}})
     assert not ev.allows(arn_user("amy"), S3_GET, "*")  # CONDITIONAL is not an allow
     assert ev.allows(arn_user("amy"), S3_GET, "*", {"aws:SourceIp": "203.0.113.1"})
+
+
+def test_organisation_policies_are_not_modelled_so_an_allow_means_the_identity_policy_allows_it():
+    """AWS denies `iam:CreateLoginProfile` on a project account; the evaluator cannot know, and says ALLOW."""
+    ev = evaluator(
+        users=[
+            user("amy", inline={"p": doc(allow("iam:CreateLoginProfile", "*"))}),
+            user("bob"),
+        ]
+    )
+    assert decide(ev, arn_user("amy"), "iam:CreateLoginProfile", arn_user("bob")) is ALLOW
+    verdict = ev.explain(arn_user("amy"), "iam:CreateLoginProfile", arn_user("bob"))
+    assert verdict.unresolved == []  # nothing marks the answer as uncertain: the limit is documented instead

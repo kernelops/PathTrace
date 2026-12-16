@@ -28,7 +28,7 @@ GOLDEN = pathlib.Path(__file__).resolve().parent / "data"
 def synthetic(planted, decoys) -> Snapshot:
     return Snapshot(
         collected_at="2026-12-02T15:00:00Z",
-        region="us-east-1",
+        region="ap-southeast-2",
         account_hash="0" * 64,
         services=lab(planted, decoys),
     )

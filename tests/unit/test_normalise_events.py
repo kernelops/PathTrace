@@ -193,13 +193,13 @@ def test_bad_records_raise_unless_skipped(log_file):
 
 def test_load_snapshot_reads_a_file():
     snap = load_snapshot(FIXTURES / "schemas" / "snapshot.json")
-    assert snap.region == "us-east-1"
+    assert snap.region == "ap-southeast-2"
     assert "ec2_vpc" in snap.services
 
 
 def test_load_snapshot_rejects_a_bad_file(tmp_path):
     bad = tmp_path / "bad.json"
-    bad.write_text(json.dumps({"region": "us-east-1"}), encoding="utf-8")
+    bad.write_text(json.dumps({"region": "ap-southeast-2"}), encoding="utf-8")
     with pytest.raises(ValueError, match="collected_at"):
         load_snapshot(bad)
 
@@ -236,3 +236,46 @@ def test_normalising_does_not_change_its_input(record):
     before = copy.deepcopy(record)
     to_event(record)
     assert record == before
+
+
+# ---------- the region the call was recorded in ----------
+
+
+def test_a_regional_call_keeps_the_accounts_region(record):
+    assert to_event(record).region == "ap-southeast-2"
+
+
+def test_an_iam_call_is_recorded_in_us_east_1_even_though_the_account_is_not(log_file):
+    iam = next(r for r in log_file["Records"] if r["eventSource"] == "iam.amazonaws.com")
+    event = to_event(iam)
+    assert event.api.service == "iam.amazonaws.com" and event.region == "us-east-1"
+    assert to_event(log_file["Records"][0]).region != event.region
+
+
+def test_the_envelope_region_is_used_when_the_record_has_none():
+    envelope = copy.deepcopy(load("cloudtrail", "eventbridge_envelope.json"))
+    del envelope["detail"]["awsRegion"]
+    assert to_event(envelope).region == "ap-southeast-2"
+    envelope["region"] = "us-east-1"
+    assert to_event(envelope).region == "us-east-1"
+
+
+def test_a_lookup_events_item_carries_the_region_inside_cloudtrail_event(log_file):
+    iam = next(r for r in log_file["Records"] if r["eventSource"] == "iam.amazonaws.com")
+    item = {"EventId": iam["eventID"], "CloudTrailEvent": json.dumps(iam)}
+    assert to_event(item).region == "us-east-1"
+
+
+@pytest.mark.parametrize(
+    "hostile", ["", "US-EAST-1", "us-east-1; rm -rf /", "<script>", "x" * 200, 7, ["us-east-1"]]
+)
+def test_text_that_is_not_a_region_is_dropped_not_kept(record, hostile):
+    record = copy.deepcopy(record)
+    record["awsRegion"] = hostile
+    assert to_event(record).region is None
+
+
+def test_a_record_without_a_region_still_normalises(record):
+    record = copy.deepcopy(record)
+    del record["awsRegion"]
+    assert to_event(record).region is None

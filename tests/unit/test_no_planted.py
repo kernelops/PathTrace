@@ -112,7 +112,7 @@ def blank_planted(obj: Any) -> Any:
 
 def analyse(services):
     snapshot = Snapshot(
-        collected_at="2026-12-02T15:00:00Z", region="us-east-1", account_hash="0" * 64, services=services
+        collected_at="2026-12-02T15:00:00Z", region="ap-southeast-2", account_hash="0" * 64, services=services
     )
     engine = AttackPathEngine(assumed_breach=BREACH)
     graph = engine.build(snapshot)

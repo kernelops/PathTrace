@@ -33,6 +33,18 @@ and session policies, a service that was not collected, and a caller from anothe
 reports a path that depends on such an edge separately, as conditional, and does not count it in the severity
 totals. This trades some completeness for not stating something false.
 
+## Organisation policies
+
+Nothing in a snapshot describes service control policies (SCPs) or resource control policies (RCPs), so the
+evaluator does not apply them, and they never make a decision `CONDITIONAL`. An `ALLOW` means the identity and
+resource policies allow the request, not that the organisation does. This matters on the project's account, a Free-plan
+project account whose AWS-managed SCPs and RCP cannot be edited (`docs/aws-account-notes.md`). They deny login
+profiles, IAM groups, identity providers and account aliases, and requests from principals outside the organisation
+to S3, KMS, SQS, STS, Secrets Manager, DynamoDB and a few more. Two consequences are known and are limitations of the
+evaluation, not bugs: a role that anyone can assume (P12) is found but cannot be used from outside the organisation,
+and escalation through `CreateLoginProfile` is found but blocked. A test pins this behaviour, so a change to it is a
+decision and not an accident.
+
 ## Checking it against AWS (metric M3)
 
 `pathtrace probes` generates at least 300 deterministic (principal, action, resource) probes, spread across
@@ -52,7 +64,7 @@ code behave correctly on made-up disagreements.
 
 ## Known simulator limits
 
-The simulator does not apply KMS key policies or role trust policies the way the real services do. It needs a
+The simulator ignores organisation policies as well, so the comparison is not distorted by the points above. It does not apply KMS key policies or role trust policies the way the real services do. It needs a
 user as the caller to apply a resource policy, so probes whose principal is a role are compared on identity
 policies only. It cannot represent a key that is known to be absent. These limits are why some disagreements
 will be classified `simulator_limit` and not counted against the evaluator, and the classification is by rule

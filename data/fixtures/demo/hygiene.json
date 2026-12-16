@@ -4,21 +4,21 @@
     {
       "type": "nat-gateway",
       "id": "nat-0a1b2c3d",
-      "region": "us-east-1",
+      "region": "ap-southeast-2",
       "monthly_cost_usd": 32.4,
       "note": "left over from the near-miss lab"
     },
     {
       "type": "ec2-instance",
       "id": "i-0abc123def4567890",
-      "region": "us-east-1",
+      "region": "ap-southeast-2",
       "monthly_cost_usd": 7.6,
       "note": "pt-web, running"
     },
     {
       "type": "kms-key",
       "id": "key-0123",
-      "region": "us-east-1",
+      "region": "ap-southeast-2",
       "monthly_cost_usd": 1.0,
       "note": "customer-managed key"
     }

@@ -693,7 +693,7 @@ def test_lambda_changes_that_touch_a_privileged_role_or_function():
         "privileged_lambda_change",
         lam,
         "UpdateFunctionCode20150331v2",
-        request={"functionName": f"arn:aws:lambda:us-east-1:{ACCOUNT}:function:admin-fn"},
+        request={"functionName": f"arn:aws:lambda:ap-southeast-2:{ACCOUNT}:function:admin-fn"},
     )
     assert not fires(
         "privileged_lambda_change", lam, "UpdateFunctionCode20150331v2", request={"functionName": "other-fn"}

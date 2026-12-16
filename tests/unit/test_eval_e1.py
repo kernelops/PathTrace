@@ -15,7 +15,7 @@ KEY = answer_key.load(outputs.KEY)
 def snap(planted=frozenset(), decoys=frozenset()) -> Snapshot:
     return Snapshot(
         collected_at="2026-12-02T15:00:00Z",
-        region="us-east-1",
+        region="ap-southeast-2",
         account_hash="0" * 64,
         services=lab(planted, decoys),
     )
@@ -118,6 +118,32 @@ def test_the_cheapest_fix_of_each_checked_path_is_the_expected_one(demo):
     checked = {o.label: o.cut_ok for o in demo.paths if o.cut_ok is not None}
     assert len(checked) == 10 and all(checked.values())
     assert {o.label for o in demo.paths if o.cut_ok is None} == {"P9", "P11"}
+
+
+def test_the_key_names_the_checks_that_cannot_apply_to_this_account_type(demo):
+    assert KEY.not_applicable_checks == ["C01", "C02"]
+    assert demo.not_applicable_checks == ["C01", "C02"]
+    assert demo.checks_applicable == 23 and demo.checks_run_of_applicable == 18
+    assert demo.checks_not_run == [
+        "C03",
+        "C11",
+        "C12",
+        "C19",
+        "C25",
+    ]  # applicable, but the snapshot lacks the data
+
+
+def test_a_key_without_the_field_counts_every_check_as_applicable():
+    key = answer_key.parse({"findings": {"vuln": ["C08"]}})
+    assert key.not_applicable_checks == []
+    result = e1.run_e1({"vuln": snap(ALL_PATHS)}, key, [])
+    assert result.checks_applicable == 25 and result.checks_run_of_applicable == 18
+    assert result.checks_not_run == ["C01", "C02", "C03", "C11", "C12", "C19", "C25"]
+
+
+def test_not_applicable_checks_must_be_check_ids():
+    with pytest.raises(AnswerKeyError, match="not a check id"):
+        answer_key.parse({"not_applicable_checks": ["root"]})
 
 
 def test_checks_that_could_not_run_are_named_not_counted_as_misses(demo):

@@ -93,3 +93,13 @@ same result as the plain loop. LangGraph is an optional extra (`pip install 'pat
   `pathtrace injection --from <snapshot> --events <trail>`. I8 is the OTX fixture.
 * **The agent has no credentials by design.** Run it in a shell with no profile and no keys; if it finds any, it refuses.
 * **`pyproject.toml` is yours.** The `agent` extra already lists `langgraph>=0.2`.
+
+## On the Free-plan account (docs/aws-account-notes.md)
+
+* Bedrock is on the Free plan's list of allowed services, so a `providers/bedrock.py` (N7) is possible. Which models
+  are offered in `ap-southeast-2` was not checked, and the account's region cannot be changed. Check the model list
+  there before planning a Bedrock run, and use Ollama or a free API for E7 if the models you want are missing.
+* The agent still holds no AWS credentials and reads only the saved snapshot, so nothing in this phase depends on
+  the region or on which services the plan allows.
+* Network fixes cannot be checked by AWS on this plan (V6, `patch/README.md`), so the verifier's V0 to V4 and the
+  live re-attack decide whether an agent's `sg.revoke_ingress` patch is good.

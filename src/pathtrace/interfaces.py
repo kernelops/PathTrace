@@ -139,8 +139,18 @@ class AwsChecks(Protocol):
         """`iam:SimulateCustomPolicy` over the given policy documents."""
         ...
 
-    def reachability(self, source: str, destination: str, port: int) -> bool:
-        """VPC Reachability Analyzer. True when AWS finds a network path (`NetworkPathFound`)."""
+    def check_no_new_access(self, old: Mapping[str, Any], new: Mapping[str, Any], kind: PolicyKind) -> bool:
+        """IAM Access Analyzer `CheckNoNewAccess`. True (PASS) when `new` grants nothing `old` did not."""
+        ...
+
+    def check_access_not_granted(
+        self, doc: Mapping[str, Any], actions: Sequence[str], kind: PolicyKind, resources: Sequence[str] = ()
+    ) -> bool:
+        """IAM Access Analyzer `CheckAccessNotGranted`. True (PASS) when `doc` grants none of `actions`.
+
+        With `resources`, only access to those resources counts. Reachability Analyzer is not available on
+        the Free plan (docs/aws-account-notes.md), so network fixes have no AWS second opinion.
+        """
         ...
 
 

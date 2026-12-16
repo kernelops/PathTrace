@@ -1,0 +1,11 @@
+{
+  "EventId": "f3c8e88b-8ac0-5d78-b87a-52b761afb31c",
+  "EventName": "UpdateAssumeRolePolicy",
+  "ReadOnly": "false",
+  "AccessKeyId": "ASIA-REDACTED",
+  "EventTime": "2026-12-02T14:07:11Z",
+  "EventSource": "iam.amazonaws.com",
+  "Username": "dev-priya",
+  "Resources": [],
+  "CloudTrailEvent": "{\"awsRegion\": \"us-east-1\", \"eventCategory\": \"Management\", \"eventID\": \"f3c8e88b-8ac0-5d78-b87a-52b761afb31c\", \"eventName\": \"UpdateAssumeRolePolicy\", \"eventSource\": \"iam.amazonaws.com\", \"eventTime\": \"2026-12-02T14:07:11Z\", \"eventType\": \"AwsApiCall\", \"eventVersion\": \"1.10\", \"managementEvent\": true, \"readOnly\": false, \"recipientAccountId\": \"111122223333\", \"requestID\": \"1b7c5f9f-4fec-5ae2-9a8f-83562d090f11\", \"requestParameters\": {\"policyDocument\": \"{\\\"Version\\\": \\\"2012-10-17\\\", \\\"Statement\\\": [{\\\"Effect\\\": \\\"Allow\\\", \\\"Principal\\\": {\\\"AWS\\\": \\\"arn:aws:iam::111122223333:role/pathtrace/app-role\\\"}, \\\"Action\\\": \\\"sts:AssumeRole\\\"}]}\", \"roleName\": \"partner-role\"}, \"responseElements\": null, \"sourceIPAddress\": \"203.0.113.10\", \"userAgent\": \"aws-cli/2.22.0\", \"userIdentity\": {\"accessKeyId\": \"ASIA-REDACTED\", \"accountId\": \"111122223333\", \"arn\": \"arn:aws:iam::111122223333:user/pathtrace/dev-priya\", \"principalId\": \"AIDADEVPRIYA000000001\", \"type\": \"IAMUser\", \"userName\": \"dev-priya\"}}"
+}

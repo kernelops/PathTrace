@@ -10,7 +10,7 @@
     "access_key": null,
     "session_issuer": null
   },
-  "resources": ["arn:aws:ec2:us-east-1:111122223333:security-group/sg-0a1b2c3d4e5f60718"],
+  "resources": ["arn:aws:ec2:ap-southeast-2:111122223333:security-group/sg-0a1b2c3d4e5f60718"],
   "otx": {
     "ip": "203.0.113.10",
     "pulses": 12,

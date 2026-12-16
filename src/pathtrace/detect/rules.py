@@ -18,6 +18,12 @@ predicate: pathtrace.detect.predicates.sg_world_admin_port   # the exact logic
 response: {action: revoke_sg_rule, mode: auto}
 ```
 
+A rule also says how its events reach it, with `delivery: regional | global | both` (default `regional`). IAM,
+global STS and console sign-in calls are recorded in us-east-1, where this account cannot run EventBridge, so
+those rules are fed by polling CloudTrail LookupEvents instead (`detect/poll.py`). The `eventbridge` pattern
+stays in the file for every rule: the offline engine and the local matcher use it as the pre-filter either
+way.
+
 The loader refuses a file that could fail quietly: a malformed pattern, an unknown predicate, an ATT&CK id
 in the wrong form, or an AWS rule with no pattern. The predicate is resolved by *name inside the predicates
 module only*, never by importing a path from a data file.
@@ -46,6 +52,12 @@ TACTICS = frozenset(
     }
 )  # fmt: skip
 STATE_ALL = "ENABLED_WITH_ALL_CLOUDTRAIL_MANAGEMENT_EVENTS"
+# How the events a rule needs reach it (docs/aws-account-notes.md). IAM, global STS and console sign-in
+# calls are recorded in us-east-1, where this account may not run EventBridge:
+#   regional  EventBridge in the account's own region
+#   global    only by polling CloudTrail LookupEvents in us-east-1 (`detect/poll.py`)
+#   both      either of the two, because the rule watches calls of every service
+Delivery = Literal["regional", "global", "both"]
 
 
 class Attack(BaseModel):
@@ -115,6 +127,7 @@ class Rule(BaseModel):
     severity: Severity
     runs_in: list[Literal["aws", "offline"]] = Field(default_factory=_both_places, min_length=1)
     eventbridge: dict[str, Any] | None = None
+    delivery: Delivery = "regional"
     # Read-only API calls and console sign-ins reach EventBridge only on a rule in this state. N6 sets it.
     read_only_events: bool = False
     predicate: str
@@ -136,6 +149,8 @@ class Rule(BaseModel):
                 raise ValueError("a rule that runs in AWS needs an eventbridge pattern")
             if self.window is not None:
                 raise ValueError("a windowed rule counts events over time, so it runs offline only")
+        if self.delivery != "regional" and "aws" not in self.runs_in:
+            raise ValueError("a rule that is not delivered by EventBridge must still run in AWS")
         if self.eventbridge is not None:
             validate_pattern(self.eventbridge, "eventbridge")
         return self
@@ -149,6 +164,16 @@ class Rule(BaseModel):
         """The context fields this rule needs, from its predicate and its window."""
         extra = (self.window.unless_in,) if self.window and self.window.unless_in else ()
         return (*self.impl.needs, *extra)
+
+    @property
+    def event_bridge_rule(self) -> bool:
+        """True when AWS needs an EventBridge rule in the home region for this rule."""
+        return self.eventbridge is not None and self.delivery in ("regional", "both")
+
+    @property
+    def polled(self) -> bool:
+        """True when the events come from polling LookupEvents in the global-events region."""
+        return "aws" in self.runs_in and self.delivery in ("global", "both")
 
     @property
     def state(self) -> str:

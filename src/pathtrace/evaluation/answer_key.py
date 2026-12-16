@@ -13,6 +13,8 @@
     findings:
       vuln: [C08, "C16:i-web"]                # a check id, or `id:text` that the resource must contain
       clean: [C04]                            # findings tolerated on the clean lab (documented exceptions)
+    not_applicable_checks: [C01, C02]         # checks that cannot apply to this account type (no root user,
+                                              # no console users on a Free-plan project account)
 
 A path counts as found when some reported path has the same entry and target and contains every edge in
 `must_include_edges` (the type, source and destination, and the key when the key file gives one).
@@ -80,6 +82,7 @@ class AnswerKey:
     assumed_breach: list[str] = field(default_factory=list)
     vuln_findings: list[FindingSpec] = field(default_factory=list)
     clean_findings: list[FindingSpec] = field(default_factory=list)
+    not_applicable_checks: list[str] = field(default_factory=list)
 
 
 def _edge(raw: Any, where: str) -> EdgeSpec:
@@ -130,6 +133,9 @@ def parse(raw: Any) -> AnswerKey:
     findings = raw.get("findings") or {}
     key.vuln_findings = [_finding(f, "findings.vuln") for f in findings.get("vuln") or []]
     key.clean_findings = [_finding(f, "findings.clean") for f in findings.get("clean") or []]
+    key.not_applicable_checks = [
+        _finding(c, "not_applicable_checks").check_id for c in raw.get("not_applicable_checks") or []
+    ]
     return key
 
 

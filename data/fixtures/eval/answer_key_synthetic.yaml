@@ -98,3 +98,4 @@ findings:
   vuln: ['C05:pt-public-assets-suffix', 'C06:pt-public-assets-suffix', 'C08:sg-web', 'C14:url-fn', C15, 'C16:i-web',
     'C17:snap-0p10', 'C22:partner-role']
   clean: [C04, C07, C20, C24]
+not_applicable_checks: [C01, C02]

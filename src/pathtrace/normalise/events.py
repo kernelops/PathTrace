@@ -13,12 +13,14 @@ instead of obeying it. See `Event.UNTRUSTED_FIELDS`.
 """
 
 import json
+import re
 from collections.abc import Iterable, Mapping
 from typing import Any
 
 from pydantic import ValidationError
 
 from pathtrace.schemas import Actor, Api, ErrorInfo, Event
+from pathtrace.schemas.event import REGION_PATTERN
 
 # Identity types whose ARN ends in a name the caller chose (a session name or a federated user name).
 _CALLER_NAMED = frozenset({"AssumedRole", "FederatedUser", "WebIdentityUser", "SAMLUser"})
@@ -65,6 +67,14 @@ def _resources(record: Mapping[str, Any], envelope: Mapping[str, Any] | None) ->
     return list(dict.fromkeys(arns))  # drop repeats, keep order
 
 
+def _region(record: Mapping[str, Any], envelope: Mapping[str, Any] | None) -> str | None:
+    """The region the call was recorded in. Anything that is not shaped like a region name is dropped."""
+    for value in (record.get("awsRegion"), (envelope or {}).get("region")):
+        if isinstance(value, str) and re.fullmatch(REGION_PATTERN, value):
+            return value
+    return None
+
+
 def to_event(record: Mapping[str, Any]) -> Event:
     """Normalise one record. Raises `NormaliseError` when it cannot be turned into an Event."""
     rec, envelope = _unwrap(record)
@@ -96,6 +106,7 @@ def to_event(record: Mapping[str, Any]) -> Event:
         return Event(
             event_id=str(event_id),
             time=when,
+            region=_region(rec, envelope),
             actor=actor,
             api=Api(service=source, operation=name),
             src_ip=rec.get("sourceIPAddress"),

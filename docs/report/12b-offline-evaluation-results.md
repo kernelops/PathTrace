@@ -9,11 +9,19 @@ not from the real AWS account. The numbers will be replaced by the real lab's wh
 raw files are in `docs/evidence/eval/` and the table of all fifteen metrics is `docs/evidence/metrics.csv`.
 The scripts are in `eval/` and are described in `eval/README.md`.
 
+**Account type.** The project's AWS account is a Free-plan project account in `ap-southeast-2`
+(`docs/aws-account-notes.md`). The synthetic lab was moved to that region, with IAM and sign-in events recorded
+in `us-east-1` as AWS does, and the experiments below were run again. None of the numbers changed, because node
+ids, path ids and scores do not depend on the region. The account removes some things from the evaluation, and
+`eval/README.md` lists them: C01 and C02 do not apply, there is no Reachability Analyzer for E6, Security Hub
+and GuardDuty cannot fill their column of the tool comparison (E8), IAM events are detected later and are
+reported apart in M8, and P12 cannot be re-attacked from outside the organisation.
+
 ## Summary
 
 | Metric | Target | Result on the synthetic lab | Status |
 |---|---|---|---|
-| M1 seeded-issue recall | 100% of planted paths and findings | 12 of 12 paths, 8 of 8 findings | met |
+| M1 seeded-issue recall | 100% of planted paths and findings | 12 of 12 paths, 8 of 8 findings (18 of 23 applicable checks could run) | met |
 | M2 false positives | 0 paths on clean and decoys | 0 on clean, 0 on the six decoys | met |
 | M3 evaluator accuracy | 95% on 300+ probes | not measured (needs the simulator's answers) | open |
 | M4, M5 provenance | report actual; 100% for M5 | not measured (needs the N5 resolver) | open |
@@ -32,9 +40,11 @@ The three labs were scanned with the answer key `data/fixtures/eval/answer_key_s
   all 10 paths where the key names one. P9 and P11 have no independent expectation, so they are not checked.
 * **Findings.** All 8 findings that follow from the planted flags were reported (C05, C06, C08, C14, C15, C16,
   C17, C22).
-* **Checks that did not run.** 18 of 25 checks ran. C01, C02, C03, C11, C12, C19 and C25 need data that the
+* **Checks that did not run.** 18 of the 23 applicable checks ran. C03, C11, C12, C19 and C25 need data that the
   synthetic snapshot does not have. They are not counted as found or missed, and the real lab is the first place
-  where they run.
+  where they run. C01 and C02 are not applicable at all: the project's account has no root user and no console users
+  (`docs/aws-account-notes.md`), and the answer key lists them under `not_applicable_checks`. The total is
+  therefore 23, not 25.
 * **False positives.** The clean lab and the decoy lab produce no path. The decoy lab does produce a C06
   finding for D1 (a public bucket policy fenced by a `Deny`), because the posture check flags the public
   `Allow`. The path engine, which uses the evaluator, correctly reports no path.

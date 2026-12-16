@@ -69,7 +69,7 @@ def events() -> list[dict[str, Any]]:
                 "AuthorizeSecurityGroupIngress",
                 identity=user("dev-priya"),
                 request={"groupId": SG, "ipPermissions": perm(22)},
-                resources=[f"arn:aws:ec2:us-east-1:{ACCOUNT}:security-group/{SG}"],
+                resources=[f"arn:aws:ec2:ap-southeast-2:{ACCOUNT}:security-group/{SG}"],
                 at=T0,
             )
         ),
@@ -251,7 +251,9 @@ def responses() -> dict[str, Any]:
                 "human",
                 "denied",
                 "user/ci-bot",
-                (0, 1.0, 3.9),
+                (0, 212.0, 214.6),
+                delivery="global",
+                detail="Found by polling CloudTrail in us-east-1: IAM calls do not reach EventBridge here",
             ),
             _run(
                 4,
@@ -275,6 +277,18 @@ def responses() -> dict[str, Any]:
                 (0, 1.3, 3.0),
                 detail="AccessDenied from the responder role",
             ),
+            _run(
+                6,
+                "PT-D05",
+                "high",
+                "disable_access_key",
+                "human",
+                "denied",
+                "user/contractor",
+                (0, 164.0, 167.3),
+                delivery="global",
+                detail="Access key created for another user, found by polling",
+            ),
         ]
     }
 
@@ -286,21 +300,21 @@ def hygiene() -> dict[str, Any]:
             {
                 "type": "nat-gateway",
                 "id": "nat-0a1b2c3d",
-                "region": "us-east-1",
+                "region": "ap-southeast-2",
                 "monthly_cost_usd": 32.4,
                 "note": "left over from the near-miss lab",
             },
             {
                 "type": "ec2-instance",
                 "id": "i-0abc123def4567890",
-                "region": "us-east-1",
+                "region": "ap-southeast-2",
                 "monthly_cost_usd": 7.6,
                 "note": "pt-web, running",
             },
             {
                 "type": "kms-key",
                 "id": "key-0123",
-                "region": "us-east-1",
+                "region": "ap-southeast-2",
                 "monthly_cost_usd": 1.0,
                 "note": "customer-managed key",
             },

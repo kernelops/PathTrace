@@ -1,6 +1,6 @@
 {
   "collected_at": "2026-12-08T15:00:00Z",
-  "region": "us-east-1",
+  "region": "ap-southeast-2",
   "account_hash": "0000000000000000000000000000000000000000000000000000000000000000",
   "services": {
     "iam": {
@@ -187,7 +187,7 @@
                     {
                       "Effect": "Allow",
                       "Action": "dynamodb:GetItem",
-                      "Resource": "arn:aws:dynamodb:us-east-1:111122223333:table/customers"
+                      "Resource": "arn:aws:dynamodb:ap-southeast-2:111122223333:table/customers"
                     }
                   ]
                 }
@@ -225,7 +225,7 @@
                     {
                       "Effect": "Allow",
                       "Action": "secretsmanager:GetSecretValue",
-                      "Resource": "arn:aws:secretsmanager:us-east-1:111122223333:secret:db-creds-AbCdEf"
+                      "Resource": "arn:aws:secretsmanager:ap-southeast-2:111122223333:secret:db-creds-AbCdEf"
                     }
                   ]
                 }
@@ -576,7 +576,7 @@
       "functions": [
         {
           "FunctionName": "orders-fn",
-          "FunctionArn": "arn:aws:lambda:us-east-1:111122223333:function:orders-fn",
+          "FunctionArn": "arn:aws:lambda:ap-southeast-2:111122223333:function:orders-fn",
           "Role": "arn:aws:iam::111122223333:role/pathtrace/orders-fn-role",
           "Tags": [
             {
@@ -587,11 +587,11 @@
         },
         {
           "FunctionName": "url-fn",
-          "FunctionArn": "arn:aws:lambda:us-east-1:111122223333:function:url-fn",
+          "FunctionArn": "arn:aws:lambda:ap-southeast-2:111122223333:function:url-fn",
           "Role": "arn:aws:iam::111122223333:role/pathtrace/url-fn-role",
           "UrlConfigs": [
             {
-              "FunctionUrl": "https://abc.lambda-url.us-east-1.on.aws/",
+              "FunctionUrl": "https://abc.lambda-url.ap-southeast-2.on.aws/",
               "AuthType": "AWS_IAM"
             }
           ],
@@ -607,7 +607,7 @@
     "secrets_ssm": {
       "secrets": [
         {
-          "ARN": "arn:aws:secretsmanager:us-east-1:111122223333:secret:db-creds-AbCdEf",
+          "ARN": "arn:aws:secretsmanager:ap-southeast-2:111122223333:secret:db-creds-AbCdEf",
           "Name": "db-creds",
           "Tags": []
         }
@@ -744,7 +744,7 @@
       "instances": [
         {
           "InstanceId": "i-web",
-          "arn": "arn:aws:ec2:us-east-1:111122223333:instance/i-web",
+          "arn": "arn:aws:ec2:ap-southeast-2:111122223333:instance/i-web",
           "State": {
             "Name": "running"
           },
@@ -793,7 +793,7 @@
       "tables": [
         {
           "TableName": "customers",
-          "TableArn": "arn:aws:dynamodb:us-east-1:111122223333:table/customers",
+          "TableArn": "arn:aws:dynamodb:ap-southeast-2:111122223333:table/customers",
           "Tags": [
             {
               "Key": "data-classification",
@@ -820,7 +820,7 @@
           "Integrations": [
             {
               "IntegrationId": "i1",
-              "IntegrationUri": "arn:aws:apigateway:us-east-1:lambda:path/2015-03-31/functions/arn:aws:lambda:us-east-1:111122223333:function:orders-fn/invocations"
+              "IntegrationUri": "arn:aws:apigateway:ap-southeast-2:lambda:path/2015-03-31/functions/arn:aws:lambda:ap-southeast-2:111122223333:function:orders-fn/invocations"
             }
           ]
         }

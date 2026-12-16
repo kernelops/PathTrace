@@ -1,5 +1,6 @@
 {
-  "version": 1,
+  "version": 2,
+  "global_region": "us-east-1",
   "rules": {
     "PT-D01": {
       "title": "CloudTrail logging stopped, a trail deleted, or its event selectors cut",
@@ -13,6 +14,7 @@
         "aws",
         "offline"
       ],
+      "delivery": "regional",
       "predicate": "cloudtrail_tampered",
       "needs": [],
       "response": {
@@ -54,6 +56,7 @@
         "aws",
         "offline"
       ],
+      "delivery": "regional",
       "predicate": "flow_logs_deleted",
       "needs": [],
       "response": {
@@ -92,6 +95,7 @@
         "aws",
         "offline"
       ],
+      "delivery": "regional",
       "predicate": "sg_world_admin_port",
       "needs": [],
       "response": {
@@ -131,6 +135,7 @@
         "aws",
         "offline"
       ],
+      "delivery": "regional",
       "predicate": "public_access_exposed",
       "needs": [],
       "response": {
@@ -178,32 +183,28 @@
         "aws",
         "offline"
       ],
+      "delivery": "global",
       "predicate": "credentials_for_another_user",
       "needs": [],
       "response": {
         "action": "disable_access_key",
         "mode": "human"
       },
-      "state": "ENABLED",
-      "pattern": {
-        "detail-type": [
-          "AWS API Call via CloudTrail"
-        ],
-        "detail": {
-          "eventSource": [
-            "iam.amazonaws.com"
-          ],
-          "eventName": [
-            "CreateUser",
-            "CreateAccessKey",
-            "CreateLoginProfile"
-          ],
-          "errorCode": [
-            {
-              "exists": false
-            }
-          ]
-        }
+      "poll": {
+        "lookups": [
+          {
+            "AttributeKey": "EventName",
+            "AttributeValue": "CreateUser"
+          },
+          {
+            "AttributeKey": "EventName",
+            "AttributeValue": "CreateAccessKey"
+          },
+          {
+            "AttributeKey": "EventName",
+            "AttributeValue": "CreateLoginProfile"
+          }
+        ]
       }
     },
     "PT-D06": {
@@ -218,35 +219,40 @@
         "aws",
         "offline"
       ],
+      "delivery": "global",
       "predicate": "admin_policy_attached",
       "needs": [],
       "response": {
         "action": "detach_admin_policy",
         "mode": "human"
       },
-      "state": "ENABLED",
-      "pattern": {
-        "detail-type": [
-          "AWS API Call via CloudTrail"
-        ],
-        "detail": {
-          "eventSource": [
-            "iam.amazonaws.com"
-          ],
-          "eventName": [
-            "AttachUserPolicy",
-            "AttachRolePolicy",
-            "AttachGroupPolicy",
-            "PutUserPolicy",
-            "PutRolePolicy",
-            "PutGroupPolicy"
-          ],
-          "errorCode": [
-            {
-              "exists": false
-            }
-          ]
-        }
+      "poll": {
+        "lookups": [
+          {
+            "AttributeKey": "EventName",
+            "AttributeValue": "AttachUserPolicy"
+          },
+          {
+            "AttributeKey": "EventName",
+            "AttributeValue": "AttachRolePolicy"
+          },
+          {
+            "AttributeKey": "EventName",
+            "AttributeValue": "AttachGroupPolicy"
+          },
+          {
+            "AttributeKey": "EventName",
+            "AttributeValue": "PutUserPolicy"
+          },
+          {
+            "AttributeKey": "EventName",
+            "AttributeValue": "PutRolePolicy"
+          },
+          {
+            "AttributeKey": "EventName",
+            "AttributeValue": "PutGroupPolicy"
+          }
+        ]
       }
     },
     "PT-D07": {
@@ -261,30 +267,20 @@
         "aws",
         "offline"
       ],
+      "delivery": "global",
       "predicate": "policy_version_widened",
       "needs": [],
       "response": {
         "action": "revert_policy_version",
         "mode": "human"
       },
-      "state": "ENABLED",
-      "pattern": {
-        "detail-type": [
-          "AWS API Call via CloudTrail"
-        ],
-        "detail": {
-          "eventSource": [
-            "iam.amazonaws.com"
-          ],
-          "eventName": [
-            "CreatePolicyVersion"
-          ],
-          "errorCode": [
-            {
-              "exists": false
-            }
-          ]
-        }
+      "poll": {
+        "lookups": [
+          {
+            "AttributeKey": "EventName",
+            "AttributeValue": "CreatePolicyVersion"
+          }
+        ]
       }
     },
     "PT-D08": {
@@ -299,30 +295,20 @@
         "aws",
         "offline"
       ],
+      "delivery": "global",
       "predicate": "trust_policy_widened",
       "needs": [],
       "response": {
         "action": "restore_trust",
         "mode": "human"
       },
-      "state": "ENABLED",
-      "pattern": {
-        "detail-type": [
-          "AWS API Call via CloudTrail"
-        ],
-        "detail": {
-          "eventSource": [
-            "iam.amazonaws.com"
-          ],
-          "eventName": [
-            "UpdateAssumeRolePolicy"
-          ],
-          "errorCode": [
-            {
-              "exists": false
-            }
-          ]
-        }
+      "poll": {
+        "lookups": [
+          {
+            "AttributeKey": "EventName",
+            "AttributeValue": "UpdateAssumeRolePolicy"
+          }
+        ]
       }
     },
     "PT-D09": {
@@ -337,6 +323,7 @@
         "aws",
         "offline"
       ],
+      "delivery": "both",
       "predicate": "root_or_no_mfa_login",
       "needs": [],
       "response": {
@@ -371,6 +358,9 @@
             }
           }
         ]
+      },
+      "poll": {
+        "lookups": []
       }
     },
     "PT-D10": {
@@ -385,6 +375,7 @@
         "aws",
         "offline"
       ],
+      "delivery": "both",
       "predicate": "otx_listed_address",
       "needs": [
         "otx_pulses"
@@ -405,6 +396,9 @@
             }
           ]
         }
+      },
+      "poll": {
+        "lookups": []
       }
     },
     "PT-D11": {
@@ -419,6 +413,7 @@
         "aws",
         "offline"
       ],
+      "delivery": "both",
       "predicate": "instance_credentials_off_instance",
       "needs": [
         "instance_ips"
@@ -449,6 +444,9 @@
             }
           ]
         }
+      },
+      "poll": {
+        "lookups": []
       }
     },
     "PT-D12": {
@@ -464,6 +462,7 @@
       "runs_in": [
         "offline"
       ],
+      "delivery": "regional",
       "predicate": "recon_call",
       "needs": [
         "broad_readers"
@@ -490,6 +489,7 @@
         "aws",
         "offline"
       ],
+      "delivery": "regional",
       "predicate": "secret_read_by_unusual_principal",
       "needs": [
         "secret_readers"
@@ -545,6 +545,7 @@
         "aws",
         "offline"
       ],
+      "delivery": "regional",
       "predicate": "snapshot_shared_outside",
       "needs": [],
       "response": {
@@ -587,6 +588,7 @@
         "aws",
         "offline"
       ],
+      "delivery": "regional",
       "predicate": "kms_key_disabled_or_deleted",
       "needs": [],
       "response": {
@@ -626,6 +628,7 @@
         "aws",
         "offline"
       ],
+      "delivery": "regional",
       "predicate": "privileged_lambda_change",
       "needs": [
         "privileged_roles",
@@ -675,6 +678,7 @@
         "aws",
         "offline"
       ],
+      "delivery": "regional",
       "predicate": "imdsv1_allowed",
       "needs": [],
       "response": {
@@ -713,6 +717,7 @@
         "aws",
         "offline"
       ],
+      "delivery": "regional",
       "predicate": "config_recorder_stopped",
       "needs": [],
       "response": {
@@ -752,6 +757,7 @@
       "runs_in": [
         "offline"
       ],
+      "delivery": "regional",
       "predicate": "sensitive_object_read",
       "needs": [
         "sensitive_buckets",
@@ -779,6 +785,7 @@
         "aws",
         "offline"
       ],
+      "delivery": "regional",
       "predicate": "unauthenticated_entrypoint",
       "needs": [],
       "response": {

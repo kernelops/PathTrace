@@ -63,6 +63,7 @@ class E1Result:
     unmatched_vuln_paths: list[AttackPath]
     paths_on_clean: int
     paths_on_nearmiss: int
+    not_applicable_checks: list[str] = field(default_factory=list)  # from the key, whatever the scan did
 
     @property
     def path_recall(self) -> float | None:
@@ -77,6 +78,22 @@ class E1Result:
     @property
     def not_assessable(self) -> list[FindingOutcome]:
         return [f for f in self.findings if not f.check_ran]
+
+    @property
+    def checks_applicable(self) -> int:
+        """How many of the scan's checks can apply to this account type (the key says which cannot)."""
+        vuln = self.labs["vuln"]
+        everything = {*vuln.checks_run, *vuln.skipped}
+        return len(everything - set(self.not_applicable_checks))
+
+    @property
+    def checks_run_of_applicable(self) -> int:
+        return len(set(self.labs["vuln"].checks_run) - set(self.not_applicable_checks))
+
+    @property
+    def checks_not_run(self) -> list[str]:
+        """Applicable checks that could not run on the snapshot."""
+        return sorted(set(self.labs["vuln"].skipped) - set(self.not_applicable_checks))
 
     @property
     def false_positive_paths(self) -> int:
@@ -158,6 +175,7 @@ def run_e1(snapshots: Mapping[str, Snapshot], key: AnswerKey, breach: Sequence[s
         unmatched_vuln_paths=[p for p in vuln.paths if p.path_id not in matched_ids],
         paths_on_clean=len(clean.paths) if clean else 0,
         paths_on_nearmiss=len(labs["nearmiss"].paths) if "nearmiss" in labs else 0,
+        not_applicable_checks=list(key.not_applicable_checks),
     )
 
 

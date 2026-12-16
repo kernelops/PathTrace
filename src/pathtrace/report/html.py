@@ -194,6 +194,33 @@ def _path(section: PathSection) -> str:
     return "\n".join(out)
 
 
+DELIVERY_COLUMNS: Columns = [
+    ("events", "Events"),
+    ("runs", "Runs"),
+    ("mttd_median", "MTTD median (s)"),
+    ("mttd_p95", "MTTD p95 (s)"),
+    ("mttr_median", "MTTR median (s)"),
+]
+
+
+def _delivery_rows(by_delivery: dict[str, Any]) -> list[dict[str, Any]]:
+    names = {"regional": "Regional (EventBridge)", "global": "IAM and sign-in (polled)"}
+
+    def number(stats: dict[str, float] | None, key: str) -> Any:
+        return round(stats[key], 1) if stats else "-"
+
+    return [
+        {
+            "events": names[kind],
+            "runs": group["runs"],
+            "mttd_median": number(group["mttd"], "median"),
+            "mttd_p95": number(group["mttd"], "p95"),
+            "mttr_median": number(group["mttr"], "median"),
+        }
+        for kind, group in by_delivery.items()
+    ]
+
+
 def _alerts(a: dict[str, Any]) -> list[str]:
     if not a.get("available"):
         return [f"<p>{e(a.get('reason', 'No events were supplied for this scan.'))}</p>"]
@@ -273,6 +300,12 @@ def render_html(report: Report) -> str:
                 ]
             )
         )
+        if len(r.get("by_delivery", {})) > 1:
+            parts.append(
+                '<p class="small">IAM and sign-in calls are recorded in us-east-1, where this account cannot '
+                "run EventBridge, so they are found by polling and detected later. The two are shown "
+                "separately.</p>" + table(_delivery_rows(r["by_delivery"]), DELIVERY_COLUMNS)
+            )
 
     parts.append(
         "<h2>Limitations</h2><ul>" + "".join(f"<li>{e(n)}</li>" for n in report.limitations) + "</ul>"

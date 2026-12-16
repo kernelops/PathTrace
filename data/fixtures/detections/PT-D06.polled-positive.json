@@ -1,0 +1,11 @@
+{
+  "EventId": "be21b34d-7c4d-5f99-8b21-d4c5d8444472",
+  "EventName": "AttachRolePolicy",
+  "ReadOnly": "false",
+  "AccessKeyId": "ASIA-REDACTED",
+  "EventTime": "2026-12-02T14:07:11Z",
+  "EventSource": "iam.amazonaws.com",
+  "Username": "dev-priya",
+  "Resources": [],
+  "CloudTrailEvent": "{\"awsRegion\": \"us-east-1\", \"eventCategory\": \"Management\", \"eventID\": \"be21b34d-7c4d-5f99-8b21-d4c5d8444472\", \"eventName\": \"AttachRolePolicy\", \"eventSource\": \"iam.amazonaws.com\", \"eventTime\": \"2026-12-02T14:07:11Z\", \"eventType\": \"AwsApiCall\", \"eventVersion\": \"1.10\", \"managementEvent\": true, \"readOnly\": false, \"recipientAccountId\": \"111122223333\", \"requestID\": \"53433699-19e9-5938-a1d8-648664c817ad\", \"requestParameters\": {\"policyArn\": \"arn:aws:iam::aws:policy/AdministratorAccess\", \"roleName\": \"web-role\"}, \"responseElements\": null, \"sourceIPAddress\": \"203.0.113.10\", \"userAgent\": \"aws-cli/2.22.0\", \"userIdentity\": {\"accessKeyId\": \"ASIA-REDACTED\", \"accountId\": \"111122223333\", \"arn\": \"arn:aws:iam::111122223333:user/pathtrace/dev-priya\", \"principalId\": \"AIDADEVPRIYA000000001\", \"type\": \"IAMUser\", \"userName\": \"dev-priya\"}}"
+}

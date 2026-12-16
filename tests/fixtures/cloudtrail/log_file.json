@@ -12,7 +12,7 @@
       "eventTime": "2026-12-02T14:07:11Z",
       "eventSource": "ec2.amazonaws.com",
       "eventName": "AuthorizeSecurityGroupIngress",
-      "awsRegion": "us-east-1",
+      "awsRegion": "ap-southeast-2",
       "sourceIPAddress": "203.0.113.10",
       "userAgent": "console.amazonaws.com",
       "requestParameters": {
@@ -51,7 +51,7 @@
         {
           "accountId": "111122223333",
           "type": "AWS::EC2::SecurityGroup",
-          "ARN": "arn:aws:ec2:us-east-1:111122223333:security-group/sg-0a1b2c3d4e5f60718"
+          "ARN": "arn:aws:ec2:ap-southeast-2:111122223333:security-group/sg-0a1b2c3d4e5f60718"
         }
       ],
       "eventType": "AwsApiCall",
@@ -112,7 +112,7 @@
       "eventTime": "2026-12-02T14:30:00Z",
       "eventSource": "ec2.amazonaws.com",
       "eventName": "RunInstances",
-      "awsRegion": "us-east-1",
+      "awsRegion": "ap-southeast-2",
       "sourceIPAddress": "203.0.113.10",
       "userAgent": "aws-cli/2.22.0 md/awscrt#0.23.4 ua/2.0 os/linux#6.8 md/arch#x86_64",
       "errorCode": "Client.UnauthorizedOperation",

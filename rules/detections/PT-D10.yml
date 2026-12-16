@@ -6,6 +6,7 @@ description: Raises the path score through factor T; it never lowers one. Read-o
 attack: {tactic: initial-access, technique: T1078.004}
 severity: medium
 runs_in: [aws, offline]
+delivery: both
 eventbridge:
   detail:
     sourceIPAddress:

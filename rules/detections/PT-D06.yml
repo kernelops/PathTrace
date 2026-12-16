@@ -4,6 +4,7 @@ title: Administrator-level policy attached to a user or role
 attack: {tactic: privilege-escalation, technique: T1098.003}
 severity: critical
 runs_in: [aws, offline]
+delivery: global
 eventbridge:
   detail-type: [AWS API Call via CloudTrail]
   detail:

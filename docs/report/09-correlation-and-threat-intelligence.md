@@ -51,6 +51,16 @@ source address is listed in 12 pulses in the hand-made OTX fixture and the attac
 `stitch` groups events by the identity behind the session, orders them, and names each step's tactic using the
 compiled rules, so the timeline of an attack can be drawn over the path graph.
 
+## Late and out-of-order events
+
+IAM events reach PathTrace by polling CloudTrail in `us-east-1` (chapter 8a), minutes after regional events and
+after later ones. Correlation does not depend on arrival order: sessions are built from event times, a session's steps
+are sorted, and `correlate_all` and `rescore` give the same result whichever alerts are passed first. Tests add a
+polled IAM call, made by the attacker with the stolen instance credentials, to the P1 story after everything else
+has arrived. It lands between the attacker's other two calls in the right session, its alerts join the same path
+with a `uses-edge` link, and the path is re-scored the same either way. Each `Event` now carries the region it was
+recorded in (`us-east-1` for IAM calls), so a late event can be told from a regional one.
+
 ## Alert prioritisation (metric M13)
 
 The plan asks whether ranking alerts by the score of the path they sit on beats ranking by the severity the

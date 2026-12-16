@@ -314,3 +314,24 @@ def test_writing_the_outputs_makes_the_folders(tmp_path):
     outputs.write_csv(tmp_path / "a" / "b.csv", [{"x": 1, "y": "é"}])
     outputs.write_text(tmp_path / "a" / "c.txt", "hi")
     assert (tmp_path / "a" / "b.csv").read_text(encoding="utf-8").splitlines() == ["x,y", "1,é"]
+
+
+def test_a_target_in_an_old_file_is_refreshed_but_its_result_is_kept(tmp_path):
+    path = tmp_path / "metrics.csv"
+    path.write_text(
+        "id,metric,target,result,status,basis,source,note\n"
+        "M8,Old name,old target,41 s,measured,real lab,N9,kept\n",
+        encoding="utf-8",
+    )
+    metrics.update(path, [])
+    row = {r["id"]: r for r in csv.DictReader(path.open(encoding="utf-8"))}["M8"]
+    assert (
+        row["target"].endswith("regional and IAM events reported separately")
+        and row["metric"] == "MTTD and MTTR"
+    )
+    assert (row["result"], row["status"], row["basis"], row["note"]) == (
+        "41 s",
+        "measured",
+        "real lab",
+        "kept",
+    )

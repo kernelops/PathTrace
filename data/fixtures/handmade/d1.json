@@ -1,6 +1,6 @@
 {
   "collected_at": "2026-12-02T15:00:00Z",
-  "region": "us-east-1",
+  "region": "ap-southeast-2",
   "account_hash": "914747caf78eba790c0a91cc22ff207b9e477fcc953ce9487be3f0ca576dd725",
   "services": {
     "iam": {
@@ -146,7 +146,7 @@
           "SubnetId": "subnet-0a1b2c3d4e5f60002",
           "VpcId": "vpc-0a1b2c3d4e5f60001",
           "CidrBlock": "10.0.1.0/24",
-          "AvailabilityZone": "us-east-1a",
+          "AvailabilityZone": "ap-southeast-2a",
           "MapPublicIpOnLaunch": true,
           "State": "available",
           "Tags": [
@@ -168,7 +168,7 @@
           "SubnetId": "subnet-0a1b2c3d4e5f60003",
           "VpcId": "vpc-0a1b2c3d4e5f60001",
           "CidrBlock": "10.0.2.0/24",
-          "AvailabilityZone": "us-east-1a",
+          "AvailabilityZone": "ap-southeast-2a",
           "MapPublicIpOnLaunch": false,
           "State": "available",
           "Tags": [
@@ -364,7 +364,7 @@
           "Description": "default VPC security group",
           "VpcId": "vpc-0a1b2c3d4e5f60001",
           "OwnerId": "111122223333",
-          "arn": "arn:aws:ec2:us-east-1:111122223333:security-group/sg-0a1b2c3d4e5f60008",
+          "arn": "arn:aws:ec2:ap-southeast-2:111122223333:security-group/sg-0a1b2c3d4e5f60008",
           "IpPermissions": [
             {
               "IpProtocol": "-1",
@@ -399,10 +399,10 @@
       "vpc_endpoints": [
         {
           "VpcEndpointId": "vpce-0a1b2c3d4e5f60009",
-          "arn": "arn:aws:ec2:us-east-1:111122223333:vpc-endpoint/vpce-0a1b2c3d4e5f60009",
+          "arn": "arn:aws:ec2:ap-southeast-2:111122223333:vpc-endpoint/vpce-0a1b2c3d4e5f60009",
           "VpcEndpointType": "Gateway",
           "VpcId": "vpc-0a1b2c3d4e5f60001",
-          "ServiceName": "com.amazonaws.us-east-1.s3",
+          "ServiceName": "com.amazonaws.ap-southeast-2.s3",
           "State": "available",
           "RouteTableIds": [
             "rtb-0a1b2c3d4e5f60005",
@@ -442,7 +442,7 @@
           "Name": "pt-customer-data-suffix",
           "Arn": "arn:aws:s3:::pt-customer-data-suffix",
           "CreationDate": "2026-12-01T08:00:00Z",
-          "Region": "us-east-1",
+          "Region": "ap-southeast-2",
           "Policy": {
             "Version": "2012-10-17",
             "Statement": [

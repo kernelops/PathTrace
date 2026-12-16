@@ -582,7 +582,7 @@ def test_c22_service_and_same_account_principals_are_fine():
 
 def test_c23_topics_are_checked_too():
     topic = {
-        "TopicArn": "arn:aws:sns:us-east-1:111122223333:t",
+        "TopicArn": "arn:aws:sns:ap-southeast-2:111122223333:t",
         "Policy": policy(
             {"Effect": "Allow", "Principal": {"AWS": "*"}, "Action": "sns:Publish", "Resource": "*"}
         ),
@@ -605,7 +605,7 @@ def test_c24_only_sensitive_tables_count():
 def test_c25_reports_unencrypted_storage():
     db = {
         "DBInstanceIdentifier": "db1",
-        "DBInstanceArn": "arn:aws:rds:us-east-1:111122223333:db:db1",
+        "DBInstanceArn": "arn:aws:rds:ap-southeast-2:111122223333:db:db1",
         "PubliclyAccessible": False,
         "StorageEncrypted": False,
     }
@@ -653,3 +653,36 @@ def test_checks_that_need_missing_services_are_reported_as_skipped():
     skipped = {s.check_id for s in scan("p1").skipped}
     assert {"C10", "C11", "C12", "C13", "C14", "C15", "C17", "C19", "C21", "C23", "C24", "C25"} <= skipped
     assert not (skipped & {"C01", "C04", "C08"})
+
+
+# ---------- a project account: no root user, no console users ----------
+
+
+def test_c01_is_skipped_with_the_reason_when_the_account_has_no_root_user():
+    from pathtrace.posture import run_checks
+    from tests.unit.posture_cases import credential_report, iam, snapshot, user
+
+    report = credential_report(user("dev1", access_key_1_active="true"))  # no <root_account> row
+    result = run_checks(snapshot(iam=iam(report=report)), only=["C01"])
+    assert result.findings == [] and "C01" not in result.checks_run
+    assert [(s.check_id, "project account has no root user" in s.reason) for s in result.skipped] == [
+        ("C01", True)
+    ]
+
+
+def test_c02_passes_when_nobody_has_a_console_password_and_says_nothing_more_than_that():
+    from pathtrace.posture import run_checks
+    from tests.unit.posture_cases import credential_report, iam, snapshot, user
+
+    report = credential_report(user("dev1", access_key_1_active="true"))
+    result = run_checks(snapshot(iam=iam(report=report)), only=["C02"])
+    assert result.findings == [] and result.checks_run == ["C02"] and result.skipped == []
+
+
+def test_the_rule_notes_for_c01_c02_and_c12_explain_the_free_plan_account():
+    from pathtrace.posture.engine import load_metadata
+
+    notes = {rule_id: meta.note or "" for rule_id, meta in load_metadata().items()}
+    assert (
+        "no root user" in notes["C01"] and "login profile" in notes["C02"] and "multi-region" in notes["C12"]
+    )

@@ -5,9 +5,9 @@
   "source": "aws.ec2",
   "account": "111122223333",
   "time": "2026-12-02T14:07:11Z",
-  "region": "us-east-1",
+  "region": "ap-southeast-2",
   "resources": [
-    "arn:aws:ec2:us-east-1:111122223333:security-group/sg-0a1b2c3d4e5f60718"
+    "arn:aws:ec2:ap-southeast-2:111122223333:security-group/sg-0a1b2c3d4e5f60718"
   ],
   "detail": {
     "eventVersion": "1.10",
@@ -22,7 +22,7 @@
     "eventTime": "2026-12-02T14:07:11Z",
     "eventSource": "ec2.amazonaws.com",
     "eventName": "AuthorizeSecurityGroupIngress",
-    "awsRegion": "us-east-1",
+    "awsRegion": "ap-southeast-2",
     "sourceIPAddress": "203.0.113.10",
     "userAgent": "console.amazonaws.com",
     "requestParameters": {
@@ -56,7 +56,7 @@
       {
         "accountId": "111122223333",
         "type": "AWS::Resource",
-        "ARN": "arn:aws:ec2:us-east-1:111122223333:security-group/sg-0a1b2c3d4e5f60718"
+        "ARN": "arn:aws:ec2:ap-southeast-2:111122223333:security-group/sg-0a1b2c3d4e5f60718"
       }
     ]
   }

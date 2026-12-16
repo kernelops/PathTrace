@@ -365,3 +365,24 @@ def test_policy_issue_blocks_on_error_and_security_warning_only():
 def test_severity_and_decision_values():
     assert [s.value for s in schemas.Severity] == ["low", "medium", "high", "critical"]
     assert {d.value for d in schemas.Decision} == {"allow", "explicit_deny", "implicit_deny", "conditional"}
+
+
+# ---------- Event.region ----------
+
+
+def test_event_region_is_optional():
+    data = sample("event")
+    assert data["region"] == "ap-southeast-2"
+    del data["region"]
+    assert schemas.Event.model_validate(data).region is None
+
+
+@pytest.mark.parametrize("region", ["us-east-1", "ap-southeast-2", "us-gov-west-1", "eu-central-1"])
+def test_event_region_accepts_aws_region_names(region):
+    assert schemas.Event.model_validate({**sample("event"), "region": region}).region == region
+
+
+@pytest.mark.parametrize("region", ["", "Sydney", "AP-SOUTHEAST-2", "ap-southeast-2\n", "us-east-1 "])
+def test_event_region_rejects_anything_else(region):
+    with pytest.raises(ValidationError):
+        schemas.Event.model_validate({**sample("event"), "region": region})

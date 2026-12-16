@@ -77,7 +77,7 @@ def test_unknown_check_is_an_error(capsys):
 def test_control_characters_in_names_cannot_reach_the_terminal(tmp_path, capsys):
     data = json.loads(pathlib.Path(P1).read_text(encoding="utf-8"))
     sg = data["services"]["ec2_vpc"]["security_groups"][1]
-    sg["arn"] = "arn:aws:ec2:us-east-1:111122223333:security-group/\x1b[31mred"
+    sg["arn"] = "arn:aws:ec2:ap-southeast-2:111122223333:security-group/\x1b[31mred"
     hostile = tmp_path / "hostile.json"
     hostile.write_text(json.dumps(data), encoding="utf-8")
     assert main(["scan", "--from", str(hostile), "--only", "C08"]) == 0

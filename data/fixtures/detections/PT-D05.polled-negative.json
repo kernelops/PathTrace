@@ -1,0 +1,11 @@
+{
+  "EventId": "44f47fac-e317-5eca-98d7-529616f49304",
+  "EventName": "CreateAccessKey",
+  "ReadOnly": "false",
+  "AccessKeyId": "ASIA-REDACTED",
+  "EventTime": "2026-12-02T14:07:11Z",
+  "EventSource": "iam.amazonaws.com",
+  "Username": "dev-priya",
+  "Resources": [],
+  "CloudTrailEvent": "{\"awsRegion\": \"us-east-1\", \"eventCategory\": \"Management\", \"eventID\": \"44f47fac-e317-5eca-98d7-529616f49304\", \"eventName\": \"CreateAccessKey\", \"eventSource\": \"iam.amazonaws.com\", \"eventTime\": \"2026-12-02T14:07:11Z\", \"eventType\": \"AwsApiCall\", \"eventVersion\": \"1.10\", \"managementEvent\": true, \"readOnly\": false, \"recipientAccountId\": \"111122223333\", \"requestID\": \"4fd522c5-90d8-58ac-b328-06d6a04600e6\", \"requestParameters\": null, \"responseElements\": null, \"sourceIPAddress\": \"203.0.113.10\", \"userAgent\": \"aws-cli/2.22.0\", \"userIdentity\": {\"accessKeyId\": \"ASIA-REDACTED\", \"accountId\": \"111122223333\", \"arn\": \"arn:aws:iam::111122223333:user/pathtrace/dev-priya\", \"principalId\": \"AIDADEVPRIYA000000001\", \"type\": \"IAMUser\", \"userName\": \"dev-priya\"}}"
+}

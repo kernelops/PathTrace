@@ -70,6 +70,7 @@ def envelope_from_event(event: Event) -> dict[str, Any]:
         "detail-type": "AWS Console Sign In via CloudTrail" if console else "AWS API Call via CloudTrail",
         "source": "aws." + service.split(".")[0],
         "time": detail["eventTime"],
+        **({"region": event.region} if event.region else {}),
         "resources": list(event.resources),
         "detail": detail,
     }

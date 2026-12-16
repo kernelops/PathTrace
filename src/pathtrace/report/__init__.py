@@ -1,7 +1,8 @@
-"""HTML/PDF report generator (S9) and ASFF export to Security Hub (asff.py, N8).
+"""HTML/PDF report generator (S9).
 
 Phase S9 (Suneesh): `build.py` gathers what a report says, `html.py` and `pdf.py` write it. `write_reports`
-writes one report per scan in whichever formats are asked for. `asff.py` belongs to N8 and is not here yet.
+writes one report per scan in whichever formats are asked for. There is no ASFF export to Security Hub: the
+Free plan does not allow Security Hub (docs/aws-account-notes.md).
 """
 
 from datetime import datetime

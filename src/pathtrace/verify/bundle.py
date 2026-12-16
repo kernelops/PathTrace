@@ -15,7 +15,7 @@ A directory a reviewer can read without running anything:
 
 Raw `evidence` JSON and the `planted` tags are left out of the graphs: the first can hold names and text
 from the account, and the second is the lab's answer key. The agent transcript, the live re-attack log and the
-Reachability Analyzer result are added by later steps (phases S8 and N7) and are listed in the manifest
+Access Analyzer results are added by later steps (phases S8 and N7) and are listed in the manifest
 as `pending`. Graph pictures are not drawn here; the dashboard renders them from the JSON.
 """
 
@@ -30,7 +30,7 @@ from pathtrace.schemas import Edge, EdgeRef, Graph, Path
 from pathtrace.verify import replay as replay_set
 from pathtrace.verify.checks import Run, Verifier
 
-PENDING = ("agent_transcript.json", "reattack.log", "reachability.json")
+PENDING = ("agent_transcript.json", "reattack.log", "access_analyzer.json")
 
 
 def graph_json(graph: Graph) -> dict[str, Any]:

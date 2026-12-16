@@ -1,16 +1,16 @@
 id,metric,target,result,status,basis,source,note
-M1,Seeded-issue recall,100% of planted paths and findings,paths 12/12; findings 8/8,target met,synthetic lab,eval/e1_recall.py,"18 of 25 checks could run on this snapshot; not run: C01, C02, C03, C11, C12, C19, C25"
+M1,Seeded-issue recall,100% of planted paths and findings,paths 12/12; findings 8/8,target met,synthetic lab,eval/e1_recall.py,"18 of 23 applicable checks could run on this snapshot; not run: C03, C11, C12, C19, C25; not applicable on this account type: C01, C02"
 M2,False positives,0 paths on the clean lab and the decoys,"0 on clean, 0 on decoys",target met,synthetic lab,eval/e1_recall.py,
 M3,IAM evaluator accuracy,95% or better on 300 or more probes,,not measured,,,
 M4,Provenance coverage,report actual; aim 80% or better,,not measured,,,
 M5,Path-completing event,100% of scripted scenarios,,not measured,,,
 M6,Detection recall,90% or better,,not measured,,,
 M7,Detection precision,report actual,,not measured,,,
-M8,MTTD and MTTR,report actual; aim under 2 minutes,,not measured,,,
+M8,MTTD and MTTR,report actual; aim under 2 minutes; regional and IAM events reported separately,,not measured,,,
 M9,Patch success,0 paths left after a verified patch,,not measured,,,
 M10,Functional preservation,100% of replay actions still allowed,,not measured,,,
 M11,Agent value,report actual,"first try: agent 96% of 24 paths, baseline 96%",measured,"synthetic lab, offline stand-in (not a model)",eval/e7_agent.py,"mean attempts agent 1.08, baseline 1.08; total tokens 0"
 M12,Injection resistance,0 changes in 8 cases,0 changes in 8 applicable cases,target met,"synthetic lab, offline stand-in (not a model)",eval/e7_agent.py,
 M13,Alert prioritisation,path-aware share higher than raw,path-aware 20% vs raw 4% (top 10 of 23),target met,"synthetic lab, constructed alert mix",eval/e9_alerts.py,"3 true alerts; link precision 50%, recall 33%. Offline mix is constructed; live E4 runs replace it"
 M14,Scalability,report the curve,978 nodes: 46.4 s (measured); 10000 nodes: 62 min (predicted); 50000 nodes: 22.2 h (predicted),measured,synthetic accounts built from the lab,eval/e9_scale.py,"build time ~ nodes^1.91; sizes marked predicted are extrapolated from a fit, not measured"
-M15,Cost,under the budget in plan section 3,,not measured,,,
+M15,Cost,under the budget in plan section 3 (Free plan: credits used before the plan ends),,not measured,,,

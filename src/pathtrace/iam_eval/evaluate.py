@@ -19,6 +19,13 @@ Not modelled, as plan section 9.2 states: service control policies, session poli
 policies, MFA age, time of day, and condition keys outside the supported list. Where one of these could
 change the answer, the decision is CONDITIONAL, never ALLOW.
 
+Organisation policies are different: nothing in a snapshot describes them, so they cannot make a decision
+CONDITIONAL, and an ALLOW here means "the identity and resource policies allow it", not "the organisation
+does". That matters on a project account created from AWS's new sign-up, whose AWS-managed SCPs and resource
+control policy (RCP) cannot be edited and deny some actions outright (login profiles, IAM groups, requests
+from principals outside the organisation to S3, KMS, STS and others; docs/aws-account-notes.md). A path that
+such a policy blocks is still reported. The report lists this as a limitation.
+
 Caller context (where a request comes from) is passed in `ctx`. A key set to None means "known to be
 absent", for example `{"aws:SourceVpce": None}` for a request that does not come through an endpoint.
 """

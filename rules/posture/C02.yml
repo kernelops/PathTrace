@@ -7,3 +7,6 @@ cis_area: 1 Identity and access
 level: core
 cis_ref: '1.10'
 fix_hint: Enable MFA for the user, or remove the console password.
+note: Sign-in with a console password needs an IAM login profile, which AWS denies on a project account created from
+  the new sign-up (docs/aws-account-notes.md). On that account the check can pass only because there are no such
+  users. It is not evidence that MFA is in use, and it needs the credential report, which may not be available.

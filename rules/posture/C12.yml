@@ -7,3 +7,6 @@ cis_area: 3 Logging
 level: core
 cis_ref: 3.1, 3.2
 fix_hint: Use a multi-region trail with log file validation, and make sure it is logging.
+note: A project account on the Free plan may not allow multi-region trails (unconfirmed, docs/aws-account-notes.md).
+  A single-region trail in the account's home region then reports "trail covers one region only" on every scan.
+  Accept that finding for the lab's own trail, with the reason written down, rather than hiding the check.

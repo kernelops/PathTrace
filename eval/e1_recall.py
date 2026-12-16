@@ -65,9 +65,14 @@ def main(argv: list[str] | None = None) -> int:
     print(f"M1 findings: {findings_found} of {ran} planted findings found ({finding_share})")
     for f in result.not_assessable:
         print(f"             not assessable, the check did not run: {f.spec.label()}")
-    total_checks = len(vuln.checks_run) + len(vuln.skipped)
-    not_run = ", ".join(sorted(vuln.skipped)) or "none"
-    print(f"             checks run {len(vuln.checks_run)} of {total_checks}; did not run: {not_run}")
+    not_run = ", ".join(result.checks_not_run) or "none"
+    print(
+        f"             checks run {result.checks_run_of_applicable} of "
+        f"{result.checks_applicable} applicable; "
+        f"did not run: {not_run}"
+    )
+    if result.not_applicable_checks:
+        print(f"             not applicable on this account type: {', '.join(result.not_applicable_checks)}")
     print(f"M2:          {result.paths_on_clean} paths on clean, {result.paths_on_nearmiss} on the decoys")
     wrong = [o.label for o in result.paths if o.cut_ok is False]
     checked = sum(o.cut_ok is True for o in result.paths)
@@ -82,7 +87,8 @@ def main(argv: list[str] | None = None) -> int:
     if str(args.metrics).lower() != "none":
         m1_ok = result.path_recall == 1.0 and result.finding_recall in (1.0, None)
         m2_ok = result.false_positive_paths == 0
-        skipped = ", ".join(sorted(vuln.skipped))
+        skipped = ", ".join(result.checks_not_run)
+        not_applicable = ", ".join(result.not_applicable_checks)
         metrics.update(
             args.metrics,
             [
@@ -92,8 +98,9 @@ def main(argv: list[str] | None = None) -> int:
                     "target met" if m1_ok else "target missed",
                     args.basis,
                     "eval/e1_recall.py",
-                    f"{len(vuln.checks_run)} of 25 checks could run on this snapshot; "
-                    f"not run: {skipped or 'none'}",
+                    f"{result.checks_run_of_applicable} of {result.checks_applicable} applicable checks "
+                    f"could run on this snapshot; not run: {skipped or 'none'}"
+                    + (f"; not applicable on this account type: {not_applicable}" if not_applicable else ""),
                 ),
                 metrics.MetricRow(
                     "M2",

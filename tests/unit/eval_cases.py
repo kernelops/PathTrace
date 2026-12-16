@@ -48,6 +48,8 @@ VULN_FINDINGS = [
 # The builder's baseline, present on the clean lab as well: admin roles that are bounded, buckets without
 # default encryption, an open network ACL on the public subnet, a table without point-in-time recovery.
 CLEAN_FINDINGS = ["C04", "C07", "C20", "C24"]
+# Checks that cannot apply to a Free-plan project account: no root user (C01) and no console users (C02).
+NOT_APPLICABLE = ["C01", "C02"]
 
 
 def key() -> dict:
@@ -67,6 +69,7 @@ def key() -> dict:
         "decoys": sorted(ALL_DECOYS),
         "assumed_breach": [*VULN_BREACH, *DECOY_BREACH],
         "findings": {"vuln": VULN_FINDINGS, "clean": CLEAN_FINDINGS},
+        "not_applicable_checks": NOT_APPLICABLE,
     }
 
 

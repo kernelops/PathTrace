@@ -210,15 +210,26 @@ def test_fake_otx_cache_expires_entries():
 
 def test_fake_aws_checks_returns_configured_answers_and_records_calls():
     issue = PolicyIssue(finding_type="SECURITY_WARNING", code="PASS_ROLE_WITH_STAR_IN_RESOURCE", message="m")
-    fake = FakeAwsChecks(issues=[issue], simulate_result=Decision.ALLOW, path_found=True)
+    fake = FakeAwsChecks(issues=[issue], simulate_result=Decision.ALLOW)
     assert fake.validate_policy({"Version": "2012-10-17"}, "identity") == [issue]
     assert fake.simulate([{}], "iam:PassRole", "*") is Decision.ALLOW
-    assert fake.reachability("igw-1", "i-1", 22) is True
-    assert fake.calls == ["validate_policy", "simulate", "reachability"]
+    assert fake.calls == ["validate_policy", "simulate"]
     quiet = FakeAwsChecks()
     assert quiet.validate_policy({}, "resource") == []
     assert quiet.simulate([], "s3:GetObject", "*") is Decision.IMPLICIT_DENY
-    assert quiet.reachability("igw-1", "i-1", 22) is False
+
+
+def test_fake_aws_checks_answers_the_access_analyzer_check_apis():
+    quiet = FakeAwsChecks()
+    assert quiet.check_no_new_access({"Version": "2012-10-17"}, {"Version": "2012-10-17"}, "identity") is True
+    assert quiet.check_access_not_granted({}, ["iam:PassRole"], "identity") is True
+    strict = FakeAwsChecks(no_new_access=False, access_not_granted=False)
+    assert strict.check_no_new_access({}, {}, "resource") is False
+    assert strict.check_access_not_granted({}, ["s3:GetObject"], "resource") is False
+    assert strict.calls == ["check_no_new_access", "check_access_not_granted"]
+    scoped = FakeAwsChecks()
+    scoped.check_access_not_granted({}, ["iam:PassRole"], "identity", ["arn:aws:iam::1:role/r"])
+    assert scoped.asked == [(("iam:PassRole",), ("arn:aws:iam::1:role/r",))]
 
 
 def test_fake_executor_applies_and_undoes_once():

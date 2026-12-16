@@ -1,0 +1,11 @@
+{
+  "EventId": "c08303c0-7bfe-5d8e-aff4-113a4b4f01b0",
+  "EventName": "ConsoleLogin",
+  "ReadOnly": "false",
+  "AccessKeyId": "ASIA-REDACTED",
+  "EventTime": "2026-12-02T14:07:11Z",
+  "EventSource": "signin.amazonaws.com",
+  "Username": "dev-priya",
+  "Resources": [],
+  "CloudTrailEvent": "{\"additionalEventData\": {\"MFAUsed\": \"Yes\"}, \"awsRegion\": \"us-east-1\", \"eventCategory\": \"Management\", \"eventID\": \"c08303c0-7bfe-5d8e-aff4-113a4b4f01b0\", \"eventName\": \"ConsoleLogin\", \"eventSource\": \"signin.amazonaws.com\", \"eventTime\": \"2026-12-02T14:07:11Z\", \"eventType\": \"AwsApiCall\", \"eventVersion\": \"1.10\", \"managementEvent\": true, \"readOnly\": false, \"recipientAccountId\": \"111122223333\", \"requestID\": \"503f7ded-b131-5e53-af37-a253396646e0\", \"requestParameters\": null, \"responseElements\": {\"ConsoleLogin\": \"Success\"}, \"sourceIPAddress\": \"203.0.113.10\", \"userAgent\": \"Mozilla/5.0\", \"userIdentity\": {\"accessKeyId\": \"ASIA-REDACTED\", \"accountId\": \"111122223333\", \"arn\": \"arn:aws:iam::111122223333:user/pathtrace/dev-priya\", \"principalId\": \"AIDADEVPRIYA000000001\", \"type\": \"IAMUser\", \"userName\": \"dev-priya\"}}"
+}

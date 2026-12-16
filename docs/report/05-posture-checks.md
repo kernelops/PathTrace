@@ -22,9 +22,19 @@ and RDS exposure.
 **A check never passes because it could not look.** If a service or key a check needs is missing from the
 snapshot, or is marked `{"not_collected": ...}`, the check is skipped and the scan lists it with the reason.
 When two scans are compared, a finding whose check was skipped is reported as `not_assessed`, never as
-fixed. This matters for the evaluation: on the synthetic lab 7 of the 25 checks cannot run (C01, C02, C03,
-C11, C12, C19, C25) because the snapshot has no credential report, flow logs, trails, Config recorders or RDS
-data. Reporting "18 of 25 checks ran" is the honest form of the result.
+fixed. This matters for the evaluation, in two ways. On the synthetic lab 5 checks cannot run (C03, C11, C12,
+C19, C25) because the snapshot has no credential report, flow logs, trails, Config recorders or RDS data.
+And two checks, C01 and C02, cannot apply to the project's AWS account at all (next paragraph). Reporting
+"18 of 23 applicable checks ran" is the honest form of the result.
+
+**The account type changes what applies.** The project runs on a Free-plan project account created from AWS's
+new sign-up (`docs/aws-account-notes.md`). It has no root user, so C01 (root keys and MFA) has nothing to look at
+and is skipped with that reason. AWS denies console passwords (login profiles), so C02 (console user without
+MFA) can pass only because no such user can exist, and it says nothing about MFA being in use. The answer key
+lists both under `not_applicable_checks`, so M1 states how many checks apply. C12 may report a single-region
+trail on the lab's own trail, because multi-region trails may be blocked on the Free plan (unconfirmed), and the
+finding is accepted with the reason written down. An older IAM user (`dev1`) with EC2 full access will appear as a
+finding. The rule files for C01, C02 and C12 carry these notes.
 
 **One finding per resource and check.** A second hit on the same resource is merged into the first as an
 `occurrence`, so a finding is a stable key `(check_id, resource_arn)` across scans.
@@ -49,8 +59,9 @@ lab produced only the builder's four baseline findings (C04, C07, C20, C24).
 
 ## Limits
 
-* Only 18 of 25 checks have been exercised on a full-account snapshot. The other seven need data that the
-  synthetic lab does not contain, and they run for the first time on the real lab's snapshots.
+* Only 18 of the 23 applicable checks have been exercised on a full-account snapshot. The other five need data that
+  the synthetic lab does not contain, and they run for the first time on the real lab's snapshots. C01 and C02 will
+  never run meaningfully on this account.
 * The answer key for findings is derived from what each planted flag changes in the builder, then compared with
   the checks' output. It is not an independent test oracle. The real lab's `labs/answer_key.yaml` (N2.5) is the
   stronger one, and E1 accepts it with `--key`.

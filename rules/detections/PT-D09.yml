@@ -1,9 +1,13 @@
 # Root user activity, or console sign-in without MFA
 id: PT-D09
 title: Root user activity, or console sign-in without MFA
+description: Needs a root user or an IAM user with a console password. A project account from the new sign-up has
+  neither (docs/aws-account-notes.md), so on that account the rule cannot fire live. It is kept, with its samples,
+  for accounts that have them. Console sign-ins are recorded in us-east-1, so the rule is also fed by polling.
 attack: {tactic: initial-access, technique: T1078.004}
 severity: critical
 runs_in: [aws, offline]
+delivery: both
 read_only_events: true
 eventbridge:
   $or:

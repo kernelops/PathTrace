@@ -62,11 +62,12 @@ V4 uses it.
 | V3 | every replay tuple that was allowed is still allowed |
 | V4 | every operation names a resource on the path or one of its direct policies |
 | V5 | `AwsChecks.validate_policy` finds no `ERROR` or `SECURITY_WARNING` in any document the patch wrote |
-| V6 | the simulator no longer allows the attack (IAM), and Reachability Analyzer finds no route (network, live lab only) |
+| V6 | for the documents the patch wrote: `CheckNoNewAccess` finds no new access, and the simulator and `CheckAccessNotGranted` agree the access the path needs is gone. A network fix has no AWS check (see below) |
 
 `Verdict.passed` needs V0 to V4 to pass. **V5 and V6 need AWS**, so offline they are `skipped`, never `pass`;
-`Verdict.complete` says whether anything was skipped. V6 for a network operation runs only with `live=True`, after
-the patch is applied to the lab. Every verdict carries the **replay-set size** and how many of its tuples were
+`Verdict.complete` says whether anything was skipped. **A network fix (`sg.revoke_ingress`) never completes V6**:
+Reachability Analyzer is not available on the Free plan (`docs/aws-account-notes.md`), so AWS has no second opinion
+on it, and the V6 reason says that the live re-attack (experiment E6) is the evidence. Every verdict carries the **replay-set size** and how many of its tuples were
 allowed before the patch, because a small set makes V3 weak. With no usable replay set V3 is `skipped` and the
 patch does not pass. `Verdict.feedback` is the text for a generator's next try; it quotes names from the account, so
 it is typed `Untrusted`.
@@ -108,7 +109,7 @@ Keep any list honest: an entry for an action that is really an attack makes the 
 `verify.bundle.write_bundle(out, verifier, run)` writes `<out>/<patch_id>/`: `patch.json`, `verdict.json`,
 `diff.json`, `graph_before.json`, `graph_after.json`, `paths_before.json`, `paths_after.json`, `replay.json` and
 `manifest.json` (SHA-256 of each). Raw evidence JSON and the `planted` tags are left out of the graphs. The agent
-transcript, the live re-attack log and the Reachability Analyzer result are listed in the manifest as `pending`
+transcript, the live re-attack log and the Access Analyzer results are listed in the manifest as `pending`
 for S8 and N7 to add. Graph pictures are not drawn here.
 
 ## For Nishant: what N7 needs
@@ -127,10 +128,17 @@ for S8 and N7 to add. Graph pictures are not drawn here.
     everything else was removed.
   * Editing a managed policy changes it for everyone it is attached to. The verifier warns when others hold it.
 * **V5 and V6 need `AwsChecks` (N7.x).** `validate_policy(doc, kind)` gets every document an operation wrote
-  (`identity` for IAM policies, `resource` for trust, bucket and key policies). `simulate(policies, action,
-  resource)` gets the patched policy alone and the actions that the path's escalation or read edge needs, and the
-  verifier asks that *at least one* needed action is no longer allowed. `reachability(source, destination, port)`
-  is called as `("igw", instance, port)` for `sg.revoke_ingress`, with `live=True`, after apply.
+  (`identity` for IAM policies, `resource` for trust, bucket and key policies). For V6:
+  * `check_no_new_access(old, new, kind)` (Access Analyzer `CheckNoNewAccess`) gets each document the patch wrote
+    and the same document before, for every operation that edits one. Return True for PASS.
+  * `simulate(policies, action, resource)` gets the patched policy alone and each (action, resource) the path's
+    escalation or read edge needs; the verifier asks that *at least one* needed access is no longer allowed.
+  * `check_access_not_granted(doc, [action], kind, [resource])` (Access Analyzer `CheckAccessNotGranted`) is asked
+    the same, one needed access at a time. Return True for PASS (not granted). One action at a time, because an
+    escalation needs all its permissions, so removing one breaks it.
+  * There is no network check. `reachability()` was removed from the interface. `ec2` fixes are evidenced by the
+    live re-attack, which N7 writes into the bundle as `reattack.log`; the Access Analyzer answers go in
+    `access_analyzer.json`.
 
 ## Not done here
 

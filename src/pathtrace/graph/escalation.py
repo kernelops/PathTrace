@@ -23,6 +23,10 @@ from pathtrace.graph.judge import NO, Answer, combine
 from pathtrace.graph.world import Principal, World
 
 ADMIN_PREFIX = "admin:"
+# AWS denies these on a project account created from the new sign-up (docs/aws-account-notes.md), whatever the
+# identity policy says. The evaluator does not model organisation policies, so the edge is still derived and
+# its evidence says that AWS blocks it there.
+BLOCKED_ON_PROJECT_ACCOUNTS = frozenset({"iam:CreateLoginProfile", "iam:UpdateLoginProfile"})
 
 
 @dataclass
@@ -198,15 +202,16 @@ def e6_take_over_user(world: World, actor: Principal) -> list[Derived]:
         ]
         usable = [(a, ans) for a, ans in answers if ans.possible]
         if usable:
-            found.append(
-                Derived(
-                    actor.node,
-                    user.node,
-                    "E6",
-                    usable[0][1],
-                    {"permissions": [_perm(a, user.arn, ans) for a, ans in usable]},
+            evidence: dict[str, Any] = {"permissions": [_perm(a, user.arn, ans) for a, ans in usable]}
+            blocked = [a for a, _ in usable if a in BLOCKED_ON_PROJECT_ACCOUNTS]
+            if blocked:
+                evidence["blocked_on_project_accounts"] = blocked
+            if len(blocked) == len(usable):
+                evidence["note"] = (
+                    "AWS denies login profiles on a project account created from the new sign-up, so this "
+                    "takeover only works on an account that allows them"
                 )
-            )
+            found.append(Derived(actor.node, user.node, "E6", usable[0][1], evidence))
     return found
 
 

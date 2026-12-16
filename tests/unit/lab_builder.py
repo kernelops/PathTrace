@@ -332,7 +332,7 @@ def lab(planted: frozenset[str] | set[str], decoys: frozenset[str] | set[str]) -
             "Role": lab_arn("role", "url-fn-role"),
             "UrlConfigs": [
                 {
-                    "FunctionUrl": "https://abc.lambda-url.us-east-1.on.aws/",
+                    "FunctionUrl": "https://abc.lambda-url.ap-southeast-2.on.aws/",
                     "AuthType": "NONE" if p("P4") else "AWS_IAM",
                 }
             ],

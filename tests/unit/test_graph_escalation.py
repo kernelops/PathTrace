@@ -312,3 +312,73 @@ def test_an_unresolved_condition_makes_the_escalation_conditional_not_definite()
 
 def test_a_policy_arn_helper_matches_the_lab_account():
     assert arn_policy("x") == f"arn:aws:iam::{ACCOUNT}:policy/x"
+
+
+# ---------- E6 on a project account: login profiles are denied by AWS ----------
+
+
+def e6_edge(g):
+    return next(e for e in g.edges if e.type == "can-become" and e.key == "E6")
+
+
+def test_e6_through_login_profiles_only_is_kept_but_marked_as_blocked_by_aws():
+    g = graph_of(
+        users=[user("actor", inline={"p": doc(allow("iam:CreateLoginProfile", "*"))}), user("victim")]
+    )
+    edge = e6_edge(g)
+    assert becomes(g, "E6") == {("user:actor", "user:victim")}  # still derived: org policies are not modelled
+    assert edge.evidence["blocked_on_project_accounts"] == ["iam:CreateLoginProfile"]
+    assert "project account" in edge.evidence["note"]
+
+
+def test_e6_through_an_access_key_is_not_marked():
+    g = graph_of(users=[user("actor", inline={"p": doc(allow("iam:CreateAccessKey", "*"))}), user("victim")])
+    assert "blocked_on_project_accounts" not in e6_edge(g).evidence and "note" not in e6_edge(g).evidence
+
+
+def test_e6_with_both_lists_the_blocked_action_but_has_no_note_because_the_access_key_still_works():
+    inline = {"p": doc(allow(["iam:CreateAccessKey", "iam:UpdateLoginProfile"], "*"))}
+    g = graph_of(users=[user("actor", inline=inline), user("victim")])
+    edge = e6_edge(g)
+    assert edge.evidence["blocked_on_project_accounts"] == ["iam:UpdateLoginProfile"]
+    assert "note" not in edge.evidence
+    assert [p["action"] for p in edge.evidence["permissions"]] == [
+        "iam:CreateAccessKey",
+        "iam:UpdateLoginProfile",
+    ]
+
+
+# ---------- groups cannot be created on this account, so the graph is tested with them here ----------
+
+
+def test_a_user_gets_access_through_a_group_policy_and_the_path_is_found():
+    from tests.unit.iam_helpers import group
+
+    services = account(
+        users=[user("grp-user", groups=["readers"])],
+        groups=[group("readers", inline={"r": doc(allow("s3:GetObject", "arn:aws:s3:::data/*"))})],
+        buckets=[{"Name": "data", "Arn": "arn:aws:s3:::data", "TagSet": DATA_TAGS}],
+    )
+    services["ec2_vpc"] = {"instances": [], "security_groups": []}
+    snapshot = Snapshot(
+        collected_at="2026-12-02T15:00:00Z", region=REGION, account_hash="0" * 64, services=services
+    )
+    graph, warnings = build_graph(snapshot, Judge(IamEvaluator(snapshot)), ("grp-user",))
+    reads = {(e.src, e.dst) for e in graph.edges if e.type == "can-access"}
+    assert ("user:grp-user", "s3:data") in reads and warnings == []
+
+
+def test_a_group_deny_stops_the_path_for_its_members():
+    from tests.unit.iam_helpers import group
+
+    services = account(
+        users=[user("grp-user", inline={"p": doc(allow("s3:*", "*"))}, groups=["blocked"])],
+        groups=[group("blocked", inline={"d": doc(deny("s3:GetObject", "arn:aws:s3:::data/*"))})],
+        buckets=[{"Name": "data", "Arn": "arn:aws:s3:::data", "TagSet": DATA_TAGS}],
+    )
+    services["ec2_vpc"] = {"instances": [], "security_groups": []}
+    snapshot = Snapshot(
+        collected_at="2026-12-02T15:00:00Z", region=REGION, account_hash="0" * 64, services=services
+    )
+    graph, _ = build_graph(snapshot, Judge(IamEvaluator(snapshot)), ("grp-user",))
+    assert ("user:grp-user", "s3:data") not in {(e.src, e.dst) for e in graph.edges if e.type == "can-access"}

@@ -22,7 +22,7 @@ DATA = "pt-customer-data-suffix"
 def make_snapshot(planted=ALL_PATHS, decoys=frozenset()) -> Snapshot:
     return Snapshot(
         collected_at=datetime(2026, 12, 2, tzinfo=UTC),
-        region="us-east-1",
+        region="ap-southeast-2",
         account_hash="0" * 64,
         services=lab(planted, decoys),
     )

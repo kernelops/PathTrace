@@ -47,6 +47,17 @@ CONDITIONAL and `explain().unresolved` says which:
 
 Assumed unless `ctx` says otherwise: `aws:SecureTransport` is true and `aws:ViaAWSService` is false.
 
+## Organisation policies are not modelled
+
+Service control policies and resource control policies (RCPs) are not in a snapshot, so the evaluator does not apply
+them, and they never make a decision CONDITIONAL. An `ALLOW` means the identity and resource policies allow it. On a
+project account created from AWS's new sign-up the managed SCPs and the RCP cannot be edited and deny some actions
+outright: `iam:*LoginProfile*`, IAM groups, identity providers and account aliases, and requests from principals
+outside the organisation to S3, KMS, SQS, STS, Secrets Manager, DynamoDB and a few more (`docs/aws-account-notes.md`).
+Effects on this project: path P12 (a role anyone can assume) is found but cannot be used from outside the
+organisation, and escalation E6 through `CreateLoginProfile` is found but blocked. The policy simulator ignores
+organisation policies too, so the M3 comparison is not affected.
+
 ## The M3 cross-check with the AWS policy simulator
 
 ```bash

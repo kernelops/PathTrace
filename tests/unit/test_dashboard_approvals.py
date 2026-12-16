@@ -36,6 +36,12 @@ def verify(patch):
 
 
 def gate(**kw) -> Approvals:
+    """A gate whose executor wants an MFA code (the six-digit tests below use it)."""
+    return Approvals(demo_bundle(mfa_required=True), verify, **kw)
+
+
+def id_gate(**kw) -> Approvals:
+    """A gate whose executor wants the patch id typed, as on this project's account."""
     return Approvals(demo_bundle(), verify, **kw)
 
 
@@ -59,6 +65,9 @@ def test_the_environment_variable_names_the_executor():
         and isinstance(bundle.executor, DemoExecutor)
         and isinstance(bundle.executor, Executor)
     )
+    assert bundle.mfa_required is False
+    with_mfa = load_executor("demo-mfa")
+    assert with_mfa is not None and with_mfa.mfa_required is True
     for bad in ("nonsense", "pkg:", ":name"):
         with pytest.raises(ValueError):
             load_executor(bad)
@@ -77,6 +86,7 @@ def test_a_module_can_supply_its_own_bundle(monkeypatch):
     monkeypatch.setitem(sys.modules, "fake_n7", module)
     bundle = load_executor("fake_n7:build")
     assert bundle is not None and bundle.label == "n7"
+    assert bundle.mfa_required is True  # a real executor asks for a code unless it says otherwise
 
 
 # ---------- approving ----------
@@ -142,7 +152,7 @@ def test_a_run_cannot_be_approved_twice():
 
 
 def test_without_a_verifier_hook_the_gate_still_checks_the_patch_is_valid():
-    approvals = Approvals(demo_bundle())
+    approvals = Approvals(demo_bundle(mfa_required=True))
     assert approvals.approve(WAITING, "123456").patch_id == "pt-86003668-01"
 
 
@@ -181,3 +191,60 @@ def test_a_run_approved_in_this_session_can_be_undone():
     approvals.approve(WAITING, "123456")
     approvals.undo(WAITING, "654321")
     assert approvals.bundle.executor.undone == ["pt-86003668-01"]  # type: ignore[union-attr]
+
+
+# ---------- confirming by typing the patch id (no MFA device on this account) ----------
+
+PATCH_ID = "pt-86003668-01"
+
+
+def test_without_mfa_the_person_confirms_by_typing_the_patch_id():
+    approvals = id_gate()
+    assert not approvals.mfa_required
+    record = approvals.approve(WAITING, PATCH_ID)
+    assert record.patch_id == PATCH_ID and approvals.status["run-2"] == "approved"
+    assert approvals.bundle.executor.applied == [PATCH_ID]  # type: ignore[union-attr]
+
+
+def test_the_patch_id_may_have_spaces_around_it_but_nothing_else_is_accepted():
+    approvals = id_gate()
+    for wrong in ("", "123456", "pt-86003668-02", "PT-86003668-01", "yes", "pt-86003668-01 extra"):
+        with pytest.raises(ApprovalError, match="type the patch id pt-86003668-01"):
+            approvals.approve(WAITING, wrong)
+    assert approvals.bundle.executor.applied == [] and not approvals.status  # type: ignore[union-attr]
+    assert approvals.approve(WAITING, f"  {PATCH_ID}\n").patch_id == PATCH_ID
+
+
+def test_a_six_digit_code_is_not_what_an_executor_without_mfa_wants():
+    with pytest.raises(ApprovalError, match="type the patch id"):
+        id_gate().approve(WAITING, "123456")
+
+
+def test_the_verifier_still_runs_before_the_confirmation_is_looked_at():
+    other = copy.deepcopy(WAITING.patch)
+    other["target_path"] = "path-00000000"  # type: ignore[index]
+    with pytest.raises(ApprovalError, match="cannot check"):
+        id_gate().approve(WAITING.model_copy(update={"patch": other}), PATCH_ID)
+
+
+def test_undo_without_mfa_needs_the_id_of_the_patch_being_undone():
+    approvals = id_gate()
+    with pytest.raises(ApprovalError, match="type the patch id pt-auto-4"):
+        approvals.undo(UNDOABLE, PATCH_ID)  # the id of another patch is not the one being undone
+    assert approvals.bundle.executor.undone == []  # type: ignore[union-attr]
+    approvals.undo(UNDOABLE, "pt-auto-4")
+    assert approvals.bundle.executor.undone == ["pt-auto-4"]  # type: ignore[union-attr]
+
+
+def test_a_run_approved_in_the_session_is_undone_with_its_own_patch_id():
+    approvals = id_gate()
+    approvals.approve(WAITING, PATCH_ID)
+    approvals.undo(WAITING, PATCH_ID)
+    assert approvals.bundle.executor.undone == [PATCH_ID]  # type: ignore[union-attr]
+
+
+def test_the_prompt_says_what_the_person_must_do():
+    assert id_gate().confirmation_prompt(PATCH_ID) == f"Type {PATCH_ID} to confirm"
+    assert gate().confirmation_prompt(PATCH_ID) == f"MFA code to apply {PATCH_ID}"
+    assert gate().confirmation_prompt("pt-auto-4", "undo") == "MFA code to undo pt-auto-4"
+    assert not Approvals(None).mfa_required and Approvals(None).bundle is None

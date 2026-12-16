@@ -470,7 +470,15 @@ def _stats(values: Sequence[float]) -> dict[str, float] | None:
 def response(ws: Workspace) -> dict[str, Any]:
     file = ws.responses()
     if file is None:
-        return {"available": False, "runs": [], "queue": [], "mttd": None, "mttr": None, "slowest_step": None}
+        return {
+            "available": False,
+            "runs": [],
+            "queue": [],
+            "mttd": None,
+            "mttr": None,
+            "by_delivery": {},
+            "slowest_step": None,
+        }
     runs = file.runs
     steps: dict[str, list[float]] = {}
     for run in runs:
@@ -488,10 +496,12 @@ def response(ws: Workspace) -> dict[str, Any]:
                 "action": r.action,
                 "mode": r.mode,
                 "status": r.status,
+                "delivery": r.delivery,
                 "time": r.t0.isoformat(),
                 "mttd_s": r.mttd,
                 "mttr_s": r.mttr,
                 "undo_available": r.undo is not None and r.status in ("done", "approved"),
+                "undo_patch_id": str(r.undo.get("patch_id", "")) if r.undo else "",
                 "detail": str(r.detail),
             }
             for r in sorted(runs, key=lambda r: r.t0, reverse=True)
@@ -503,14 +513,25 @@ def response(ws: Workspace) -> dict[str, Any]:
                 "severity": r.severity,
                 "action": r.action,
                 "resource": str(r.resource),
+                "delivery": r.delivery,
                 "time": r.t0.isoformat(),
                 "patch": r.patch,
+                "patch_id": str(r.patch.get("patch_id", "")) if r.patch else "",
             }
             for r in runs
             if r.status == "awaiting_approval"
         ],
         "mttd": _stats([r.mttd for r in runs if r.mttd is not None]),
         "mttr": _stats([r.mttr for r in runs if r.mttr is not None]),
+        "by_delivery": {
+            kind: {
+                "runs": len(group),
+                "mttd": _stats([r.mttd for r in group if r.mttd is not None]),
+                "mttr": _stats([r.mttr for r in group if r.mttr is not None]),
+            }
+            for kind in ("regional", "global")
+            if (group := [r for r in runs if r.delivery == kind])
+        },
         "slowest_step": {"step": slowest[0], "median_s": statistics.median(slowest[1])} if slowest else None,
         "counts": dict(Counter(r.status for r in runs)),
     }

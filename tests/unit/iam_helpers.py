@@ -6,7 +6,7 @@ from pathtrace.iam_eval import IamEvaluator
 
 ACCOUNT = "111122223333"
 OTHER = "999988887777"
-REGION = "us-east-1"
+REGION = "ap-southeast-2"
 
 
 def arn_user(name: str, path: str = "/") -> str:

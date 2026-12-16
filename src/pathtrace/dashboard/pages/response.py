@@ -6,9 +6,21 @@ from typing import Any
 from pathtrace.dashboard import views
 from pathtrace.dashboard.approvals import ApprovalError
 
+DELIVERY_LABEL = {
+    "regional": "Regional events (EventBridge)",
+    "global": "IAM and sign-in events (polled from us-east-1)",
+}
+
 
 def _seconds(stats: dict[str, float] | None, key: str) -> str:
     return f"{stats[key]:.1f} s" if stats else "-"
+
+
+def _confirmation(st: Any, ctx: Any, label: str, key: str) -> str:
+    """The box where a person confirms: a hidden MFA code, or the patch id typed out."""
+    if ctx.approvals.mfa_required:
+        return str(st.text_input(label, type="password", max_chars=6, key=key))
+    return str(st.text_input(label, max_chars=64, key=key))
 
 
 def render(st: Any, ctx: Any) -> None:
@@ -26,6 +38,26 @@ def render(st: Any, ctx: Any) -> None:
         st.text(
             f"Slowest step: {data['slowest_step']['step']} (median {data['slowest_step']['median_s']:.1f} s)"
         )
+    if data["by_delivery"]:
+        st.caption(
+            "IAM, global STS and console sign-in calls are recorded in us-east-1, where this account "
+            "cannot run EventBridge, so they are found by polling CloudTrail and are detected later. "
+            "The two are reported separately."
+        )
+        st.dataframe(
+            [
+                {
+                    "events": DELIVERY_LABEL[kind],
+                    "runs": group["runs"],
+                    "MTTD median (s)": round(group["mttd"]["median"], 1) if group["mttd"] else None,
+                    "MTTD p95 (s)": round(group["mttd"]["p95"], 1) if group["mttd"] else None,
+                    "MTTR median (s)": round(group["mttr"]["median"], 1) if group["mttr"] else None,
+                    "MTTR p95 (s)": round(group["mttr"]["p95"], 1) if group["mttr"] else None,
+                }
+                for kind, group in data["by_delivery"].items()
+            ],
+            hide_index=True,
+        )
     st.subheader("Runs")
     status = {**{r["run_id"]: r["status"] for r in data["runs"]}, **ctx.approvals.status}
     st.dataframe([{**r, "status": status[r["run_id"]]} for r in data["runs"]], hide_index=True)
@@ -40,7 +72,13 @@ def render(st: Any, ctx: Any) -> None:
     for item in waiting:
         with st.expander(f"{item['run_id']}  {item['rule_id']}  {item['action']}  {item['resource']}"):
             st.code(json.dumps(item["patch"], indent=2), language="json")
-            code = st.text_input("MFA code", type="password", max_chars=6, key=f"mfa-{item['run_id']}")
+            st.text(f"Patch id: {item['patch_id']}")
+            code = _confirmation(
+                st,
+                ctx,
+                ctx.approvals.confirmation_prompt(item["patch_id"]),
+                f"confirm-{item['run_id']}",
+            )
             approve, deny = st.columns(2)
             if approve.button("Approve", key=f"approve-{item['run_id']}", disabled=not ctx.approvals.enabled):
                 try:
@@ -59,8 +97,11 @@ def render(st: Any, ctx: Any) -> None:
     if not undoable:
         st.text("No applied action can be undone.")
     for run in undoable:
-        code = st.text_input(
-            f"MFA code to undo {run['run_id']}", type="password", max_chars=6, key=f"undo-mfa-{run['run_id']}"
+        code = _confirmation(
+            st,
+            ctx,
+            ctx.approvals.confirmation_prompt(run["undo_patch_id"] or run["run_id"], "undo"),
+            f"undo-confirm-{run['run_id']}",
         )
         if st.button(
             f"Undo {run['run_id']}", key=f"undo-{run['run_id']}", disabled=not ctx.approvals.enabled

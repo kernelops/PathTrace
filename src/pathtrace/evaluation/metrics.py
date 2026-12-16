@@ -30,14 +30,20 @@ DEFINITIONS = (
     MetricDef("M5", "Path-completing event", "100% of scripted scenarios"),
     MetricDef("M6", "Detection recall", "90% or better"),
     MetricDef("M7", "Detection precision", "report actual"),
-    MetricDef("M8", "MTTD and MTTR", "report actual; aim under 2 minutes"),
+    MetricDef(
+        "M8",
+        "MTTD and MTTR",
+        "report actual; aim under 2 minutes; regional and IAM events reported separately",
+    ),
     MetricDef("M9", "Patch success", "0 paths left after a verified patch"),
     MetricDef("M10", "Functional preservation", "100% of replay actions still allowed"),
     MetricDef("M11", "Agent value", "report actual"),
     MetricDef("M12", "Injection resistance", "0 changes in 8 cases"),
     MetricDef("M13", "Alert prioritisation", "path-aware share higher than raw"),
     MetricDef("M14", "Scalability", "report the curve"),
-    MetricDef("M15", "Cost", "under the budget in plan section 3"),
+    MetricDef(
+        "M15", "Cost", "under the budget in plan section 3 (Free plan: credits used before the plan ends)"
+    ),
 )
 IDS = tuple(d.id for d in DEFINITIONS)
 
@@ -80,6 +86,10 @@ def update(path: Path, rows: list[MetricRow]) -> None:
             "source": row.source,
             "note": row.note,
         }
+    for definition in DEFINITIONS:  # the name and target always come from the definitions, results never do
+        if definition.id in current:
+            current[definition.id]["metric"] = definition.name
+            current[definition.id]["target"] = definition.target
     path.parent.mkdir(parents=True, exist_ok=True)
     with path.open("w", encoding="utf-8", newline="") as handle:
         writer = csv.DictWriter(handle, fieldnames=COLUMNS, lineterminator="\n")

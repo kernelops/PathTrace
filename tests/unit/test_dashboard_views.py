@@ -74,7 +74,7 @@ def test_overview_counts_findings_and_paths_by_severity():
         and data["conditional_paths"] == 0
     )
     assert data["top_paths"][0]["score"] >= data["top_paths"][-1]["score"]
-    assert data["checks_skipped"] > 0 and data["region"] == "us-east-1"
+    assert data["checks_skipped"] > 0 and data["region"] == "ap-southeast-2"
 
 
 def test_overview_shows_the_trend_across_scans_and_the_spend():
@@ -223,16 +223,49 @@ def test_without_recorded_otx_answers_alerts_carry_no_threat_intelligence(tmp_pa
 
 def test_response_reports_mttd_mttr_and_the_approval_queue():
     data = views.response(WS)
-    assert data["available"] and len(data["runs"]) == 6 and data["counts"]["done"] == 3
+    assert data["available"] and len(data["runs"]) == 7 and data["counts"]["done"] == 3
     assert (
-        data["mttd"]["n"] == 6
-        and data["mttd"]["median"] == pytest.approx(3.35)
-        and data["mttd"]["p95"] == 4.1
+        data["mttd"]["n"] == 7
+        and data["mttd"]["median"] == pytest.approx(3.5)
+        and data["mttd"]["p95"] == pytest.approx(214.6)
     )
     assert data["mttr"]["n"] == 3 and data["mttr"]["median"] == 14.0 and data["mttr"]["max"] == 18.6
     assert data["slowest_step"]["step"] == "acted"
     assert [q["run_id"] for q in data["queue"]] == ["run-2"] and data["queue"][0]["patch"]["ops"]
     assert [r["time"] for r in data["runs"]] == sorted((r["time"] for r in data["runs"]), reverse=True)
+
+
+def test_mttd_and_mttr_are_reported_separately_for_regional_and_polled_events():
+    data = views.response(WS)
+    regional, polled = data["by_delivery"]["regional"], data["by_delivery"]["global"]
+    assert regional["runs"] == 5 and polled["runs"] == 2
+    assert regional["mttd"]["median"] == pytest.approx(3.2) and regional["mttd"]["p95"] == 4.1
+    assert polled["mttd"]["median"] == pytest.approx(190.95) and polled["mttd"]["max"] == pytest.approx(214.6)
+    assert regional["mttr"]["n"] == 3 and polled["mttr"] is None  # the polled runs were not applied
+    delivery = {r["run_id"]: r["delivery"] for r in data["runs"]}
+    assert delivery["run-3"] == delivery["run-6"] == "global" and delivery["run-0"] == "regional"
+
+
+def test_a_workspace_without_polled_runs_has_only_the_regional_group(tmp_path):
+    root = copy_demo(tmp_path)
+    file = json.loads((root / "responses.json").read_text(encoding="utf-8"))
+    for run in file["runs"]:
+        run.pop("delivery", None)  # a file from before the field existed: everything is regional
+    (root / "responses.json").write_text(json.dumps(file), encoding="utf-8")
+    data = views.response(Workspace(root))
+    assert list(data["by_delivery"]) == ["regional"] and data["by_delivery"]["regional"]["runs"] == 7
+
+
+def test_the_queue_and_undo_rows_carry_the_patch_ids_a_person_must_confirm():
+    data = views.response(WS)
+    assert data["queue"][0]["patch_id"] == "pt-86003668-01"
+    assert {r["run_id"]: r["undo_patch_id"] for r in data["runs"]}["run-4"] == "pt-auto-4"
+
+
+def test_a_delivery_other_than_regional_or_global_is_refused():
+    run = json.loads((DEMO / "responses.json").read_text(encoding="utf-8"))["runs"][0]
+    with pytest.raises(ValueError):
+        inputs.ResponseRun.model_validate({**run, "delivery": "eventbridge-us-east-1"})
 
 
 def test_only_applied_runs_with_an_undo_record_can_be_undone():

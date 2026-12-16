@@ -4,6 +4,7 @@ title: Role trust policy widened
 attack: {tactic: persistence, technique: T1098}
 severity: high
 runs_in: [aws, offline]
+delivery: global
 eventbridge:
   detail-type: [AWS API Call via CloudTrail]
   detail:

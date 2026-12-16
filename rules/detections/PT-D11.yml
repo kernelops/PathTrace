@@ -5,6 +5,7 @@ description: 'A refused call counts: a stolen credential is often tried against 
 attack: {tactic: credential-access, technique: T1552.005}
 severity: critical
 runs_in: [aws, offline]
+delivery: both
 read_only_events: true
 eventbridge:
   detail:

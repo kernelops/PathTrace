@@ -36,3 +36,26 @@ python eval/e9_alerts.py --attack stratus_attack.json --noise benign_day.json --
 * The agent numbers with `--provider offline` come from a scripted function and say nothing about a language model. The metrics table says so in its `basis` column.
 * The alert mix for M13 is constructed (the attack on path P1, plus one positive sample for each detection rule).
 * Scale: the sizes that fit a time budget are measured, and the larger sizes are predicted from a power-law fit and marked `predicted`.
+
+## On the Free-plan account (docs/aws-account-notes.md)
+
+* **M1 counts applicable checks.** A project account has no root user and no console users, so C01 and C02 cannot
+  apply. Put `not_applicable_checks: [C01, C02]` in the answer key, and `e1_recall.py` reports "N of M applicable
+  checks could run" and names the two.
+* **M6 and M8 for IAM events.** IAM and console sign-in calls are recorded in `us-east-1`, where EventBridge is not
+  allowed, so rules D05 to D08 (and the sign-in part of D09, D10, D11) are fed by polling CloudTrail. They are
+  detected later. Report MTTD and MTTR separately for regional events and IAM events. The `delivery` field of a
+  response run (`regional` or `global`) is what separates them in the dashboard and the report.
+* **E4 (Stratus).** Check each technique against what AWS allows on this account before running it. Anything that
+  needs a login profile, an IAM group, a GuardDuty or Security Hub setting, or a service outside the allow-list
+  cannot run, and the run list should say so instead of counting it as missed.
+* **E6, M9 and M10.** There is no Reachability Analyzer. A policy fix is re-checked with the policy simulator and
+  Access Analyzer (`CheckNoNewAccess`, `CheckAccessNotGranted`). A security-group fix is checked by re-attacking
+  only. P12 cannot be re-attacked from outside the organisation (the resource control policy denies the call), so
+  leave it out of the live runs and keep it as a static finding.
+* **E8.** The comparison matrix cannot fill the Security Hub and GuardDuty column: neither is available on the
+  Free plan. Mark it so, and drop phase N8.1. The open-source comparison (N8.2) stays.
+* **M15.** The Free plan cannot bill beyond its credits and ends on a date or when credits run out, whichever comes
+  first. Report credits used and the plan end date. Budget data refreshes up to three times a day, so it lags.
+* **Before the plan ends,** export what the report needs: `docs/evidence/` (including `eval/`), the snapshots and
+  event files used, the Cost Explorer figures, and the console's credits panel. Code is already in Git.

@@ -66,8 +66,10 @@
       "mode": "human",
       "status": "denied",
       "t0": "2026-12-02T17:07:11Z",
-      "t1": "2026-12-02T17:07:12Z",
-      "t2": "2026-12-02T17:07:14.900000Z"
+      "t1": "2026-12-02T17:10:43Z",
+      "t2": "2026-12-02T17:10:45.600000Z",
+      "delivery": "global",
+      "detail": "Found by polling CloudTrail in us-east-1: IAM calls do not reach EventBridge here"
     },
     {
       "run_id": "run-4",
@@ -107,6 +109,20 @@
       "t1": "2026-12-02T19:07:12.300000Z",
       "t2": "2026-12-02T19:07:14Z",
       "detail": "AccessDenied from the responder role"
+    },
+    {
+      "run_id": "run-6",
+      "rule_id": "PT-D05",
+      "severity": "high",
+      "resource": "user/contractor",
+      "action": "disable_access_key",
+      "mode": "human",
+      "status": "denied",
+      "t0": "2026-12-02T20:07:11Z",
+      "t1": "2026-12-02T20:09:55Z",
+      "t2": "2026-12-02T20:09:58.300000Z",
+      "delivery": "global",
+      "detail": "Access key created for another user, found by polling"
     }
   ]
 }

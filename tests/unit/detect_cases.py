@@ -23,7 +23,7 @@ from typing import Any
 from pathtrace.detect.context import Context
 
 ACCOUNT = "111122223333"
-REGION = "us-east-1"
+REGION = "ap-southeast-2"
 ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / "data" / "fixtures" / "detections"
 T0 = datetime(2026, 12, 2, 14, 7, 11, tzinfo=UTC)
@@ -94,6 +94,16 @@ def root_user() -> dict[str, Any]:
     }
 
 
+# AWS records IAM calls and console sign-ins in us-east-1, whatever region the account uses
+# (docs/aws-account-notes.md). Every other service is recorded in the account's own region.
+GLOBAL_REGION = "us-east-1"
+GLOBAL_SOURCES = frozenset({"iam.amazonaws.com", "signin.amazonaws.com"})
+
+
+def region_of(source: str) -> str:
+    return GLOBAL_REGION if source in GLOBAL_SOURCES else REGION
+
+
 def record(
     name: str,
     source: str,
@@ -116,7 +126,7 @@ def record(
         "eventTime": at.strftime("%Y-%m-%dT%H:%M:%SZ"),
         "eventSource": source,
         "eventName": operation,
-        "awsRegion": REGION,
+        "awsRegion": region_of(source),
         "sourceIPAddress": ip,
         "userAgent": agent,
         "requestParameters": request,
@@ -147,7 +157,7 @@ def envelope(rec: dict[str, Any], detail_type: str = API) -> dict[str, Any]:
         "source": "aws." + rec["eventSource"].split(".")[0],
         "account": ACCOUNT,
         "time": rec["eventTime"],
-        "region": REGION,
+        "region": rec["awsRegion"],
         "resources": [r["ARN"] for r in rec.get("resources", [])],
         "detail": rec,
     }
@@ -541,12 +551,70 @@ def cases() -> dict[str, dict[str, Any]]:
     return out
 
 
+# ---------- samples for the rules that are fed by polling LookupEvents (docs/aws-account-notes.md) ----------
+
+POLLED_RULES = ("PT-D05", "PT-D06", "PT-D07", "PT-D08", "PT-D09", "PT-D10", "PT-D11")
+
+
+def lookup_item(rec: dict[str, Any]) -> dict[str, Any]:
+    """One item of a CloudTrail `LookupEvents` answer: a summary plus the record as a string."""
+    who = rec["userIdentity"]
+    return {
+        "EventId": rec["eventID"],
+        "EventName": rec["eventName"],
+        "ReadOnly": str(bool(rec.get("readOnly"))).lower(),
+        "AccessKeyId": who.get("accessKeyId", ""),
+        "EventTime": rec["eventTime"],
+        "EventSource": rec["eventSource"],
+        "Username": who.get("userName") or str(who.get("arn", "")).rsplit("/", 1)[-1],
+        "Resources": [
+            {"ResourceType": r["type"], "ResourceName": r["ARN"]} for r in rec.get("resources", [])
+        ],
+        "CloudTrailEvent": json.dumps(rec, sort_keys=True),
+    }
+
+
+def polled_cases() -> dict[str, dict[str, Any]]:
+    """The positive and negative sample of each polled rule, as `LookupEvents` items.
+
+    D05 to D10 reuse the EventBridge samples, which are IAM and sign-in calls already recorded in us-east-1.
+    D11 watches calls of every service, so it gets its own: stolen instance credentials used against IAM.
+    """
+    out: dict[str, dict[str, Any]] = {}
+    for rule, case in cases().items():
+        if rule in POLLED_RULES and rule != "PT-D11":
+            out[rule] = {kind: lookup_item(case[kind]["detail"]) for kind in ("positive", "negative")}
+    stolen = role_session("web-role", INSTANCE_ID)
+    out["PT-D11"] = {
+        "positive": lookup_item(
+            record(
+                "d11-iam-pos", "iam.amazonaws.com", "ListRoles", identity=stolen, ip=OTHER_IP, read_only=True
+            )
+        ),
+        "negative": lookup_item(
+            record(
+                "d11-iam-neg",
+                "iam.amazonaws.com",
+                "ListRoles",
+                identity=stolen,
+                ip=INSTANCE_IP,
+                read_only=True,
+            )
+        ),
+    }
+    return out
+
+
 def files() -> dict[str, str]:
     """File name to contents, for everything in `data/fixtures/detections/`."""
     out = {"context.json": json.dumps(CONTEXT.to_dict(), indent=2) + "\n"}
     for rule, case in cases().items():
         for kind in ("positive", "negative"):
             out[f"{rule}.{kind}.json"] = json.dumps(case[kind], indent=2) + "\n"
+    # Named `polled-positive`, not `.positive.json`, so check_patterns.sh does not run them against a pattern.
+    for rule, case in polled_cases().items():
+        for kind in ("positive", "negative"):
+            out[f"{rule}.polled-{kind}.json"] = json.dumps(case[kind], indent=2) + "\n"
     return out
 
 

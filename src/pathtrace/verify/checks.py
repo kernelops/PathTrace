@@ -12,11 +12,14 @@ original, and runs:
 * **V4.** Did it touch only what is on the path? Every operation names a resource on the path, or one of
   the policies attached directly to the path's principals.
 * **V5.** Is any new policy document clean? AWS's policy validation reports no ERROR or SECURITY_WARNING.
-* **V6.** Does AWS agree? The policy simulator no longer allows the attack, and Reachability Analyzer finds
-  no route (the latter on the live lab only).
+* **V6.** Does AWS agree? For the policy documents the patch wrote: IAM Access Analyzer `CheckNoNewAccess`
+  finds no new access, and the policy simulator and `CheckAccessNotGranted` agree that the access the path
+  needs is gone. AWS has no check for a network fix on the Free plan (Reachability Analyzer is not available),
+  so a network fix is checked by the live re-attack instead.
 
 `Verdict.passed` needs V0 to V4 to pass. V5 and V6 need AWS (`AwsChecks`), so offline they are `skipped`, and
-`Verdict.complete` says whether anything was skipped. A verdict always carries the replay-set size, because a
+`Verdict.complete` says whether anything was skipped. A patch that only changes the network never has V6
+completed, by design, and says so in the V6 reason. A verdict always carries the replay-set size, because a
 small replay set makes V3 weak.
 
 A "path" is matched by its id, which hashes its edges. V1 therefore asks whether *that route* is gone. Other
@@ -73,12 +76,10 @@ class Verifier:
         assumed_breach: Iterable[str] = (),
         replay: Sequence[ReplayItem] = (),
         aws_checks: "AwsChecks | None" = None,
-        live: bool = False,
     ) -> None:
         self.snapshot = snapshot
         self.assumed_breach = tuple(assumed_breach)
         self.aws = aws_checks
-        self.live = live
         self.engine = AttackPathEngine(assumed_breach=self.assumed_breach)
         self.before_graph = self.engine.build(snapshot)
         self.before_paths = self.engine.find_paths(self.before_graph)
@@ -379,37 +380,51 @@ class Verifier:
         )
 
     def _v6(self, patch: dsl.TypedPatch, path: Path, changed: Sequence[ChangedDocument]) -> CheckResult:
+        """AWS's second opinion on the policy documents the patch wrote.
+
+        Three questions, all about IAM and resource policies:
+
+        * does the written document grant anything the old one did not (`CheckNoNewAccess`)?
+        * does the simulator still allow what the path's edge needs?
+        * does `CheckAccessNotGranted` still find that the document grants it?
+
+        For a network fix (a security group rule) AWS offers nothing here: Reachability Analyzer is not
+        available (docs/aws-account-notes.md). Such an operation adds a note, never a pass, so a patch that
+        only changes the network has V6 `skipped`, and the live re-attack (experiment E6) is its evidence.
+        """
         if self.aws is None:
             return _result("V6", "skipped", "no AWS checks available offline")
         notes: list[str] = []
         failures: list[str] = []
         checked = 0
+        for doc in changed:
+            if doc.before is None:
+                continue
+            checked += 1
+            if not self.aws.check_no_new_access(doc.before, doc.document, doc.kind):
+                failures.append(f"Access Analyzer finds new access in the {doc.label}")
         for doc in (c for c in changed if c.kind == "identity" and c.principal):
             for edge, requests in self._key_requests(path, doc.principal or ""):
                 checked += 1
-                denied = any(
-                    self.aws.simulate([doc.document], action, resource) != Decision.ALLOW
-                    for action, resource in requests
-                )
-                if not denied:
+                if not any(self.aws.simulate([doc.document], a, r) != Decision.ALLOW for a, r in requests):
                     failures.append(f"the simulator still allows what {edge} needs")
-        for op in patch.ops:
-            if isinstance(op, dsl.SgRevokeIngress):
-                if not self.live:
-                    notes.append("network reachability needs the live lab")
-                    continue
-                for instance, port in self._instances_behind(path, op.sg):
-                    checked += 1
-                    if self.aws.reachability("igw", instance, port):
-                        failures.append(
-                            f"Reachability Analyzer still finds a route to {instance} on port {port}"
-                        )
+                if not any(
+                    self.aws.check_access_not_granted(doc.document, [a], "identity", [r]) for a, r in requests
+                ):
+                    failures.append(
+                        f"Access Analyzer still finds that the {doc.label} grants what {edge} needs"
+                    )
+        if any(isinstance(op, dsl.SgRevokeIngress) for op in patch.ops):
+            notes.append(
+                "AWS has no second opinion on the network change (Reachability Analyzer is not available on "
+                "this plan); the live re-attack is the evidence"
+            )
         if failures:
             return _result("V6", "fail", _first(failures))
         if checked:
-            return _result("V6", "pass", f"AWS agrees on {checked} check(s)")
+            return _result("V6", "pass", "; ".join([f"AWS agrees on {checked} check(s)", *notes]))
         return _result(
-            "V6", "skipped", "; ".join(notes) or "no IAM or network operation for AWS to second-guess"
+            "V6", "skipped", "; ".join(notes) or "no IAM or resource policy change for AWS to second-guess"
         )
 
     def _key_requests(self, path: Path, principal: str) -> list[tuple[str, list[tuple[str, str]]]]:
@@ -434,17 +449,6 @@ class Verifier:
             if requests:
                 found.append((f"{edge.src} -> {edge.dst}", requests))
         return found
-
-    def _instances_behind(self, path: Path, group_id: str) -> list[tuple[str, int]]:
-        out: list[tuple[str, int]] = []
-        for edge in path.edges:
-            node = self._nodes.get(edge.dst)
-            if edge.type == "reaches" and node is not None and node.attrs.get("group_id") == group_id:
-                graph_edge = next((e for e in self.before_graph.edges if e.ref() == edge.ref()), edge)
-                for instance in graph_edge.attrs.get("instances") or []:
-                    for port in graph_edge.attrs.get("ports") or [0]:
-                        out.append((instance, int(port)))
-        return out
 
 
 def _result(check_id: str, status: CheckStatus, reason: str, **details: Any) -> CheckResult:

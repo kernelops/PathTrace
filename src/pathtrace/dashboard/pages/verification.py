@@ -29,8 +29,8 @@ def render(st: Any, ctx: Any) -> None:
     st.dataframe(data["checks"], hide_index=True)
     if not data["complete"]:
         st.caption(
-            "V5 and V6 need AWS (policy validation, the simulator, Reachability Analyzer) "
-            "and did not run offline."
+            "V5 and V6 need AWS (policy validation, the simulator, Access Analyzer) and did not run offline. "
+            "A security-group fix has no AWS second opinion on this plan; the live re-attack is its evidence."
         )
     for warning in data["warnings"]:
         st.text(f"note: {warning}")

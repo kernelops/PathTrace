@@ -16,13 +16,14 @@ import json
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 from pathtrace.detect.context import Context
 from pathtrace.detect.predicates import resolve
 from pathtrace.schemas import Alert, Event, Severity
 
-SUPPORTED_VERSION = 1
+SUPPORTED_VERSION = 2
+Channel = Literal["regional", "global"]
 
 
 @dataclass(frozen=True)
@@ -62,14 +63,25 @@ def alert_for(rule_id: str, meta: Mapping[str, Any], events: Sequence[Event]) ->
     )
 
 
+def reaches(meta: Mapping[str, Any], channel: Channel) -> bool:
+    """True when events of this delivery channel can reach the rule (see `Rule.delivery`)."""
+    delivery = meta.get("delivery", "regional")
+    return delivery == "both" or delivery == channel
+
+
 def evaluate(
     event: Event,
     compiled: Mapping[str, Any],
     ctx: Context | None = None,
     *,
     runs_in: str = "aws",
+    channel: Channel | None = None,
 ) -> Evaluation:
     """Run every single-event rule that runs in `runs_in` against one event.
+
+    `channel` says how the event arrived: `regional` from EventBridge in the account's region, `global` from
+    the poller that reads CloudTrail in the global-events region (`detect/poll.py`). Only the rules that the
+    channel can reach are run. `None` runs them all, which is what an offline replay wants.
 
     Rules that count events over a window are not evaluated here; they need the whole stream
     (`pathtrace.detect.offline`).
@@ -78,6 +90,8 @@ def evaluate(
     result = Evaluation()
     for rule_id, meta in compiled["rules"].items():
         if runs_in not in meta["runs_in"] or "window" in meta:
+            continue
+        if channel is not None and not reaches(meta, channel):
             continue
         missing = ctx.missing(tuple(meta["needs"]))
         if missing:

@@ -53,6 +53,7 @@ class ChangedDocument:
     kind: PolicyKind
     document: Mapping[str, Any]
     principal: str | None = None  # whose policy it is, for identity policies
+    before: Mapping[str, Any] | None = None  # the document as it was, for Access Analyzer CheckNoNewAccess
 
 
 @dataclass(frozen=True)
@@ -215,6 +216,7 @@ def _iam_remove_statement(
     kind, record = _principal(details, op.principal, op.op)
     holder = _policy_holder(details, kind, record, op.policy, op.op)
     doc = holder.read(op.op)
+    before = copy.deepcopy(doc)
     statements = _statements(doc)
     at = _pick(statements, op, holder.label, op.op)
     statement = statements[at]
@@ -239,7 +241,7 @@ def _iam_remove_statement(
         statements.append(copy.deepcopy(KEEP_STATEMENT))
     return [
         ChangedDocument(
-            i, op.op, f"{holder.label} of {record_name(record)}", "identity", doc, record_name(record)
+            i, op.op, f"{holder.label} of {record_name(record)}", "identity", doc, record_name(record), before
         )
     ]
 
@@ -251,6 +253,7 @@ def _iam_restrict_resource(
     kind, record = _principal(details, op.principal, op.op)
     holder = _policy_holder(details, kind, record, op.policy, op.op)
     doc = holder.read(op.op)
+    before = copy.deepcopy(doc)
     statements = _statements(doc)
     statement = statements[_pick(statements, op, holder.label, op.op)]
     if "NotResource" in statement:
@@ -260,7 +263,7 @@ def _iam_restrict_resource(
     statement["Resource"] = list(op.new_resources) if len(op.new_resources) > 1 else op.new_resources[0]
     return [
         ChangedDocument(
-            i, op.op, f"{holder.label} of {record_name(record)}", "identity", doc, record_name(record)
+            i, op.op, f"{holder.label} of {record_name(record)}", "identity", doc, record_name(record), before
         )
     ]
 
@@ -270,10 +273,17 @@ def _iam_set_trust(services: Services, op: dsl.IamRoleSetTrust, i: int) -> list[
     kind, record = _principal(details, op.role, op.op)
     if kind != "role":
         raise PatchError(op.op, f"{op.role!r} is a {kind}, not a role")
+    before = copy.deepcopy(record.get("AssumeRolePolicyDocument"))
     record["AssumeRolePolicyDocument"] = copy.deepcopy(op.trust_policy)
     return [
         ChangedDocument(
-            i, op.op, f"trust policy of {record_name(record)}", "resource", record["AssumeRolePolicyDocument"]
+            i,
+            op.op,
+            f"trust policy of {record_name(record)}",
+            "resource",
+            record["AssumeRolePolicyDocument"],
+            None,
+            before,
         )
     ]
 
@@ -413,10 +423,12 @@ def _bucket_statement(services: Services, op: dsl.S3RemovePolicyStatement, i: in
     if bucket.get("Policy") in (None, "", {}):
         raise PatchError(op.op, f"bucket {op.bucket!r} has no bucket policy")
     doc = _doc(bucket["Policy"], op.op)
+    before = copy.deepcopy(doc)
     statements = _statements(doc)
     del statements[_pick(statements, op, f"the policy of bucket {op.bucket!r}", op.op)]
     bucket["Policy"] = doc if statements else None
-    return [ChangedDocument(i, op.op, f"bucket policy of {op.bucket}", "resource", doc)] if statements else []
+    changed = ChangedDocument(i, op.op, f"bucket policy of {op.bucket}", "resource", doc, None, before)
+    return [changed] if statements else []
 
 
 def _key(services: Services, ident: str, op: str) -> dict[str, Any]:
@@ -431,13 +443,14 @@ def _key(services: Services, ident: str, op: str) -> dict[str, Any]:
 def _key_statement(services: Services, op: dsl.KmsKeyPolicyRemoveStatement, i: int) -> list[ChangedDocument]:
     key = _key(services, op.key, op.op)
     doc = _doc(key.get("Policy"), op.op)
+    before = copy.deepcopy(doc)
     statements = _statements(doc)
     at = _pick(statements, op, f"the policy of key {op.key!r}", op.op)
     if len(statements) == 1:
         raise PatchError(op.op, "that is the key's only statement; a key may not be left without a policy")
     del statements[at]
     key["Policy"] = doc
-    return [ChangedDocument(i, op.op, f"key policy of {op.key}", "resource", doc)]
+    return [ChangedDocument(i, op.op, f"key policy of {op.key}", "resource", doc, None, before)]
 
 
 def _lambda_url(services: Services, op: dsl.LambdaUrlSetAuth, i: int) -> list[ChangedDocument]:

@@ -31,10 +31,13 @@ runs seven checks:
 | V3 | Does normal use still work? Every action in the replay set that was allowed is still allowed. |
 | V4 | Did it touch only what is on the path (or the policies attached to the path's principals)? |
 | V5 | Is any new policy document clean under AWS policy validation? |
-| V6 | Does AWS agree? The policy simulator no longer allows the attack, and Reachability Analyzer finds no route. |
+| V6 | Does AWS agree, for the policy documents the patch wrote? Access Analyzer `CheckNoNewAccess` finds no new access, and the policy simulator and `CheckAccessNotGranted` agree that the access the path needs is gone. |
 
 V0 to V4 run offline. V5 and V6 need AWS, are skipped offline, and a verdict says whether it is *complete*.
-A patch passes when V0 to V4 pass. Every verdict carries the size of the replay set, because a small replay set
+A patch passes when V0 to V4 pass. **A security-group fix never completes V6.** The plan called for VPC
+Reachability Analyzer, which the Free plan does not allow (`docs/aws-account-notes.md`), so AWS has no second opinion on
+network changes. The V6 reason says so and names the live re-attack as the evidence. The access checks are asked one
+needed permission at a time, because an escalation needs all of its permissions and removing one breaks it. Every verdict carries the size of the replay set, because a small replay set
 makes V3 weak. V1 asks whether *that route* is gone, so another route between the same entry and target is a
 warning and not a failure, and a reader must see that the data is still reachable by that other route.
 
@@ -77,6 +80,7 @@ need Ollama or an API key, and the live cases I1 to I7 in the real account are N
 
 * V5 and V6 need AWS and have not run. A patch that passes V0 to V4 is verified offline only, and a person
   must approve it before it is applied.
+* A network fix has no AWS check at all on this plan. Only V0 to V4 and the live re-attack back it.
 * The replay set of the synthetic lab has 8 actions. V3 can only notice breakage in what the set contains.
 * The prompt boundary is explicit and tested. It is not a guarantee about any particular model.
 * The baseline can fix only edges that have a fix operation. An edge with no `fix_cost` cannot be cut.

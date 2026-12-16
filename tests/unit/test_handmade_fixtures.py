@@ -58,7 +58,7 @@ def test_no_access_key_ids(path):
 @pytest.mark.parametrize("name", NAMES)
 def test_loads_as_a_snapshot(name):
     snap = load(name)
-    assert snap.region == "us-east-1"
+    assert snap.region == "ap-southeast-2"
     assert {"iam", "ec2_vpc", "s3"} <= set(snap.services)
 
 

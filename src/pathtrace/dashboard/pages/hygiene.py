@@ -22,6 +22,10 @@ def render(st: Any, ctx: Any) -> None:
         )
         if spend["over_budget"]:
             st.error("Spend is over the budget.")
+        st.caption(
+            "AWS refreshes budget and cost data up to three times a day, so this figure can be hours old. "
+            "Tearing the lab down after every session is the real protection."
+        )
         st.subheader("Spend by service")
         st.bar_chart(spend["by_service"])
     if data["resources"]:

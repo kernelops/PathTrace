@@ -34,9 +34,19 @@ output.
 
 **Approve is a gate.** `dashboard/approvals.py` sits in front of the executor. With no executor, the buttons
 are disabled and say why. Approve re-runs the verifier (V0 to V4) on the patch against the current scan and
-refuses if it fails. A six-digit one-time MFA code goes to the executor's own authentication, which turns it
-into a short session. Every click is logged. The real executor is N7's. The demo executor records what it is
-asked and changes nothing.
+refuses if it fails. Then the person confirms, and what they type depends on the executor's `mfa_required`
+setting. With MFA required, they type a six-digit code, which the executor's own authentication turns into a short
+session. Without it, they type the **id of the patch** shown next to the patch, and the same for Undo. The second
+form is the setting for the project's account: it was created from AWS's new sign-up with a Builder ID, has no IAM
+user, and so has no MFA device that `sts:AssumeRole` could check (`docs/aws-account-notes.md`). Typing the id is a
+deliberate step that shows the person looked at what they are applying, which is weaker than a second factor, and
+the report says so. Every click is logged. The real executor is N7's. The demo executor records what it is asked
+and changes nothing, and comes in both forms (`demo` and `demo-mfa`).
+
+**Regional and IAM events are shown apart.** IAM, global STS and console sign-in calls are recorded in `us-east-1`,
+where EventBridge is not allowed, so they are found by polling and are detected later (chapter 8a). A response run
+carries a `delivery` field, `regional` or `global`, and the Response page and the HTML report give MTTD and MTTR for
+each separately. The Hygiene page notes that budget data can be hours old.
 
 **Inputs that other phases produce.** Three pages show data from the response plane, the sweeper and the
 provenance resolver. Those do not exist yet, so `dashboard/inputs.py` fixes the shape of `responses.json`,
@@ -67,5 +77,9 @@ code). The PDF is checked by parsing its structure, and by `pypdf` where install
 * The dashboard has not been opened in a real browser by the author, only run through `AppTest`.
 * The demo data is hand-made. The response, hygiene and provenance pages show demo files until N1, N5 and N6
   produce the real ones.
-* Approve and Undo have been tested only with the demo executor. The real executor and MFA are N7's.
+* Approve and Undo have been tested only with the demo executor, in both confirmation forms. The real executor is
+  N7's.
+* There is no Security Hub export (ASFF). The Free plan does not allow Security Hub.
+* The report states limitations that follow from the account: organisation policies are not modelled, a
+  security-group fix has no AWS second opinion, and IAM alerts are found by polling.
 * The PDF has no colour and no diagrams.

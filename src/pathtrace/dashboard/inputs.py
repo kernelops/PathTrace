@@ -10,13 +10,13 @@ time, T1 received by EventBridge, T2 alert recorded (MTTD = T2 - T0), T3 action 
 - T0).
 
     {"runs": [{"run_id": "run-1", "rule_id": "PT-D03", "severity": "high", "resource": "sg-0a1b...",
-               "action": "revoke_sg_rule", "mode": "auto", "status": "done",
+               "action": "revoke_sg_rule", "mode": "auto", "status": "done", "delivery": "regional",
                "t0": "2026-12-02T14:07:11Z", "t1": "...", "t2": "...", "t3": "...", "t4": "...",
                "patch": {...}, "undo": {...}, "detail": "..."}]}
 
 `hygiene.json`, from the sweeper and Cost Explorer:
 
-    {"checked_at": "...", "resources": [{"type": "nat-gateway", "id": "nat-0a1", "region": "us-east-1",
+    {"checked_at": "...", "resources": [{"type": "nat-gateway", "id": "nat-0a1", "region": "ap-southeast-2",
                                           "monthly_cost_usd": 32.4, "note": "..."}],
      "spend": {"month_to_date_usd": 3.2, "budget_usd": 25.0, "by_service": {"Amazon S3": 0.12}}}
 
@@ -39,6 +39,10 @@ from pathtrace.schemas import EdgeRef, Provenance, Untrusted
 from pathtrace.schemas.common import Contract
 
 Mode = Literal["auto", "human", "notify"]
+# How the event that started the run reached the response plane. IAM, global STS and sign-in calls are
+# recorded in us-east-1, where this account cannot run EventBridge, so they are found by polling and arrive
+# later (docs/aws-account-notes.md). MTTD and MTTR are reported separately for the two.
+Delivery = Literal["regional", "global"]
 Status = Literal["done", "awaiting_approval", "approved", "denied", "failed", "undone"]
 
 
@@ -52,6 +56,7 @@ class ResponseRun(Contract):
     action: str
     mode: Mode
     status: Status
+    delivery: Delivery = "regional"
     t0: AwareDatetime
     t1: AwareDatetime | None = None
     t2: AwareDatetime | None = None

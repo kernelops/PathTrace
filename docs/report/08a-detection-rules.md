@@ -29,6 +29,35 @@ Two rules, D12 (reconnaissance bursts) and D19 (bulk reads), count events over a
 EventBridge pattern and run offline over Athena results, because S3 data events and read-only calls are not
 delivered to EventBridge by default.
 
+## How the events reach the rules
+
+On a standard account every rule is fed by EventBridge. The project's account is a Free-plan project account
+where EventBridge is not allowed in `us-east-1`, the region in which AWS records IAM calls, global STS calls
+and console sign-ins (`docs/aws-account-notes.md`). A rule therefore says how its events arrive, with a `delivery`
+field in its YAML:
+
+| `delivery` | Events reach the rule by | Rules |
+|---|---|---|
+| `regional` | EventBridge in the account's own region (`ap-southeast-2`) | D01 to D04, D12 to D20 |
+| `global` | polling CloudTrail `LookupEvents` in `us-east-1` | D05, D06, D07, D08 (all IAM calls) |
+| `both` | either, because the rule watches calls of every service | D09, D10, D11 |
+
+The compiled file (`infra/response/detections.json`, format version 2) gives a `global` rule no EventBridge pattern,
+so no EventBridge rule is built for it, and a `poll.lookups` list of the CloudTrail queries that cover it. A small
+Lambda-safe module (`detect/poll.py`) holds the logic of the poller: which queries to make, the time window (it
+asks again for the last 15 minutes because CloudTrail can take that long to show an event), dropping events an
+earlier poll already returned, and running the rules on the rest. The scheduled Lambda, the boto3 call and the
+store of seen ids are N6's.
+
+Polling was chosen over a CloudWatch Logs subscription filter because it is certain to be allowed. A multi-region
+trail, which the other option needs, may be blocked on the Free plan and was not tested. The `delivery` field leaves
+room to add the filter later.
+
+**Consequence for the evaluation.** An IAM event is detected after CloudTrail's own delay plus up to a minute of
+polling, so its MTTD is much longer than a regional event's. (The hand-made demo workspace shows about 3 seconds
+for regional runs and about 3 minutes for polled ones. Those are illustrations, not measurements.) M8 is therefore
+reported separately for the two kinds.
+
 ## Missing facts are reported, not ignored
 
 Some rules need facts about the account that an event does not carry, for example the addresses of an
@@ -56,3 +85,7 @@ design safe. The compiled file is checked for staleness. The Lambda-safe modules
   `scripts/check_patterns.sh` against the live service and has not been run.
 * Three rules (D09, D11, D13) need EventBridge's all-management-events state, whose acceptance by CloudFormation
   has to be confirmed in the real stack.
+* D09 (root user activity, or a console sign-in without MFA) cannot fire on the project's account, which has no
+  root user and no IAM console users. The rule and its samples stay for accounts that have them.
+* The polled rules have been tested on samples shaped like `LookupEvents` answers, not on a real one. How long
+  CloudTrail takes to show an event in `us-east-1` is a measurement still to be made.

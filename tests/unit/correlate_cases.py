@@ -54,7 +54,7 @@ def story() -> list[dict[str, Any]]:
                 "AuthorizeSecurityGroupIngress",
                 identity=user("dev-priya"),
                 request={"groupId": SG_ID, "ipPermissions": perm(22)},
-                resources=[f"arn:aws:ec2:us-east-1:111122223333:security-group/{SG_ID}"],
+                resources=[f"arn:aws:ec2:ap-southeast-2:111122223333:security-group/{SG_ID}"],
                 at=T0,
             )
         ),

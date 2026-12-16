@@ -17,7 +17,7 @@ NOW = datetime(2026, 12, 2, 15, 0, tzinfo=UTC)
 ACCOUNT = "111122223333"
 OTHER_ACCOUNT = "999988887777"
 HASH = "0" * 64
-REGION = "us-east-1"
+REGION = "ap-southeast-2"
 
 
 def snapshot(**services: Any) -> Snapshot:
@@ -169,7 +169,7 @@ def function(env=None, url_auth=None) -> dict[str, Any]:
         "Environment": {"Variables": env or {}},
         "UrlConfigs": []
         if url_auth is None
-        else [{"FunctionUrl": "https://abc.lambda-url.us-east-1.on.aws/", "AuthType": url_auth}],
+        else [{"FunctionUrl": "https://abc.lambda-url.ap-southeast-2.on.aws/", "AuthType": url_auth}],
     }
 
 

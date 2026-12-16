@@ -7,3 +7,6 @@ cis_area: 1 Identity and access
 level: core
 cis_ref: 1.4, 1.5
 fix_hint: Delete the root access keys and enable MFA on the root user.
+note: A project account created from AWS's new sign-up has no root user (docs/aws-account-notes.md), so on that
+  account this check has nothing to look at. It is skipped with that reason, which is different from passing. It
+  runs on accounts that have a root user.

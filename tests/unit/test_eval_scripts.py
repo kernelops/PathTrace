@@ -46,7 +46,10 @@ def test_e1_writes_its_files_and_marks_the_metrics_met(tmp_path, capsys):
     assert {p.name for p in out.iterdir()} == {"e1_paths.csv", "e1_findings.csv", "e1_recall.svg"}
     rows = metrics_rows(table)
     assert rows["M1"]["status"] == "target met" and rows["M1"]["basis"] == "synthetic lab"
-    assert "not run: C01, C02" in rows["M1"]["note"] and rows["M2"]["result"] == "0 on clean, 0 on decoys"
+    assert "18 of 23 applicable checks could run" in rows["M1"]["note"]
+    assert "not run: C03, C11, C12, C19, C25" in rows["M1"]["note"]
+    assert "not applicable on this account type: C01, C02" in rows["M1"]["note"]
+    assert rows["M2"]["result"] == "0 on clean, 0 on decoys"
     assert rows["M3"]["status"] == "not measured"
 
 

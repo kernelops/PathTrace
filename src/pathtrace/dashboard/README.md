@@ -65,19 +65,22 @@ EventBridge, `t2` alert recorded (MTTD = t2 - t0), `t3` action done, `t4` verifi
 
 ```json
 {"runs": [{"run_id": "run-1", "rule_id": "PT-D03", "severity": "high", "resource": "sg-0a1b",
-           "action": "revoke_sg_rule", "mode": "auto", "status": "done",
+           "action": "revoke_sg_rule", "mode": "auto", "status": "done", "delivery": "regional",
            "t0": "2026-12-02T14:07:11Z", "t1": "...", "t2": "...", "t3": "...", "t4": "...",
            "patch": {}, "undo": {}, "detail": "..."}]}
 ```
 
-`mode` is `auto`, `human` or `notify`. `status` is `done`, `awaiting_approval`, `approved`, `denied`,
+`delivery` is `regional` (the event reached EventBridge) or `global` (the event was an IAM, global STS or console
+sign-in call, recorded in us-east-1 where this account cannot run EventBridge, so it was found by polling
+CloudTrail). It defaults to `regional`. The Response page and the report give MTTD and MTTR for each separately,
+because polled events are detected minutes later. `mode` is `auto`, `human` or `notify`. `status` is `done`, `awaiting_approval`, `approved`, `denied`,
 `failed` or `undone`. A run that waits for approval carries its `patch` in the 14-operation language. A
 run that can be undone carries its `undo` record.
 
 **`hygiene.json`** (N1 and N8).
 
 ```json
-{"checked_at": "...", "resources": [{"type": "nat-gateway", "id": "nat-0a1", "region": "us-east-1",
+{"checked_at": "...", "resources": [{"type": "nat-gateway", "id": "nat-0a1", "region": "ap-southeast-2",
                                       "monthly_cost_usd": 32.4, "note": "..."}],
  "spend": {"month_to_date_usd": 3.2, "budget_usd": 25.0, "by_service": {"Amazon S3": 0.12}}}
 ```
@@ -96,13 +99,18 @@ run that can be undone carries its `undo` record.
 * **No executor, no buttons.** The page says why and offers nothing to click.
 * **Only a patch that verifies.** Approve re-runs the verifier (V0 to V4) on the patch against the current
   scan, and refuses if any check fails.
-* **MFA first.** `ExecutorBundle.authenticate(code)` turns a one-time code into the executor's short
-  session, and raises `ApprovalError` for a code it refuses. The demo executor only checks for six digits.
+* **A deliberate confirmation.** What the person types depends on `ExecutorBundle.mfa_required`:
+  * `True`: a one-time MFA code. `authenticate(code)` turns it into the executor's short session and raises
+    `ApprovalError` for a code it refuses.
+  * `False`: the id of the patch being approved (or undone), shown next to it. This is the setting for a project
+    account created from AWS's new sign-up, which has no IAM user and so no MFA device for `sts:AssumeRole` to
+    check (`docs/aws-account-notes.md`). N7 sets it when it builds the bundle.
 * **Every click is logged** in memory for the session. N6's audit table is the durable record.
 
 Choose the executor with `PATHTRACE_EXECUTOR`:
 
-* `demo` records what it is asked and changes nothing.
+* `demo` records what it is asked and changes nothing. It asks for the patch id. `demo-mfa` asks for a six-digit
+  code instead, to exercise the MFA path.
 * `package.module:factory` names a callable that returns an `ExecutorBundle` (`executor`, `authenticate`,
   `label`). N7 provides the real one.
 
@@ -125,7 +133,7 @@ replay set, edges with no provenance, fixes without V5 and V6, recorded OTX answ
 * N7: provide an `ExecutorBundle` factory for `PATHTRACE_EXECUTOR`.
 * `pyproject.toml` already has a `dashboard` extra with `streamlit` and `pyvis`. `pyvis` is not used;
   graphs are drawn with `st.graphviz_chart`.
-* `report/asff.py` (Security Hub export) belongs to N8 and is not in this phase.
+* There is no `report/asff.py`. It would export findings to Security Hub, which the Free plan does not allow.
 
 ## Demo data
 

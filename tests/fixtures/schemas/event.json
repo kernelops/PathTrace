@@ -1,6 +1,7 @@
 {
   "event_id": "11111111-2222-3333-4444-555555555555",
   "time": "2026-12-02T14:07:11Z",
+  "region": "ap-southeast-2",
   "actor": {
     "type": "IAMUser",
     "arn": "arn:aws:iam::111122223333:user/pathtrace/dev-priya",
@@ -40,6 +41,6 @@
     }
   },
   "error": null,
-  "resources": ["arn:aws:ec2:us-east-1:111122223333:security-group/sg-0a1b2c3d4e5f60718"],
+  "resources": ["arn:aws:ec2:ap-southeast-2:111122223333:security-group/sg-0a1b2c3d4e5f60718"],
   "untrusted_fields": ["src_ip", "user_agent", "request", "response", "error", "resources"]
 }

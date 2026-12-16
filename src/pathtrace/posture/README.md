@@ -48,3 +48,16 @@ Keys use boto3's own field names. "Optional" means the check still runs when the
 - C21 never stores a secret value, only the variable name and the value's length.
 - C06 flags a public Allow even when a Deny fences it (decoy D1). Whether the data is reachable is decided
   by the IAM evaluator and the path engine, not here.
+
+## On a Free-plan project account (docs/aws-account-notes.md)
+
+* **C01 cannot run.** The account has no root user, so the credential report has no root row, and C01 is skipped
+  with that reason. It is not counted as a pass. **C02** can pass only because AWS denies login profiles, so there
+  are no console users: it says nothing about MFA being in use. Report both as "not applicable on this account
+  type" when you state how many checks ran. The answer key lists them under `not_applicable_checks`.
+* **C12** may report "trail covers one region only" on the lab's own trail, because multi-region trails may not be
+  allowed on the Free plan (unconfirmed). Accept that finding with the reason written down.
+* **An older IAM user** (`dev1`, with EC2 full access) will appear as a finding. Delete its keys, or list the
+  finding as accepted in the answer key.
+* **Region.** Resources live in `ap-southeast-2`. Resource ids and ARNs in findings carry that region, while IAM
+  resources have none.

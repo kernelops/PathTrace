@@ -6,6 +6,7 @@ description: The event cannot be compared with the previous version, so a versio
 attack: {tactic: privilege-escalation, technique: T1098}
 severity: high
 runs_in: [aws, offline]
+delivery: global
 eventbridge:
   detail-type: [AWS API Call via CloudTrail]
   detail:

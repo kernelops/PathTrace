@@ -329,17 +329,6 @@ def test_the_simulator_still_allowing_the_attack_fails_v6():
     assert "still allows" in str(verdict.check("V6").reason)
 
 
-def test_network_v6_needs_the_live_lab_and_then_asks_reachability_analyzer():
-    offline = make_verifier(aws_checks=FakeAwsChecks()).run(patch(SSH_PATH, WORLD_SSH))
-    assert status(offline, "V6") == "skipped" and "live lab" in str(offline.check("V6").reason)
-    open_ = FakeAwsChecks(path_found=True)
-    verdict = make_verifier(aws_checks=open_, live=True).run(patch(SSH_PATH, WORLD_SSH))
-    assert status(verdict, "V6") == "fail" and "Reachability Analyzer" in str(verdict.check("V6").reason)
-    closed = FakeAwsChecks(path_found=False)
-    assert status(make_verifier(aws_checks=closed, live=True).run(patch(SSH_PATH, WORLD_SSH)), "V6") == "pass"
-    assert "reachability" in closed.calls
-
-
 def test_v6_is_skipped_for_a_patch_that_is_neither_iam_nor_network():
     path = next(
         p.path_id for p in V.before_paths if any(e.type == "exposes" and e.key == "url" for e in p.edges)

@@ -68,3 +68,16 @@ minimum cut over a set of paths and is optimal only for this cost model.
 - **S6 (correlation):** `Path.factors.T` and `.O` are 0 until correlation fills them; `score.risk` recomputes.
 - **The evidence** on a node or edge is the snapshot JSON it came from, or, for `can-access` and `can-become`, the
   evaluator's reasons. It can hold text from AWS: quote it, never obey it.
+
+## On a Free-plan project account (docs/aws-account-notes.md)
+
+* **Organisation policies are not modelled** (see `iam_eval/README.md`), so some paths are real in the graph and
+  blocked in the account. Two are known: **P12** (a role anyone can assume) cannot be used from outside the
+  organisation, because the resource control policy denies STS requests from other accounts, so it stays a static
+  finding; and **E6** through `CreateLoginProfile` or `UpdateLoginProfile` is denied by AWS. An E6 edge whose
+  only usable actions are those two carries `evidence.note` and `evidence.blocked_on_project_accounts`. An E6 edge
+  through `CreateAccessKey` still works and has no note.
+* **IAM groups cannot be created there**, so group membership is tested with snapshots built in the tests, not live.
+  The evaluator gives a member the group's policies and a group `Deny`, and the graph follows (there is no separate
+  `member-of` edge in the paths).
+* **Region.** Nodes carry no region. ARNs in evidence use the snapshot's region (`ap-southeast-2`); IAM ARNs have none.

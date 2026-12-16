@@ -20,7 +20,10 @@ conditional.
 Privilege escalation is modelled with eight techniques, `E1` to `E8`: creating a policy version, attaching a
 policy to oneself, passing a role to a new Lambda function or instance, rewriting a role's trust policy,
 creating a key or login profile for another user, replacing a function's code, and running commands through
-SSM. Each appears as a `can-become` edge that carries the permissions that made it possible.
+SSM. Each appears as a `can-become` edge that carries the permissions that made it possible. AWS denies
+`CreateLoginProfile` and `UpdateLoginProfile` on the project's account, so an E6 edge whose only usable actions are
+those two is kept (organisation policies are not modelled) but carries a note and a `blocked_on_project_accounts`
+list in its evidence. An E6 edge through `CreateAccessKey` still works and has no note.
 
 Data counts as a target only when it is classified, by a `data-classification` tag or by a regex sample of its
 contents (card numbers that pass the Luhn check, social security number patterns, several different email addresses). Two details
@@ -67,3 +70,8 @@ route to the data bucket.
 * The risk score ranks paths. It is not a probability. Its weights are defaults.
 * Paths depend on the assumed-breach list. A path that starts from an identity not on the list is not found.
 * Everything is computed from a snapshot, so a change made after the snapshot is invisible until the next scan.
+* Organisation policies are not modelled (chapter 6a). On the project's account the path for a role that anyone can
+  assume (P12) is found but cannot be used from outside the organisation, so it stays a static finding and is left
+  out of the live re-attack. E6 through login profiles is found but blocked.
+* IAM groups cannot be created on that account, so groups are covered by tests built from snapshots, not by the
+  live lab. A user receives the group's policies and a group `Deny`, and the graph follows.

@@ -28,7 +28,7 @@ BREACH = VULN_BREACH + DECOY_BREACH
 
 def snapshot(services) -> Snapshot:
     return Snapshot(
-        collected_at="2026-12-02T15:00:00Z", region="us-east-1", account_hash="0" * 64, services=services
+        collected_at="2026-12-02T15:00:00Z", region="ap-southeast-2", account_hash="0" * 64, services=services
     )
 
 
