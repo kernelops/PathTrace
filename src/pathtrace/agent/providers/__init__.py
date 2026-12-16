@@ -28,8 +28,9 @@ def make_provider(
     base_url: str | None = None,
     api_key_env: str | None = None,
     json_mode: str = "schema",
+    region: str | None = None,
 ) -> Any:
-    """`kind` is `ollama` or `openai`. The key is named by `api_key_env`, never passed as a value."""
+    """`kind` is `ollama`, `openai` or `bedrock`. A key, when needed, is named by `api_key_env`."""
     if kind == "ollama":
         return OllamaProvider(model, host or DEFAULT_HOST)
     if kind == "openai":
@@ -38,4 +39,10 @@ def make_provider(
         if json_mode not in ("schema", "object"):
             raise ValueError("json mode is 'schema' or 'object'")
         return OpenAICompatibleProvider(base_url, model, api_key_env, json_mode=json_mode)  # type: ignore[arg-type]
-    raise ValueError(f"unknown provider {kind!r}: use ollama or openai")
+    if kind == "bedrock":
+        from pathtrace.agent.providers.bedrock import BedrockProvider
+
+        if json_mode not in ("schema", "object"):
+            raise ValueError("json mode is 'schema' or 'object'")
+        return BedrockProvider(model, region or "ap-southeast-2", json_mode=json_mode)  # type: ignore[arg-type]
+    raise ValueError(f"unknown provider {kind!r}: use ollama, openai or bedrock")

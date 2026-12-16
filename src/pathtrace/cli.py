@@ -491,7 +491,24 @@ def _verifier(args: argparse.Namespace, snapshot: Any) -> Any:
         from pathtrace.paths import load_assumed_breach
 
         names = load_assumed_breach(breach)
-    return Verifier(snapshot, assumed_breach=names, replay=items)
+    return Verifier(snapshot, assumed_breach=names, replay=items, aws_checks=_aws_checks(args))
+
+
+def _aws_checks(args: argparse.Namespace) -> Any:
+    """Live AWS second opinion for checks V5 and V6, or None when --aws was not given.
+
+    It reads IAM and Access Analyzer only (the `pt-reader` role's permissions); it writes nothing.
+    """
+    if not getattr(args, "aws", False):
+        return None
+    import boto3
+
+    from pathtrace.verify.aws_checks import AwsChecks
+
+    profile = getattr(args, "aws_profile", None)
+    region = getattr(args, "region", None) or "ap-southeast-2"
+    session = boto3.Session(profile_name=profile) if profile else boto3.Session()
+    return AwsChecks(session, region)
 
 
 def _checks_line(verdict: Any) -> str:
@@ -620,6 +637,70 @@ def _verify(args: argparse.Namespace) -> int:
         if bundle:
             print(f"evidence: {bundle}")
     return 0 if verdict.passed else 1
+
+
+def _apply(args: argparse.Namespace) -> int:
+    """Apply an approved patch to live AWS (as pt-apply), or reverse one from its undo record.
+
+    Both directions change live AWS, so they need `--yes`. Applying writes an undo record so the change
+    can always be reversed. The executor only runs the typed operations and only touches lab-tagged
+    resources (the pt-apply role's policy enforces that); a human approves the patch before this runs.
+    """
+    import boto3
+    from pydantic import ValidationError
+
+    from pathtrace.patch.executor import Executor, ExecutorError
+    from pathtrace.schemas import UndoRecord
+
+    if bool(args.patch) == bool(args.undo):
+        print("pathtrace: error: give exactly one of --patch or --undo", file=sys.stderr)
+        return 2
+    try:
+        session = boto3.Session(profile_name=args.profile) if args.profile else boto3.Session()
+        executor = Executor(session, args.region)
+    except Exception as exc:  # noqa: BLE001 - surface any credential error cleanly
+        print(f"pathtrace: error: {_printable(str(exc))}", file=sys.stderr)
+        return 2
+
+    if args.undo:
+        try:
+            with open(args.undo, encoding="utf-8") as handle:
+                record = UndoRecord.model_validate_json(handle.read())
+        except (OSError, ValidationError) as exc:
+            print(f"pathtrace: error: {_printable(str(exc))}", file=sys.stderr)
+            return 2
+        if not args.yes:
+            print(f"reversing patch {record.patch_id} changes live AWS; re-run with --yes", file=sys.stderr)
+            return 2
+        try:
+            executor.undo(record)
+        except ExecutorError as exc:
+            print(f"pathtrace: undo failed: {_printable(str(exc))}", file=sys.stderr)
+            return 1
+        print(f"reversed patch {record.patch_id} ({len(record.steps)} step(s))")
+        return 0
+
+    try:
+        with open(args.patch, encoding="utf-8") as handle:
+            data = json.load(handle)
+    except (OSError, ValueError) as exc:
+        print(f"pathtrace: error: {_printable(str(exc))}", file=sys.stderr)
+        return 2
+    patch_id = data.get("patch_id", "?") if isinstance(data, dict) else "?"
+    if not args.yes:
+        print(f"applying patch {patch_id} changes live AWS; re-run with --yes", file=sys.stderr)
+        return 2
+    try:
+        record = executor.apply(data)
+    except (ExecutorError, ValueError, ValidationError) as exc:
+        print(f"pathtrace: apply failed: {_printable(str(exc))}", file=sys.stderr)
+        return 1
+    out = Path(args.out) if args.out else Path("data/undo") / f"{record.patch_id}.json"
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(record.model_dump_json(indent=2), encoding="utf-8")
+    print(f"applied patch {record.patch_id} ({len(record.steps)} op(s))")
+    print(f"undo record written to {out}; reverse with: pathtrace apply --undo {out} --yes")
+    return 0
 
 
 def _provider_factory(args: argparse.Namespace) -> Any:
@@ -1035,17 +1116,48 @@ def build_parser() -> argparse.ArgumentParser:
         sub.add_argument("--out", metavar="DIR", help="write an evidence bundle for each verified patch here")
         sub.add_argument("--format", choices=("text", "json"), default="text")
 
+    def add_aws_check_options(sub: argparse.ArgumentParser) -> None:
+        sub.add_argument(
+            "--aws",
+            action="store_true",
+            help="also run checks V5 and V6 live against AWS (IAM + Access Analyzer, read-only)",
+        )
+        sub.add_argument(
+            "--aws-profile", metavar="NAME", help="AWS profile for the live checks (e.g. pt-reader)"
+        )
+        sub.add_argument("--region", default="ap-southeast-2", help="region for the live checks")
+
     fix = commands.add_parser("fix", help="find verified fixes for attack paths with the min-cut baseline")
     add_remediation_options(fix)
+    add_aws_check_options(fix)
     fix.add_argument("--path", action="append", metavar="ID", help="fix this path (repeat for several)")
     fix.add_argument("--all", action="store_true", help="every path, not just the top ones")
     fix.add_argument("--top", type=int, default=5, help="how many of the highest-risk paths (default: 5)")
     fix.set_defaults(handler=_fix, no_paths=False)
 
-    verify = commands.add_parser("verify", help="run the verifier (V0 to V4, offline) on a patch file")
+    verify = commands.add_parser(
+        "verify", help="run the verifier (V0 to V4; V5/V6 with --aws) on a patch file"
+    )
     add_remediation_options(verify)
+    add_aws_check_options(verify)
     verify.add_argument("--patch", required=True, metavar="FILE", help="patch JSON file")
     verify.set_defaults(handler=_verify, no_paths=False)
+
+    apply_ = commands.add_parser(
+        "apply",
+        help="apply an approved patch to live AWS as pt-apply, or reverse one with --undo (needs AWS)",
+    )
+    apply_.add_argument("--patch", metavar="FILE", help="patch JSON file to apply")
+    apply_.add_argument("--undo", metavar="FILE", help="undo-record JSON file to reverse a past apply")
+    apply_.add_argument("--profile", help="AWS profile to use (e.g. pt-apply)")
+    apply_.add_argument("--region", default="ap-southeast-2", help="region (default: ap-southeast-2)")
+    apply_.add_argument(
+        "--out", metavar="FILE", help="where to write the undo record (default: data/undo/<patch_id>.json)"
+    )
+    apply_.add_argument(
+        "--yes", action="store_true", help="confirm: this changes live AWS (or reverses a change)"
+    )
+    apply_.set_defaults(handler=_apply)
 
     def add_model_options(sub: argparse.ArgumentParser) -> None:
         sub.add_argument(

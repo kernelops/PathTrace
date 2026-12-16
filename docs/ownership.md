@@ -10,7 +10,7 @@ Updated as phases finish or change hands. The report and viva use it.
 | N4 Collectors and live data | Nishant | Nishant | Done: 12 plugins, store, sweeper, sanitiser; 25 paths found on the real vuln account |
 | N5 Provenance engine | Nishant | Nishant | Done: resolved real edges to CloudTrail actor+event+time on the live vuln account (P5, P10) |
 | N6 Response plane | Nishant | | |
-| N7 Applying fixes and AWS checks | Nishant | | |
+| N7 Applying fixes and AWS checks | Nishant | Nishant | Done: executor (14 ops, apply/undo), Access Analyzer + IAM checks (V5/V6), Bedrock provider, wired into the CLI (`apply`, `verify --aws`) |
 | N8 Managed services and tool comparison | Nishant | | dropped on free plan; open-source comparison only |
 | N9 Live experiments, report, demo | Nishant | | |
 | S1 Repo and contracts | Suneesh | Suneesh | Done |

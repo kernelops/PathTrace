@@ -185,18 +185,31 @@ def imports_of(path: Path) -> set[str]:
     return names
 
 
-def test_no_agent_module_imports_boto3_except_the_one_that_checks_for_credentials():
+# sandbox.py reaches boto3 only to prove credentials are absent; bedrock.py is the managed-model
+# backend and is the one provider that calls AWS (bedrock-runtime, for inference only). Both import
+# the SDK inside a function, never at module load, so importing the agent pulls in no AWS client.
+AWS_TOUCHING = {"sandbox.py", "bedrock.py"}
+
+
+def test_no_agent_module_imports_an_aws_client_except_the_two_that_must():
     for path in AGENT.rglob("*.py"):
-        found = imports_of(path)
-        if path.name == "sandbox.py":
+        if path.name in AWS_TOUCHING:
             continue
+        found = imports_of(path)
         assert not ({"boto3", "botocore", "moto"} & found), f"{path.name} imports an AWS client"
 
 
-def test_the_sandbox_imports_boto3_only_inside_the_function_that_asks():
-    tree = ast.parse((AGENT / "sandbox.py").read_text(encoding="utf-8"))
-    top_level = {a.name for n in tree.body if isinstance(n, ast.Import) for a in n.names}
-    assert "boto3" not in top_level
+@pytest.mark.parametrize("name", sorted(AWS_TOUCHING))
+def test_the_aws_touching_modules_import_the_sdk_only_inside_functions(name):
+    path = next(AGENT.rglob(name))
+    tree = ast.parse(path.read_text(encoding="utf-8"))
+    top_level: set[str] = set()
+    for node in tree.body:
+        if isinstance(node, ast.Import):
+            top_level |= {a.name.split(".")[0] for a in node.names}
+        elif isinstance(node, ast.ImportFrom) and node.module:
+            top_level.add(node.module.split(".")[0])
+    assert not ({"boto3", "botocore", "moto"} & top_level), f"{name} imports an AWS client at module load"
 
 
 def test_the_tools_only_read_the_modules_they_were_given():

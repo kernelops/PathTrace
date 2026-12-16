@@ -1,18 +1,22 @@
 # PathTrace Makefile
 # Local targets (anyone): install, test, lint, fmt, dashboard
-# AWS targets (Nishant only): up, down, seed, telemetry-up, config-on/off, response-up, scan, attack, verify, sweep
+# AWS targets (Nishant only): up, down, seed, telemetry-up, config-on/off, response-up, collect, scan, attack, fix, verify, apply, undo, sweep
 # Most AWS targets start working as their phase is built. See docs/build.md, Appendix.
 
 ENV ?= vuln
 GEN ?= baseline
+PATCH ?=           # patch JSON file for `make verify` / `make apply`
+UNDO ?=            # undo-record JSON file for `make undo`
+AWS ?=             # set AWS=1 to add AWS's live second opinion (checks V5/V6) to fix/verify
 PROFILE ?=         # empty = use the credentials in this shell (. scripts/reader_env.sh). Or PROFILE=pt-reader
 PROFILE_ARG = $(if $(PROFILE),--profile $(PROFILE),)
+AWS_ARG = $(if $(AWS),--aws $(if $(PROFILE),--aws-profile $(PROFILE),),)
 TFARGS ?=          # extra Terraform flags, e.g. make up ENV=clean TFARGS="-var enable_rds=true"
 PY  ?= python3
 
 .PHONY: help install test lint fmt typecheck dashboard \
         plan up down seed telemetry-up telemetry-plan telemetry-down config-on config-off validate-logs response-up \
-        collect scan provenance attack verify sweep
+        collect scan provenance attack fix verify apply undo sweep
 
 help:
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-14s %s\n", $$1, $$2}'
@@ -97,8 +101,24 @@ scan:          ## posture checks + attack paths on the newest snapshot for ENV (
 attack:        ## run an attack script: make attack SCENARIO=P1
 	bash attacks/$(SCENARIO).sh
 
-verify:        ## propose and verify a fix: make verify PATH_ID=P1 GEN=baseline|agent
-	pathtrace verify --path $(PATH_ID) --generator $(GEN)
+fix:           ## find verified fixes for ENV's newest snapshot (offline; AWS=1 adds the live V5/V6 check)
+	@latest=$$(ls -t data/snapshots/$(ENV)-*.json 2>/dev/null | head -1); \
+	if [ -z "$$latest" ]; then echo "no snapshot for ENV=$(ENV); run: make collect ENV=$(ENV)"; exit 1; fi; \
+	echo "fixing $$latest"; pathtrace fix --from "$$latest" --all --out data/bundles $(AWS_ARG)
+
+verify:        ## verify a patch file against ENV's snapshot: make verify PATCH=patch.json [AWS=1]
+	@test -n "$(PATCH)" || { echo "give a patch: make verify PATCH=path/to/patch.json"; exit 1; }
+	@latest=$$(ls -t data/snapshots/$(ENV)-*.json 2>/dev/null | head -1); \
+	if [ -z "$$latest" ]; then echo "no snapshot for ENV=$(ENV); run: make collect ENV=$(ENV)"; exit 1; fi; \
+	pathtrace verify --from "$$latest" --patch $(PATCH) --out data/bundles $(AWS_ARG)
+
+apply:         ## apply an APPROVED patch to AWS as pt-apply: make apply PATCH=patch.json (needs pt-apply creds)
+	@test -n "$(PATCH)" || { echo "give a patch: make apply PATCH=path/to/patch.json"; exit 1; }
+	pathtrace apply --patch $(PATCH) $(PROFILE_ARG) --region ap-southeast-2 --yes
+
+undo:          ## reverse an applied patch from its undo record: make undo UNDO=data/undo/<patch_id>.json
+	@test -n "$(UNDO)" || { echo "give an undo record: make undo UNDO=data/undo/<patch_id>.json"; exit 1; }
+	pathtrace apply --undo $(UNDO) $(PROFILE_ARG) --region ap-southeast-2 --yes
 
 sweep:         ## list anything still billing; fails if something is left
 	pathtrace sweep $(PROFILE_ARG) --region ap-southeast-2

@@ -166,6 +166,32 @@ def test_verify_reports_a_missing_or_unreadable_patch_with_exit_code_2(tmp_path,
     assert "pathtrace: error" in capsys.readouterr().err
 
 
+# ---------- the --aws live second opinion (V5/V6) ----------
+
+
+def test_aws_checks_are_off_unless_asked_for():
+    import argparse
+
+    from pathtrace.cli import _aws_checks
+
+    assert _aws_checks(argparse.Namespace()) is None
+    assert _aws_checks(argparse.Namespace(aws=False)) is None
+
+
+def test_the_aws_flag_builds_a_live_checker(monkeypatch):
+    import argparse
+
+    import boto3
+
+    from pathtrace.cli import _aws_checks
+    from pathtrace.verify.aws_checks import AwsChecks
+    from tests.unit.test_executor import FakeSession
+
+    monkeypatch.setattr(boto3, "Session", lambda **kwargs: FakeSession())
+    checker = _aws_checks(argparse.Namespace(aws=True, aws_profile="pt-reader", region="ap-southeast-2"))
+    assert isinstance(checker, AwsChecks)
+
+
 # ---------- the replay file N7 owns ----------
 
 

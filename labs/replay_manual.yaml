@@ -1,3 +1,31 @@
-# Hand-written legitimate actions for verifier check V3. Phase N7.
-# - {principal: role/web-role, action: s3:GetObject, resource: arn:aws:s3:::pt-customer-data-SUFFIX/app/*}
+# Hand-written legitimate actions for verifier check V3 (phase N7).
+#
+# V3 says a fix must not break normal use: the verifier checks that every action here is still allowed
+# after a patch. History from CloudTrail (`--events`) is the main source; this list fills the gaps for
+# use the logs may not have captured. A principal is `role/<name>`, `user/<name>`, a bare name, or an ARN.
+#
+# Two things about the lab's names:
+#   * SUFFIX is the account id. The buckets are pt-customer-data-SUFFIX and pt-public-assets-SUFFIX, and
+#     every ARN with an account field uses it too. Render the real values after you deploy:
+#         scripts/render_answer_key.sh        (prints the rendered answer_key; use the same SUFFIX here)
+#     The account id is never committed, so leave SUFFIX as a placeholder in git and fill a local copy.
+#   * A principal not in the snapshot is ignored with a warning, and an action the evaluator did not allow
+#     before the patch is counted "not applicable", so a wrong name weakens V3 but never fails it falsely.
+#
+# The default below is an empty list, so V3 is skipped until you add normal use. The lab's legitimate
+# actions are listed, commented out, as a starting point. Uncomment them (and fix SUFFIX) for the
+# experiments in N9, or rely on `--events` to build the replay set from real activity.
+#
+# actions:
+#   # the web server reads application objects, but not the customer PII outside app/
+#   - {principal: role/web-role, action: s3:GetObject, resource: "arn:aws:s3:::pt-customer-data-SUFFIX/app/*", note: P1 app reads}
+#   # the web server reads and writes the customers table
+#   - {principal: role/web-role, action: dynamodb:GetItem, resource: "arn:aws:dynamodb:ap-southeast-2:SUFFIX:table/customers", note: P2 app reads}
+#   - {principal: role/web-role, action: dynamodb:PutItem, resource: "arn:aws:dynamodb:ap-southeast-2:SUFFIX:table/customers", note: P2 app writes}
+#   # the orders API's function queries the same table
+#   - {principal: role/orders-fn-role, action: dynamodb:Query, resource: "arn:aws:dynamodb:ap-southeast-2:SUFFIX:table/customers", note: P3 orders API}
+#   # the URL function reads the database credentials secret
+#   - {principal: role/url-fn-role, action: secretsmanager:GetSecretValue, resource: "arn:aws:secretsmanager:ap-southeast-2:SUFFIX:secret:db-creds*", note: P4 reads db-creds}
+#   # the public assets bucket is meant to serve public static files
+#   - {principal: role/web-role, action: s3:GetObject, resource: "arn:aws:s3:::pt-public-assets-SUFFIX/*", note: P5 public assets}
 actions: []

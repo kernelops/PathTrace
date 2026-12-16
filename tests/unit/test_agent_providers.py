@@ -13,6 +13,7 @@ from pathtrace.agent.providers import (
     make_provider,
 )
 from pathtrace.agent.providers.base import MAX_RESPONSE_BYTES, parse_json_object, post_json
+from pathtrace.agent.providers.bedrock import BedrockProvider
 from pathtrace.interfaces import LlmProvider
 
 MESSAGES = [{"role": "system", "content": "rules"}, {"role": "user", "content": "task"}]
@@ -235,12 +236,17 @@ def test_make_provider_builds_what_the_command_line_names():
     assert isinstance(make_provider("ollama", "m"), OllamaProvider)
     provider = make_provider("openai", "m", base_url="https://x/v1", api_key_env="K", json_mode="object")
     assert isinstance(provider, OpenAICompatibleProvider) and provider.json_mode == "object"
+    bedrock = make_provider("bedrock", "claude", region="eu-west-1", json_mode="object")
+    assert isinstance(bedrock, BedrockProvider)
+    assert bedrock.region == "eu-west-1" and bedrock.json_mode == "object"
+    assert make_provider("bedrock", "claude").region == "ap-southeast-2"
 
 
 @pytest.mark.parametrize(
     "kwargs",
     [
-        {"kind": "bedrock", "model": "m"},
+        {"kind": "mystery", "model": "m"},
+        {"kind": "bedrock", "model": "m", "json_mode": "xml"},
         {"kind": "openai", "model": "m"},
         {"kind": "openai", "model": "m", "base_url": "https://x"},
         {"kind": "openai", "model": "m", "base_url": "https://x", "api_key_env": "K", "json_mode": "xml"},
@@ -249,3 +255,90 @@ def test_make_provider_builds_what_the_command_line_names():
 def test_make_provider_refuses_what_it_cannot_build(kwargs):
     with pytest.raises(ValueError):
         make_provider(**kwargs)
+
+
+# ---------- Amazon Bedrock ----------
+
+
+class FakeRuntime:
+    """A stand-in bedrock-runtime client: records the Converse call and answers with a reply or raises."""
+
+    def __init__(self, reply=None, error: Exception | None = None) -> None:
+        self.reply, self.error, self.calls = reply, error, []
+
+    def converse(self, **params):
+        self.calls.append(params)
+        if self.error:
+            raise self.error
+        return self.reply
+
+
+def bedrock_reply(blocks, usage=None):
+    return {"output": {"message": {"content": blocks}}, "usage": usage or {}}
+
+
+def test_bedrock_forces_a_tool_call_and_returns_its_structured_input():
+    runtime = FakeRuntime(
+        bedrock_reply(
+            [{"toolUse": {"name": "Proposal", "input": {"ops": [1]}}}],
+            usage={"inputTokens": 80, "outputTokens": 12},
+        )
+    )
+    provider = BedrockProvider("claude", "ap-southeast-2", client=runtime)
+    assert isinstance(provider, LlmProvider)
+    assert provider.complete(MESSAGES, SCHEMA) == {"ops": [1]}
+    params = runtime.calls[0]
+    assert params["modelId"] == "claude"
+    assert params["inferenceConfig"] == {"temperature": 0}
+    assert params["system"] == [{"text": "rules"}]
+    assert params["messages"] == [{"role": "user", "content": [{"text": "task"}]}]
+    tool = params["toolConfig"]["tools"][0]["toolSpec"]
+    assert tool["name"] == "Proposal" and tool["inputSchema"]["json"] == SCHEMA
+    assert params["toolConfig"]["toolChoice"] == {"tool": {"name": "Proposal"}}
+    assert (provider.last_usage.prompt_tokens, provider.last_usage.completion_tokens) == (80, 12)  # type: ignore[union-attr]
+
+
+def test_bedrock_object_mode_sends_no_tool_and_parses_the_text():
+    runtime = FakeRuntime(bedrock_reply([{"text": '```json\n{"ops": []}\n```'}]))
+    provider = BedrockProvider("m", "ap-southeast-2", client=runtime, json_mode="object")
+    assert provider.complete(MESSAGES, SCHEMA) == {"ops": []}
+    assert "toolConfig" not in runtime.calls[0]
+
+
+def test_bedrock_records_usage_for_each_call():
+    runtime = FakeRuntime(
+        bedrock_reply([{"toolUse": {"input": {}}}], usage={"inputTokens": 40, "outputTokens": 5})
+    )
+    provider = BedrockProvider("m", "ap-southeast-2", client=runtime)
+    provider.complete(MESSAGES, SCHEMA)
+    provider.complete(MESSAGES, SCHEMA)
+    total = provider.usage_log.total
+    assert (total.prompt_tokens, total.completion_tokens) == (80, 10) and total.seconds >= 0
+
+
+@pytest.mark.parametrize(
+    "reply",
+    [
+        {},
+        {"output": {"message": {"content": "not a list"}}},
+        bedrock_reply([{"toolUse": {"input": "not a dict"}}]),
+        bedrock_reply([{"text": "no json here"}]),
+        bedrock_reply([{"other": 1}]),
+    ],
+)
+def test_bedrock_refuses_a_reply_without_a_json_answer(reply):
+    provider = BedrockProvider("m", "ap-southeast-2", client=FakeRuntime(reply))
+    with pytest.raises(ProviderError):
+        provider.complete(MESSAGES, SCHEMA)
+
+
+def test_bedrock_needs_at_least_one_user_message():
+    provider = BedrockProvider("m", "ap-southeast-2", client=FakeRuntime(bedrock_reply([])))
+    with pytest.raises(ProviderError, match="user message"):
+        provider.complete([{"role": "system", "content": "only rules"}], SCHEMA)
+
+
+def test_bedrock_turns_a_client_failure_into_a_provider_error():
+    provider = BedrockProvider("m", "ap-southeast-2", client=FakeRuntime(error=RuntimeError("boom")))
+    with pytest.raises(ProviderError, match="could not be reached"):
+        provider.complete(MESSAGES, SCHEMA)
