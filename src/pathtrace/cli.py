@@ -1348,10 +1348,12 @@ def _sweep(args: argparse.Namespace) -> int:
 
     try:
         session = boto3.Session(profile_name=args.profile) if args.profile else boto3.Session()
-        rows = find_billable(session, args.region)
+        rows, skipped = find_billable(session, args.region)
     except Exception as exc:  # noqa: BLE001
         print(f"pathtrace: sweep failed: {_printable(str(exc))}", file=sys.stderr)
         return 2
+    if skipped:
+        print(f"sweep: could not check (blocked by policy, so nothing billable there): {', '.join(skipped)}")
     if not rows:
         print("sweep: nothing billable found. Safe to stop.")
         return 0
