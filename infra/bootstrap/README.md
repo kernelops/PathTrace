@@ -26,7 +26,7 @@ About 26 resources in total.
 ## Before you start
 
 - [ ] IAM user `pt-admin` exists with the `AdministratorAccess` policy attached.
-- [ ] An access key exists for `pt-admin` (step 1) and an MFA device is assigned to it (step 2).
+- [ ] An access key exists for `pt-admin` (step 1), the terminal knows it (step 3), and an MFA device is assigned to it (step 2), or you chose `require_mfa = false`.
 - [ ] You know your project's region: https://settings.aws.com, **Project**, **Overview**, **Additional info**, **Region**. This guide assumes `ap-southeast-2`.
 - [ ] A **new** terminal, so `aws`, `terraform` and `sam` are found.
 
@@ -36,11 +36,32 @@ About 26 resources in total.
 
 Console: **IAM**, **Users**, `pt-admin`, **Security credentials** tab, **Create access key**. Choose use case **Command Line Interface (CLI)**, tick the confirmation, then **Create access key**. Keep the page open, or download the `.csv`, until step 3 is done. Never paste the secret anywhere except the `aws configure` prompt. Never commit it.
 
-### 2. Give pt-admin an MFA device
+### 2. Give pt-admin an MFA device (from the terminal)
 
-Same user page, **Security credentials**, **Multi-factor authentication (MFA)**, **Assign MFA device**. Name it `pt-admin-mfa`, choose **Authenticator app**, scan the QR code with your phone app, then type two consecutive codes. Afterwards, copy the **MFA device identifier** (an ARN ending in `:mfa/pt-admin-mfa`). Step 8 needs it.
+The IAM console hides MFA for users in this experience because they cannot sign in to the console. The API still allows it, so do steps 3 first, then this one.
 
-### 3. Teach the terminal who pt-admin is
+```bash
+# 1. Create the virtual device. The QR image holds the secret, so it goes in /tmp and is deleted after.
+aws iam create-virtual-mfa-device --virtual-mfa-device-name pt-admin-mfa \
+  --bootstrap-method QRCodePNG --outfile /tmp/pt-mfa-qr.png --profile pt-admin
+xdg-open /tmp/pt-mfa-qr.png        # scan it with your authenticator app
+
+# 2. Turn it on with two codes in a row (wait for the app to show a new code between them).
+ACCOUNT=$(aws sts get-caller-identity --query Account --output text --profile pt-admin)
+aws iam enable-mfa-device --user-name pt-admin \
+  --serial-number arn:aws:iam::$ACCOUNT:mfa/pt-admin-mfa \
+  --authentication-code1 CODE_ONE --authentication-code2 CODE_TWO --profile pt-admin
+
+# 3. Check, then delete the QR image.
+aws iam list-mfa-devices --user-name pt-admin --profile pt-admin
+rm -f /tmp/pt-mfa-qr.png
+```
+
+Your MFA device ARN (needed in step 8) is `arn:aws:iam::<account id>:mfa/pt-admin-mfa`.
+
+**If AWS refuses** (an `AccessDenied` or a service control policy message): put `require_mfa = false` in `terraform.tfvars` and skip MFA. The roles then trust `pt-admin` with no MFA code, so the access key alone is enough to use them. Protect the key, and prefer the `aws login` alternative below if you can make it work.
+
+### 3. Teach the terminal who pt-admin is (do this before step 2)
 
 ```bash
 aws configure --profile pt-admin
