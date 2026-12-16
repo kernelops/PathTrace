@@ -12,6 +12,7 @@ Needs lab credentials in the environment (run `. scripts/deployer_env.sh` first)
 from __future__ import annotations
 
 import argparse
+import os
 import csv
 import io
 import json
@@ -64,6 +65,8 @@ def main() -> int:
     ap.add_argument("--table")
     args = ap.parse_args()
 
+    region = os.environ.get("AWS_REGION") or os.environ.get("AWS_DEFAULT_REGION") or "ap-southeast-2"
+    s3 = boto3.client("s3", region_name=region)
     bucket = args.bucket or tf_output("customer_bucket")
     table_name = args.table or tf_output("customers_table")
     rows = fake_customers(args.rows)
@@ -72,12 +75,12 @@ def main() -> int:
     writer = csv.DictWriter(buf, fieldnames=list(rows[0].keys()))
     writer.writeheader()
     writer.writerows(rows)
-    boto3.client("s3").put_object(
+    s3.put_object(
         Bucket=bucket, Key="app/customers.csv", Body=buf.getvalue().encode(), ContentType="text/csv"
     )
     print(f"wrote {len(rows)} fake customers to s3://{bucket}/app/customers.csv")
 
-    table = boto3.resource("dynamodb").Table(table_name)
+    table = boto3.resource("dynamodb", region_name=region).Table(table_name)
     with table.batch_writer() as batch:
         for row in rows:
             batch.put_item(Item=row)
@@ -85,7 +88,7 @@ def main() -> int:
 
     # A second object outside the app/ prefix, so the hardened web-role (which may read only app/*)
     # is seen to be unable to read everything.
-    boto3.client("s3").put_object(
+    s3.put_object(
         Bucket=bucket, Key="exports/full_dump.json", Body=json.dumps(rows).encode()
     )
     return 0

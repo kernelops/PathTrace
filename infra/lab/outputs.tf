@@ -55,3 +55,11 @@ output "function_url" {
   description = "The url-fn function URL."
   value       = aws_lambda_function_url.url.function_url
 }
+
+output "web_public_ip" {
+  value = aws_instance.web.public_ip
+}
+
+output "web_instance_id" {
+  value = aws_instance.web.id
+}
