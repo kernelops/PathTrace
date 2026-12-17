@@ -9,9 +9,14 @@ from collections.abc import Callable
 from typing import Any
 
 import boto3
+from botocore.config import Config
 from botocore.exceptions import ClientError
 
-from pathtrace.collect.base import BOTO_CFG, optional, paginate
+from pathtrace.collect.base import optional, paginate
+
+# The sweep is the check that nothing is still billing, so it must not hang on a bad connection: give up on a
+# stalled call after a few seconds and say so, instead of waiting for ever (and never read that as "clean").
+SWEEP_CFG = Config(connect_timeout=8, read_timeout=30, retries={"mode": "standard", "max_attempts": 3})
 
 # A service the account's SCP or this role is not allowed to read cannot be billing anything, so the
 # sweep skips it and says so, instead of failing. On the Free plan an SCP explicitly denies several
@@ -20,7 +25,7 @@ _DENIED = ("AccessDenied", "AccessDeniedException", "UnauthorizedOperation", "Au
 
 
 def _c(session: boto3.Session, service: str, region: str) -> Any:
-    return session.client(service, region_name=region, config=BOTO_CFG)
+    return session.client(service, region_name=region, config=SWEEP_CFG)
 
 
 def find_billable(session: boto3.Session, region: str) -> tuple[list[dict[str, str]], list[str]]:

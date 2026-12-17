@@ -1547,6 +1547,11 @@ def _sweep(args: argparse.Namespace) -> int:
         rows, skipped = find_billable(session, args.region)
     except Exception as exc:  # noqa: BLE001
         print(f"pathtrace: sweep failed: {_printable(str(exc))}", file=sys.stderr)
+        if "Could not connect" in str(exc) or "timed out" in str(exc) or "Name or service" in str(exc):
+            print(
+                "The network to AWS is not answering. This is NOT a clean result: run the sweep again.",
+                file=sys.stderr,
+            )
         return 2
     if args.out:
         _write_hygiene(args, session, rows)
