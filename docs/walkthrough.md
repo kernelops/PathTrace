@@ -1,7 +1,8 @@
 # PathTrace walkthrough
 
 What the project is, what runs where, every AWS service it uses and why, every dashboard page, and a script
-to present it. The short day-of checklist is `docs/demo.md`.
+to present it. The short day-of checklist is `docs/demo.md`, and what to show in the AWS console is in
+`docs/aws-tour.md`.
 
 ## 1. The idea in one paragraph
 
