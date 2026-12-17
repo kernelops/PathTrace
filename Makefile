@@ -19,7 +19,7 @@ TOP_ARG = $(if $(filter all,$(TOP)),--all,--top $(TOP))
 TFARGS ?=          # extra Terraform flags, e.g. make up ENV=clean TFARGS="-var enable_rds=true"
 PY  ?= python3
 
-.PHONY: help install test lint fmt typecheck dashboard \
+.PHONY: help install test lint fmt typecheck dashboard live-dashboard \
         plan up down seed telemetry-up telemetry-plan telemetry-down config-on config-off validate-logs response-up check-patterns \
         collect scan provenance attack fix verify apply undo sweep
 
@@ -44,8 +44,12 @@ fmt:           ## auto-format
 typecheck:     ## mypy
 	mypy
 
-dashboard:     ## run the Streamlit dashboard (phase S9)
+dashboard:     ## run the Streamlit dashboard on the demo data (phase S9)
 	streamlit run src/pathtrace/dashboard/app.py
+
+live-dashboard: ## dashboard on YOUR lab results (data/live), with Approve/Undo on live AWS via pt-apply + MFA
+	scripts/make_live_workspace.sh
+	PATHTRACE_EXECUTOR=pathtrace.patch.live_bundle:live_bundle pathtrace dashboard --workspace data/live
 
 # ---------- AWS (Nishant) ----------
 plan:          ## preview the lab: make plan ENV=clean|vuln|nearmiss   (needs: . scripts/deployer_env.sh)
