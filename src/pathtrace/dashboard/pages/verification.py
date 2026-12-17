@@ -75,16 +75,13 @@ def render(st: Any, ctx: Any) -> None:
         ]
     )
     with picture:
-        left, right = st.columns(2)
-        with left:
-            st.subheader("Before")
-            st.caption("Red: the arrow the fix removes.")
-            graphview.show(st, views.chain(ctx.ws, ctx.scan, path_id), height=320)
-        with right:
-            st.subheader("After")
-            st.caption("Dashed grey: removed. The path no longer reaches its target.")
-            after = views.chain(ctx.ws, ctx.scan, path_id, removed=data.get("removed", []))
-            graphview.show(st, after, height=320)
+        st.subheader("Before")
+        st.caption("Red: the arrow the fix removes.")
+        graphview.show(st, views.chain(ctx.ws, ctx.scan, path_id), height=300)
+        st.subheader("After")
+        st.caption("Dashed grey: removed by the fix. The path no longer reaches its target.")
+        after = views.chain(ctx.ws, ctx.scan, path_id, removed=data.get("removed", []))
+        graphview.show(st, after, height=300)
         if data["removed_edges"]:
             st.text("Removed: " + "; ".join(data["removed_edges"]))
     with patch:

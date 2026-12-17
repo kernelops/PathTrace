@@ -31,6 +31,7 @@ The analysis runs on your laptop against saved snapshots. Only the response plan
 | File | What it is |
 |---|---|
 | [docs/walkthrough.md](docs/walkthrough.md) | **Start here.** What the project is, what runs where, every AWS service and why, every dashboard page, a presentation script |
+| [docs/dashboard-guide.md](docs/dashboard-guide.md) | Every dashboard page in plain words, and the order to present them |
 | [docs/aws-tour.md](docs/aws-tour.md) | What to open in the AWS console, what to say at each stop, and every AWS configuration |
 | [docs/demo.md](docs/demo.md) | Day-before commands and the live demo steps |
 | [docs/aws-account-notes.md](docs/aws-account-notes.md) | What the Free plan blocks and what we used instead |

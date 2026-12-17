@@ -107,6 +107,7 @@ _TEMPLATE = """<!doctype html>
   .fix { color: #fca5a5; }
   .hint { color: #64748b; }
   div.vis-tooltip { position: absolute; }
+  @media (max-width: 760px) { #side, #legend, #details { display: none !important; } }  /* in a narrow space the diagram gets the room */
 </style></head>
 <body>
 <div id="wrap">
@@ -115,6 +116,7 @@ _TEMPLATE = """<!doctype html>
     <select id="pick" aria-label="Highlight an attack path"></select>
     <button id="fit" type="button">Fit to screen</button>
     <button id="reset" type="button">Show everything</button>
+    <button id="details" type="button">Details</button>
     <div id="legend"></div>
   </div>
   <div id="main"><div id="net"></div><div id="side"></div></div>
@@ -131,11 +133,11 @@ const tip = (text) => { const d = el('div', text);
                     'border:1px solid #334155;border-radius:6px;font:12px system-ui,sans-serif';
   return d; };
 
+let focusNodes = null;  // the boxes to keep in view when the panel opens or closes
 const byNode = Object.fromEntries(DATA.nodes.map((n) => [n.id, n]));
 const byEdge = Object.fromEntries(DATA.edges.map((e) => [e.id, e]));
 const hasLevels = DATA.nodes.every((n) => n.level !== undefined && n.level !== null);
-const shortLabel = (s) => (s.length > 28 ? s.slice(0, 27) + '…' : s);
-const widest = Math.max(...DATA.nodes.map((n) => shortLabel(n.label).length));
+const shortLabel = (s) => (s.length > 40 ? s.slice(0, 39) + '…' : s);
 const EDGE_COLOUR = { cut: '#ef4444', removed: '#64748b', conditional: '#94a3b8', normal: '#64748b' };
 
 function nodeOptions(n, on) {
@@ -145,6 +147,7 @@ function nodeOptions(n, on) {
   return {
     id: n.id, label: k.icon + ' ' + shortLabel(n.label) + extra, shape: 'box', opacity: on ? 1 : 0.14,
     margin: { top: 9, bottom: 9, left: 12, right: 12 }, shapeProperties: { borderRadius: 8 },
+    widthConstraint: { maximum: 150 },
     borderWidth: target ? 4 : 2, borderWidthSelected: 4,
     color: { background: k.fill, border: k.border,
              highlight: { background: k.fill, border: '#ffffff' }, hover: { background: k.fill, border: '#ffffff' } },
@@ -177,7 +180,7 @@ const nodes = new vis.DataSet(DATA.nodes.map((n) => {
 const edges = new vis.DataSet(DATA.edges.map((e) => edgeOptions(e, true)));
 const network = new vis.Network($('net'), { nodes, edges }, {
   layout: { hierarchical: { enabled: true, direction: 'LR', sortMethod: hasLevels ? 'hubsize' : 'directed',
-            levelSeparation: Math.max(220, widest * 8 + 140), nodeSpacing: 78, treeSpacing: 90, edgeMinimization: true,
+            levelSeparation: 270, nodeSpacing: 78, treeSpacing: 90, edgeMinimization: true,
             parentCentralization: true } },
   physics: false,
   interaction: { hover: true, tooltipDelay: 60, navigationButtons: true, keyboard: { enabled: true, bindToWindow: false },
@@ -193,7 +196,8 @@ function highlight(nodeIds, edgeIds) {
 }
 function reset() {
   highlight(DATA.nodes.map((n) => n.id), DATA.edges.map((e) => e.id));
-  network.unselectAll(); $('pick').value = ''; showHelp();
+  focusNodes = null; network.unselectAll(); $('pick').value = ''; showHelp();
+  if (DATA.merged && typeof setSide === 'function' && side.style.display !== 'none') setSide(false, true);
 }
 function routeButton(p) {
   const b = el('button'); b.type = 'button'; b.className = 'route';
@@ -218,7 +222,7 @@ function showHelp() {
    ['Drag', 'a box to move it, the background to pan; scroll to zoom']].forEach(([a, b]) => row(s, a, b));
 }
 function showPath(p) {
-  highlight(p.nodes, p.edges); network.fit({ nodes: p.nodes, animation: { duration: 400 } }); $('pick').value = p.id;
+  focusNodes = p.nodes; openSide(); highlight(p.nodes, p.edges); network.fit({ nodes: p.nodes, animation: { duration: 400 } }); $('pick').value = p.id;
   const s = panel(p.label, p.id);
   row(s, 'Risk', p.score.toFixed(1) + ' (' + p.band + ')');
   row(s, 'Route', p.nodes.map((n) => byNode[n].label).join('  ->  '));
@@ -226,6 +230,7 @@ function showPath(p) {
 }
 function pathsThrough(test) { return DATA.paths.filter(test); }
 function showNode(id) {
+  openSide();
   const n = byNode[id], k = kinds[n.kind] || kinds.other, ps = pathsThrough((p) => p.nodes.includes(id));
   const nodeIds = new Set([id]), edgeIds = new Set();
   ps.forEach((p) => { p.nodes.forEach((x) => nodeIds.add(x)); p.edges.forEach((x) => edgeIds.add(x)); });
@@ -236,6 +241,7 @@ function showNode(id) {
   ps.forEach((p) => s.appendChild(routeButton(p)));
 }
 function showEdge(id) {
+  openSide();
   const e = byEdge[id], ps = pathsThrough((p) => p.edges.includes(id));
   const nodeIds = new Set([e.src, e.dst]), edgeIds = new Set([id]);
   ps.forEach((p) => { p.nodes.forEach((x) => nodeIds.add(x)); p.edges.forEach((x) => edgeIds.add(x)); });
@@ -261,7 +267,7 @@ if (DATA.paths.length > 1) {
   pick.onchange = () => { const p = DATA.paths.find((x) => x.id === pick.value); if (p) showPath(p); else reset(); };
 } else { pick.style.display = 'none'; $('reset').style.display = DATA.nodes.length > 1 ? '' : 'none'; }
 if (DATA.nodes.length < 7) $('find').style.display = 'none';
-$('fit').onclick = () => network.fit({ animation: { duration: 400 } });
+$('fit').onclick = () => fitView(400);
 $('reset').onclick = reset;
 $('find').oninput = (ev) => {
   const q = ev.target.value.trim().toLowerCase(); if (!q) { reset(); return; }
@@ -276,10 +282,24 @@ Object.keys(kinds).forEach((key) => {
   chip.appendChild(dot); chip.appendChild(document.createTextNode(kinds[key].label)); legend.appendChild(chip);
 });
 showHelp();
-network.once('afterDrawing', () => network.fit());
+const side = $('side');
+function fitView(ms) {  // fit the focused boxes, or everything; `nodes` must be an array, so it is only set when there is a focus
+  const o = { animation: ms ? { duration: ms } : false };
+  if (focusNodes) o.nodes = focusNodes;
+  network.fit(o);
+}
+function setSide(open, refit) {
+  side.style.display = open ? '' : 'none'; $('details').textContent = open ? 'Hide details' : 'Details';
+  if (refit) setTimeout(() => { network.redraw(); fitView(300); }, 60);
+}
+const openSide = () => { if (side.style.display === 'none') setSide(true, true); };
+setSide(false, false);  // the diagram gets the whole width until something is clicked; the Details button opens the panel
+$('details').onclick = () => setSide(side.style.display === 'none', true);
+network.once('afterDrawing', () => fitView(0));
+setTimeout(() => { network.redraw(); fitView(0); }, 200);  // again once the page has settled to its real size
 // An iframe in a hidden tab has no size until it is shown; fit again then, unless the person has moved the view.
 let moved = false;
 ['dragStart', 'zoom', 'click'].forEach((ev) => network.on(ev, () => { moved = true; }));
-window.addEventListener('resize', () => { network.redraw(); if (!moved) network.fit(); });
+window.addEventListener('resize', () => { network.redraw(); if (!moved) fitView(0); });
 </script></body></html>
 """

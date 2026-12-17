@@ -1,0 +1,108 @@
+# The dashboard in plain words
+
+For explaining PathTrace to someone who has not seen it. Each page answers one question. They go in order, from
+"what is wrong" to "who caused it" to "what did the system do about it".
+
+**The one idea:** a normal scanner gives you a list of problems. PathTrace asks a different question: *can an
+attacker actually get from the outside to my data, and what is the one change that stops them?*
+
+## The two boxes in the sidebar
+
+- **Scan:** a snapshot of the AWS account taken at one moment. Pick the newest. Older ones are earlier photos,
+  so you can compare "before" and "after".
+- **Attack path** (on three pages): the list of routes found in that snapshot. Each line reads
+  `62  internet → s3:pt-customer-data  (4 hops)`: the **risk score** out of 100, where the attacker **starts**,
+  what they **reach**, and how many **steps** it takes. Pick one and the page shows that route.
+
+## 1. Overview: "how bad is it?"
+
+The summary. Four numbers (findings, critical findings, attack paths, conditional paths), two bar charts by
+severity, the five riskiest paths, and a trend across scans. **Click a row** to jump to that path.
+
+> "This is one scan of my AWS account. There are 51 problems, but the 30 attack paths are the part that matters:
+> those are the ones an attacker can actually use."
+
+## 2. Findings: "what is misconfigured?"
+
+The list a normal scanner gives: 25 checks based on the CIS security benchmark, e.g. "bucket is public",
+"role has full admin". Each row has a severity, the resource, and a hint how to fix it. Filter by severity.
+
+> "This is the standard approach. The problem is that it is only a list. It does not say which of these
+> problems an attacker can actually chain together."
+
+## 3. Attack paths: "how would an attacker get to my data?"
+
+This is the main page.
+
+- **The big diagram:** every attack path in the snapshot merged into one picture. Each **box** is a resource
+  (a server, a role, a bucket), coloured by kind. Each **arrow** is "this lets the attacker move on".
+  Arrows run left to right, from where the attacker starts to the data they reach.
+  **Red arrows are the cheapest fix.**
+- **What you can do:** drag a box, scroll to zoom, hover for details. **Click a box** to see every path through
+  it. Pick one path from the dropdown to light up just that route. Use the search box to find a resource.
+- **Ranked list:** the same paths as a table. Click a row to open it.
+- **One path in detail:** the chain, why it got its score (how exposed, how damaging, how easy), and the fix.
+
+> "The small diagrams are real: each is one actual route in this account, not a sample. For example: the
+> internet can reach this server on port 22, the server runs as this role, and this role can read the customer
+> bucket. Four steps. Cut any one and the attacker is stopped, so we pick the cheapest one."
+
+## 4. Provenance: "who made this possible, and when?"
+
+*Provenance* means where something came from. Each arrow in an attack path is a fact that is true because
+someone changed something at some moment. This page uses CloudTrail, AWS's log of every action, to find that
+change for each arrow: **who** did it, **what** they did, **when**, and from **which address**.
+
+Columns to mention:
+- **confidence:** `confirmed` means we found the exact event; `inferred` means we matched it by pattern;
+  `unknown` means no record (usually the change happened before logging started).
+- **origin:** `iac` means it was made by our Terraform; anything else would be a manual console change, which is
+  a warning sign.
+
+> "In our lab, the open SSH rule was created at 18:09 by our deployment role, using the AuthorizeSecurityGroupIngress
+> call. In a real company this answers 'who opened this and was it supposed to happen?'"
+
+## 5. Response: "what did the system do on its own?"
+
+The automatic responder running inside AWS. Each row is one run: a dangerous change was detected, and the system
+reacted. Columns show the rule that fired, the resource, the action and whether it was automatic or needed a
+human.
+
+- **MTTD:** time from the change to the alert ("mean time to detect").
+- **MTTR:** time from the change to the verified fix ("mean time to respond").
+- **Waiting for approval:** risky actions pause here until a person approves.
+- **Undo:** every automatic change saved how to reverse it first. Undo and Approve ask for an MFA code.
+
+> "Someone opened SSH to the world. About a minute later the system had removed the rule, checked it was gone,
+> and emailed me. Every step is logged, and I can undo it."
+
+## 6. Verification: "is the fix safe?"
+
+Before any fix is applied, it is tried on a **copy** of the account. This page shows the results of seven
+checks, with a green or red badge each:
+
+| Check | Plain meaning |
+|---|---|
+| V0 | The fix is valid and applies cleanly |
+| V1 | The attack path is gone |
+| V2 | The fix did not open a new path |
+| V3 | Normal use still works (a list of real actions the app performs is replayed) |
+| V4 | The change is as small as it can be |
+| V5, V6 | AWS's own policy tools agree (these need a live AWS call, so they show "skipped" offline) |
+
+Tabs below show the **Before** and **After** diagrams (the removed arrow is dashed), the patch itself, what
+changed, other candidates tried, and a downloadable evidence bundle.
+
+> "A fix is only offered if it breaks the attack and does not break the application."
+
+The line *"still reachable by 1 other route"* means this fix stopped one path, but another route reaches the same
+data. That route is its own path with its own fix.
+
+## The story to tell, in order
+
+1. **Overview:** here is the account, and here is how exposed it is.
+2. **Findings:** a normal scanner stops here, with a list.
+3. **Attack paths:** we go further, and show the routes an attacker would really take.
+4. **Provenance:** we can say who created each weakness, and when.
+5. **Verification:** we find the cheapest fix and prove it is safe before touching anything.
+6. **Response:** and if someone does open a hole, the system closes it within about a minute.
