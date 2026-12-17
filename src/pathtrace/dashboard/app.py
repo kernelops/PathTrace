@@ -23,8 +23,16 @@ DEMO = REPO / "data" / "fixtures" / "demo"
 
 
 @st.cache_resource
-def open_workspace(root: str) -> Workspace:
+def _open_workspace(root: str, code_version: str) -> Workspace:
     return Workspace(root)
+
+
+def open_workspace(root: str) -> Workspace:
+    """One workspace per folder, rebuilt when the dashboard's own code changes (so a pull or an edit while the
+    dashboard runs can never leave an old Workspace object serving new pages)."""
+    code = Path(__file__).parent
+    version = ",".join(str(p.stat().st_mtime_ns) for p in sorted(code.glob("*.py")))
+    return _open_workspace(root, version)
 
 
 def approvals_for(ws: Workspace, scan: str) -> approvals.Approvals:

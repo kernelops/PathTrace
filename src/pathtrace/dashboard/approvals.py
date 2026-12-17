@@ -95,7 +95,9 @@ def load_executor(spec: str | None) -> ExecutorBundle | None:
     if not module or not name:
         raise ValueError(f"{ENV_VAR} must be 'demo', 'demo-mfa' or 'package.module:factory', not {spec!r}")
     bundle = getattr(importlib.import_module(module), name)()
-    if not isinstance(bundle, ExecutorBundle):
+    # Not isinstance: Streamlit reloads changed modules, and a bundle built from the previous copy of this
+    # class is still a bundle. Check for what the gate uses.
+    if not all(hasattr(bundle, name) for name in ("executor", "authenticate", "label", "mfa_required")):
         raise TypeError(f"{spec} must return an ExecutorBundle")
     return bundle
 

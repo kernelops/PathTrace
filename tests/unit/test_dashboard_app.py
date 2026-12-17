@@ -222,3 +222,31 @@ def test_the_pages_never_render_account_text_with_markdown():
             if isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute)
         }
         assert not called & {"markdown", "write", "html"}, name
+
+
+def test_an_executor_built_from_a_reloaded_copy_of_the_class_still_loads(monkeypatch):
+    """Streamlit reloads changed modules, so isinstance against the new class would refuse an old bundle."""
+    import sys
+    import types
+
+    from pathtrace.dashboard import approvals
+
+    class OldBundle:  # the same shape, but not the current ExecutorBundle class
+        executor, authenticate, label, mfa_required = object(), staticmethod(lambda code: None), "old", True
+
+    module = types.ModuleType("reloaded_bundle")
+    module.make = OldBundle
+    monkeypatch.setitem(sys.modules, "reloaded_bundle", module)
+    assert approvals.load_executor("reloaded_bundle:make").label == "old"
+    module.make = lambda: object()
+    with pytest.raises(TypeError, match="ExecutorBundle"):
+        approvals.load_executor("reloaded_bundle:make")
+
+
+def test_the_page_menu_and_path_box_survive_a_code_edit_while_running(monkeypatch):
+    """An edit to the dashboard's code while it is open must not leave an old Workspace serving new pages."""
+    at = start("Verification", path=SSH)
+    assert not at.exception
+    (ROOT / "src" / "pathtrace" / "dashboard" / "workspace.py").touch()
+    at.sidebar.radio[0].set_value("Attack paths").run()
+    assert not at.exception
