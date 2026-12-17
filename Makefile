@@ -16,6 +16,8 @@ REPLAY ?= $(if $(wildcard labs/replay_manual.local.yaml),labs/replay_manual.loca
 REPLAY_ARG = $(if $(REPLAY),--replay $(REPLAY),)
 TOP ?= 5          # how many of the riskiest paths `make fix` works on; TOP=all for every path (slow)
 TOP_ARG = $(if $(filter all,$(TOP)),--all,--top $(TOP))
+SPEND ?=           # SPEND=1 adds this month's spend to data/hygiene.json (one $0.01 Cost Explorer call)
+SPEND_ARG = $(if $(SPEND),--spend,)
 TFARGS ?=          # extra Terraform flags, e.g. make up ENV=clean TFARGS="-var enable_rds=true"
 PY  ?= python3
 
@@ -133,4 +135,4 @@ undo:          ## reverse an applied patch from its undo record: make undo UNDO=
 	pathtrace apply --undo $(UNDO) $(PROFILE_ARG) --region ap-southeast-2 --yes
 
 sweep:         ## list anything still billing; fails if something is left
-	pathtrace sweep $(PROFILE_ARG) --region ap-southeast-2
+	pathtrace sweep $(PROFILE_ARG) --region ap-southeast-2 --out data/hygiene.json $(SPEND_ARG)

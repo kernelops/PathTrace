@@ -1,5 +1,7 @@
 # Demo script
 
+The full explanation (what runs where, every AWS service, every page) is in `docs/walkthrough.md`.
+
 About 15 minutes. The story: an attacker can reach customer data through open SSH. PathTrace finds that route,
 says who opened it, proves a fix is safe, applies it, and closes the hole on its own when it comes back.
 
@@ -11,6 +13,7 @@ cd ~/Projects/Cloud-Security-EL && export PATH=$HOME/.local/bin:$PATH && . .venv
 make up ENV=vuln TFARGS="-var enable_ssrf_demo=true -var my_ip=$(curl -s ifconfig.me)/32" && make seed
 . scripts/reader_env.sh
 make collect ENV=vuln && scripts/render_replay.sh && make fix ENV=vuln
+make sweep SPEND=1
 . scripts/deployer_env.sh
 make provenance ENV=vuln
 pathtrace respond export --out data/bundles/responses.json

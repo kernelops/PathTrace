@@ -1,0 +1,255 @@
+# PathTrace walkthrough
+
+What the project is, what runs where, every AWS service it uses and why, every dashboard page, and a script
+to present it. The short day-of checklist is `docs/demo.md`.
+
+## 1. The idea in one paragraph
+
+Cloud scanners list misconfigurations: "SSH is open", "this role has s3:*". They don't say which of those an
+attacker can chain together to reach your data. PathTrace reads a real AWS account, builds a graph of who can
+reach what, and finds **attack paths**: complete routes from an entry point (the internet, a leaked key, an
+outside account) to sensitive data. For each path it says who created each link (from CloudTrail), proposes the
+cheapest fix, proves the fix is safe before applying it, and runs an automatic responder in AWS that undoes
+dangerous changes within a minute.
+
+## 2. What runs where
+
+```
+ YOUR LAPTOP                                        AWS (account in ap-southeast-2, Sydney)
+ ─────────────────────────────                      ─────────────────────────────────────────────
+ pathtrace (Python)                                  1. Bootstrap  : roles, budget, state bucket   (always on)
+   collect  ── reads with pt-reader ──────────────▶  2. Lab        : the vulnerable target         (up only while testing)
+   scan / paths / fix / verify   (offline)           3. Telemetry  : CloudTrail, logs, Athena      (always on, ~free)
+   provenance ── queries Athena / CloudTrail ─────▶  4. Response  : EventBridge + Step Functions  (always on, ~free)
+   apply / undo ── as pt-apply ───────────────────▶        └── watches the lab and fixes it on its own
+   dashboard (127.0.0.1:8501)
+ Terraform / SAM  ── as pt-deployer ──────────────▶  builds and destroys stacks 1-4
+```
+
+- **The laptop is the security tool.** The analysis (graph, attack paths, IAM evaluation, verifier, dashboard,
+  report) all runs locally on saved files. No server hosts PathTrace.
+- **AWS holds the target and the sensors.** The lab is the deliberately vulnerable "company"; telemetry records
+  everything that happens in the account; the response plane reacts in real time.
+- **The only parts that run in the cloud by themselves** are the response plane's Lambdas and workflow, because
+  reacting in under a minute can't wait for your laptop.
+
+## 3. How information gets out of the lab
+
+There are three channels. Each answers a different question.
+
+| Channel | How | Question it answers | Where it lands |
+|---|---|---|---|
+| **Configuration** | `make collect`: 12 collector plugins call read-only AWS APIs (IAM authorization details, buckets and policies, security groups, instances, snapshots, KMS keys, Lambda, API Gateway, DynamoDB, secrets, SNS/SQS, RDS, logging). Runs as `pt-reader`. | What does the account look like right now? | `data/snapshots/vuln-<time>.json` on the laptop |
+| **History** | CloudTrail writes every API call to the evidence bucket. `make provenance` queries it with Athena (and CloudTrail LookupEvents for recent calls). | Who created this weakness, and when? | `data/provenance/vuln.json` |
+| **Live events** | CloudTrail sends each API call to EventBridge in the same region, within seconds. IAM calls (recorded in us-east-1) are found by a Lambda that polls CloudTrail every minute. | Is something dangerous happening right now? | The response plane's DynamoDB table; `pathtrace respond export` brings it to the laptop |
+
+Everything after the snapshot is computed offline, so a scan is repeatable and costs nothing.
+
+## 4. The AWS services, their settings, and why
+
+### 4.1 Bootstrap (`infra/bootstrap`, Terraform, built once)
+
+| Service | Configuration | Why it matters |
+|---|---|---|
+| IAM user `pt-admin` | Access key + virtual MFA device. The only human identity. | The new AWS Free plan has no root user to use day to day. Every other role requires MFA to assume. |
+| IAM role `pt-deployer` | Administrator, capped by a **permissions boundary** that denies billing, organizations, editing the core roles, removing boundaries, deleting the state bucket. | Runs Terraform and SAM. Even an admin script can't escalate past the boundary. |
+| IAM role `pt-reader` | AWS read-only plus Config, Athena and Cost Explorer reads. | The collector and sweeper. Reading can't break anything. |
+| IAM role `pt-apply` | Only the API calls the 14 fix types need, only on resources tagged `pathtrace:scope=lab` or under the IAM path `/pathtrace/`. 1-hour sessions. | The only identity that changes the lab. A wrong fix still can't touch anything outside the lab. |
+| IAM role `pt-attacker` + lab containment boundary | Every lab user and role must carry this boundary. | Planted weaknesses stay inside the lab even when exploited. |
+| S3 state bucket | Versioned, encrypted, public access blocked, deletion denied. | Holds Terraform state, so lab builds and teardowns are repeatable. |
+| AWS Budgets | Monthly budgets of $5, $10 and $20, alerts at 80% and 100%; a budget action at the top one. | Cost guardrail for a student account. |
+
+Region is fixed to **ap-southeast-2** by the Free plan. Several services are blocked by AWS's policy on this plan
+(GuardDuty, Security Hub, Macie, Inspector, Detective, Reachability Analyzer); `docs/aws-account-notes.md` has
+the list and what we used instead.
+
+### 4.2 The vulnerable lab (`infra/lab`, Terraform, `make up` / `make down`)
+
+About 73 resources. The same code builds three versions:
+
+- `vuln`: all 12 weaknesses planted (`P1` to `P12`);
+- `clean`: the same company with none of them, which must produce zero attack paths;
+- `nearmiss`: six **decoys** (`D1` to `D6`) that look vulnerable but aren't, to prove PathTrace doesn't cry wolf.
+
+What's in it:
+
+| Part | Configuration |
+|---|---|
+| Network | One VPC with a public and a private subnet (a second private one only when RDS is on), internet gateway, an S3 gateway endpoint, a network ACL, security group `pt-web` (80 open; 22 open in `vuln`; 8080 open to your IP only for the SSRF demo) |
+| Compute | `web-server`: t3.micro, Amazon Linux 2023, instance role `web-role`; IMDSv1 allowed in `vuln`. A backup EBS volume and snapshot. |
+| Data | S3 buckets `pt-customer-data-<account>` (synthetic customer records), `pt-public-assets-<account>`, and an empty third bucket used by decoy D2; DynamoDB table `customers` (on demand); Secrets Manager secret `db-creds`; a KMS key; RDS PostgreSQL (off by default to save money) |
+| Serverless | `orders-fn` behind an HTTP API (`GET /orders`); `url-fn` with a Lambda function URL |
+| Identities | Users `dev-priya`, `ci-bot`, `contractor`, `support-user`; roles `intern-role`, `analyst-role`, `data-role`, `admin-role`, `partner-role`, `dev-fn-role` and others, all under `/pathtrace/` |
+| Tags | Everything carries `pathtrace:scope=lab`, which is what `pt-apply` and the response plane check before changing anything |
+
+The 12 planted attack paths (each has a working attack in `attacks/P<n>.sh`):
+
+| | Weakness | Route to data |
+|---|---|---|
+| P1 | SSH open to the world | internet → web server → web-role → customer data |
+| P2 | SSRF bug + IMDSv1 | internet → app fetches the metadata service → steals web-role keys |
+| P3 | API route with no authorizer | internet → orders API → customers table |
+| P4 | Function URL with no auth | internet → url-fn → reads any secret |
+| P5 | Public bucket | internet → public-assets bucket |
+| P6 | `iam:PassRole` + `lambda:CreateFunction` | dev-priya → creates a function as an admin role |
+| P7 | `iam:CreatePolicyVersion` on own policy | ci-bot → rewrites its own policy to admin |
+| P8 | `iam:UpdateAssumeRolePolicy` | contractor → adds itself to admin-role's trust |
+| P9 | Role chain | intern-role → analyst-role → data-role → customer data |
+| P10 | Snapshot shared with everyone | anyone → copies the backup disk |
+| P11 | `ssm:SendCommand` | support-user → runs commands on the web server → its role |
+| P12 | Trust with no ExternalId | an outside principal → partner-role → data |
+
+The six decoys: a bucket policy that looks public but only allows the VPC endpoint (D1), `s3:*` blocked by a
+boundary (D2), port 443 open on a server nobody can route to (D3), read access to a bucket whose KMS key never
+lets you decrypt (D4), `s3:*` with an explicit deny on reads (D5), PassRole only to a role Lambda can't use (D6).
+
+### 4.3 Telemetry (`infra/telemetry`, Terraform, always on)
+
+| Service | Configuration | Why |
+|---|---|---|
+| CloudTrail | One trail, management events, **global service events included** (IAM, STS), **log file validation on** (SHA-256 digests) | The record of every API call. Provenance and detection both start here. Validation proves the logs weren't edited. |
+| S3 evidence bucket | Versioned, encrypted, bucket policy lets only CloudTrail write; objects expire after 90 days | Long-term store for the trail and flow logs |
+| CloudWatch Logs + metric filters + alarms | Trail copy kept 30 days. Four CIS alarms: root use, console sign-in without MFA, trail changes, IAM policy changes. SNS email. | The basic alerting AWS's own benchmark asks for |
+| VPC Flow Logs | All traffic, 60-second aggregation, 14-day retention | Network evidence: who connected to port 22 |
+| Athena + Glue | Workgroup capped at 512 MB scanned per query; Glue tables over the CloudTrail and flow-log files; 4 saved queries | SQL over the logs for provenance, at a few cents at most |
+| AWS Config | Recorder **off by default** (`make config-on` / `config-off`, it charges per item), 3 managed rules: incoming SSH disabled, S3 public read prohibited, IAM user MFA | A second opinion on configuration and its history |
+
+### 4.4 The response plane (`infra/response`, SAM, always on)
+
+| Service | Configuration | Why |
+|---|---|---|
+| EventBridge rules | 14 rules, one per regional detection (the other 6 are IAM events, handled by polling). An archive keeps 7 days of events for replay. | Matches dangerous API calls within seconds |
+| Lambda (20 functions) | Python 3.12, shared code layer, 30 s timeout. Ingest, poll (every minute, us-east-1), kill-switch check, enrich, correlate, decide, approval request and callback, verify, notify, and 10 remediation functions | Each workflow step is one function with only the permissions it needs |
+| SQS queue + dead-letter queue | Events queue up before the workflow; failures go to the DLQ and raise an alarm | Nothing is lost if a step fails |
+| Step Functions | The workflow: CheckKillSwitch → Enrich → Correlate → Decide → (auto: Remediate / human: RequestApproval / notify) → VerifyAction → Notify | The visible, auditable decision path |
+| DynamoDB | One table: runs, undo records, cooldowns, uploaded attack-path index | State and the audit trail; MTTD/MTTR come from here |
+| SSM Parameter `/pathtrace/response/enabled` | The **kill switch**, `false` at deploy | Nothing changes until you switch it on |
+| SNS | Alert and approval emails | Tells a person what happened |
+| Cognito + HTTP API (JWT) | Approval links need a sign-in (`scripts/approve.sh`) | A forwarded email can't approve a change |
+| Secrets Manager | Optional AlienVault OTX key | Threat-intelligence context for IP addresses |
+| CloudWatch alarms | DLQ not empty; workflow failures | Failures reach a person |
+| SSM Automation runbook | The same SG revoke as a runbook | For the report's Lambda-vs-runbook comparison |
+
+Safeguards built in: kill switch, only `scope=lab` resources, at most one change per resource per 10 minutes
+(cooldown), at most 10 automatic changes an hour (cap), an undo record saved **before** every change, and a
+verification step that re-reads the resource afterwards.
+
+The 20 detection rules (mapped to MITRE ATT&CK) and what each does:
+
+| Mode | Rules |
+|---|---|
+| **auto** (fixes immediately) | D01 CloudTrail stopped → restart; D03 admin port opened to the world → revoke; D04 bucket made public → re-block; D14 snapshot shared → unshare; D17 IMDSv1 re-enabled → enforce IMDSv2; D18 Config recorder stopped → restart |
+| **human** (emails an approval link) | D02 flow logs deleted; D05 new access key or user; D06 admin policy attached; D07 widened policy version; D08 trust widened; D11 instance credentials used elsewhere; D13 unusual secret read; D15 KMS key deletion; D16 privileged Lambda; D19 bulk reads; D20 auth removed from an API or function URL |
+| **notify** | D09 root use or no-MFA sign-in; D10 address listed by OTX; D12 recon burst |
+
+## 5. What runs on the laptop
+
+| Command | What it does |
+|---|---|
+| `make collect` | Snapshot of the account (about 3 minutes) |
+| `make scan` | 25 CIS-style posture checks + the attack-path engine |
+| `make provenance` | Who created each edge, from CloudTrail via Athena |
+| `make fix` | For the riskiest paths: find the cheapest cut, generate a patch, run the verifier, save an evidence bundle |
+| `make verify PATCH=...` | Run the verifier on any patch (from the baseline, the AI agent or a person) |
+| `make apply` / `make undo` | Apply or reverse a verified patch as `pt-apply` |
+| `pathtrace agent` | Ask an LLM (local Ollama, a free API, or Bedrock) to write the patch; the verifier still decides |
+| `pathtrace respond export / summary` | Bring the response plane's runs to the laptop; MTTD and MTTR |
+| `make sweep SPEND=1` | List anything still billing and this month's spend |
+| `pathtrace report` | HTML and PDF report per scan |
+| `make live-dashboard` | The dashboard on your real results |
+
+The verifier's checks:
+
+| Check | Question |
+|---|---|
+| V0 | Does the patch use only the 14 allowed operations, and apply cleanly to a copy of the account? |
+| V1 | Is the target path gone? |
+| V2 | Did the change open any new path? |
+| V3 | Does normal use still work? (the replay set: real actions the app performs) |
+| V4 | Is it the smallest change that works? |
+| V5 | Does AWS IAM Access Analyzer accept every policy the patch writes? (needs AWS) |
+| V6 | Does AWS agree the access is removed? (Access Analyzer + IAM simulator; skipped for network-only fixes) |
+
+## 6. The dashboard, page by page
+
+Open with `make live-dashboard`, then **http://127.0.0.1:8501**. Choose the scan and the page in the left sidebar.
+The Attack paths, Provenance and Verification pages also show a **Path** selector there.
+
+| Page | What's on it | What to say |
+|---|---|---|
+| **Overview** | Findings by severity, definite attack paths by severity, the highest-risk paths, the trend across scans, cost this month | "One scan of the lab: this many misconfigurations, and these are the ones that actually form a route to data." |
+| **Findings** | Every posture finding with filters, the evidence for one finding, findings by CIS area, the full catalogue of checks, checks skipped for missing data | "This is what a normal scanner gives you. It's a list without context." |
+| **Attack paths** | Ranked table of paths; for the selected path: score breakdown, the chain drawn as a graph with the cheapest cut marked, every edge; a **Propose a fix** button | The main idea. Follow the graph from internet to the bucket and point at the cut. |
+| **Provenance** | For each edge of the selected path: who created it, the CloudTrail event, the time, confidence (confirmed, likely, unknown) | "This tells you who to talk to, and whether the change came from our Terraform or from somewhere else." |
+| **Alerts and incidents** | Detection alerts joined to the attack paths they touch, OTX context, paths re-scored by live activity, attacker sessions as timelines, rules that couldn't run | Needs saved events in the workspace (`events/`). Use the demo workspace (`make dashboard`) to show it if yours is empty. |
+| **Response** | The response plane's runs: rule, severity, resource, action, mode, status; MTTD and MTTR split by regional and polled delivery; runs waiting for approval with Approve/Deny; Undo for runs that changed something (asks for your MFA code) | "N6 did this on its own: detected, fixed and verified." |
+| **Verification** | The V0 to V6 checks for the selected path's fix, the patch itself, other candidates tried, the graph before and after (removed edges grey and dashed), what changed, a download of the evidence bundle | "The tool proves a fix is safe before offering it." |
+| **Hygiene** | Leftover billable resources, spend by service against the budget | "We track cost; nothing is left running." Fill it with `make sweep SPEND=1`, then rebuild the workspace. |
+
+The first load of a real scan takes about 1.5 minutes, and Verification about 2 more. After that, pages are
+instant. Open both before presenting.
+
+## 7. Presentation script (15 to 20 minutes)
+
+Prepare the day before with the commands in `docs/demo.md`, plus `make sweep SPEND=1` (reader credentials) and
+`scripts/make_live_workspace.sh`. Keep a terminal next to the browser.
+
+**1. The problem (1 min, no screen).**
+"Cloud scanners give you a long list of misconfigurations. Attackers don't think in lists. They chain small
+mistakes. I built PathTrace to find those chains in a real AWS account, explain them, fix them safely, and
+respond automatically."
+
+**2. The setup (2 min, show section 2's diagram or the AWS console).**
+"PathTrace runs on my laptop. In AWS I built a small fake company with Terraform: a web server, buckets with
+customer data, an API, a few users and roles. I planted 12 realistic weaknesses. There's also a clean copy with
+none, and a copy with six traps that look vulnerable but aren't. CloudTrail records every API call, and a
+serverless responder watches the account."
+Optionally open the AWS console: EC2 (the web server), S3 (the buckets), CloudTrail (event history), Step
+Functions (the workflow graph).
+
+**3. Collect (1 min, terminal, optional).**
+Show the start of `make collect` or its saved output: "It reads the account with a read-only role. The result
+is one JSON file. Everything after this is offline."
+
+**4. Overview → Findings (2 min).**
+"25 checks found this many problems. But which ones matter?"
+
+**5. Attack paths (4 min).**
+Select the top path. Walk the graph aloud: "From the internet, port 22 is open on this security group, which
+protects this server, which runs as web-role, which can read the customer bucket. Four links. Breaking any one
+stops the attack. PathTrace picks the cheapest: close the SSH rule." Then pick an identity path (P7 or P8):
+"No network here. ci-bot can rewrite its own policy, so a leaked key becomes admin. PathTrace evaluates IAM
+policies the way AWS does, including boundaries and explicit denies. That's why the decoys don't show up."
+
+**6. Provenance (1 min).**
+"Each link is traced back to the CloudTrail event that created it: who, what and when."
+
+**7. Verification (2 min).**
+"Before a fix is offered, it is applied to a copy of the account and checked: the path is gone, nothing new
+opened, normal use still works, and it's the smallest change. Here's the graph before and after."
+
+**8. Live fix with N7 (2 min, terminal).**
+Run P1 (open), `make apply`, wait 15 seconds, run P1 again (blocked). "It applied the change as a role that can
+only touch lab resources, and saved an undo record first."
+
+**9. Live automatic response with N6 (3 min).**
+`make undo` to reopen SSH (this acts as the attacker). Explain the workflow while waiting about a minute. Run
+P1: closed again. Show the alert email. Export, rebuild the workspace, reload the Response page: the new run and
+its MTTD and MTTR. Remember the 10-minute cooldown between the two SSH demos.
+
+**10. Close (1 min).**
+"PathTrace finds attack paths, not just findings; traces who caused them; proves fixes before applying them;
+and responds in about a minute, with a kill switch, scoped permissions and undo for every change. It runs on
+the AWS Free plan for a few cents."
+
+Questions to expect are listed in `docs/demo.md`.
+
+## 8. If something goes wrong on the day
+
+| Problem | Do this |
+|---|---|
+| AWS or the Wi-Fi is down | `make dashboard`: the built-in demo workspace, no AWS needed |
+| A command says the credentials expired | Load them again: `. scripts/deployer_env.sh` (or `reader_env.sh`, `apply_env.sh`) |
+| N6 doesn't close SSH | Check the kill switch is `true`; check the 10-minute cooldown; look at Step Functions in the console |
+| P1 still open right after `make apply` | Wait 15 seconds; security-group changes take a moment to reach the network |
+| A dashboard page is blank | It's loading (the Stop button at the top right means it's busy); wait up to 2 minutes |

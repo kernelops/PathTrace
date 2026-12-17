@@ -70,6 +70,7 @@ labs/replay_manual.local.yaml
 data/bundles/
 data/undo/
 data/live/
+data/hygiene.json
 
 # Provenance output from live runs (may contain account ids / IPs); sanitise before committing
 data/provenance/

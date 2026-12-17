@@ -1080,6 +1080,13 @@ def build_parser() -> argparse.ArgumentParser:
     sweep = commands.add_parser("sweep", help="list anything still billing (needs AWS); exit 1 if any")
     sweep.add_argument("--profile", help="AWS profile to use (e.g. pt-reader)")
     sweep.add_argument("--region", default="ap-southeast-2", help="region (default: ap-southeast-2)")
+    sweep.add_argument("--out", metavar="FILE", help="also write hygiene.json for the dashboard")
+    sweep.add_argument(
+        "--spend", action="store_true", help="add month-to-date spend (one $0.01 Cost Explorer call)"
+    )
+    sweep.add_argument(
+        "--budget", type=float, default=20.0, help="monthly budget to compare with (default: 20)"
+    )
     sweep.set_defaults(handler=_sweep)
 
     prov = commands.add_parser(
@@ -1518,6 +1525,8 @@ def _sweep(args: argparse.Namespace) -> int:
     except Exception as exc:  # noqa: BLE001
         print(f"pathtrace: sweep failed: {_printable(str(exc))}", file=sys.stderr)
         return 2
+    if args.out:
+        _write_hygiene(args, session, rows)
     if skipped:
         print(f"sweep: could not check (blocked by policy, so nothing billable there): {', '.join(skipped)}")
     if not rows:
@@ -1529,6 +1538,48 @@ def _sweep(args: argparse.Namespace) -> int:
         print(f"  {r['kind']:28} {_printable(r['id'])}{note}")
     print("\nTear these down (e.g. make down ENV=...) before stopping.")
     return 1
+
+
+def _write_hygiene(args: argparse.Namespace, session: Any, rows: list[dict[str, str]]) -> None:
+    """Write the dashboard's hygiene.json: what is still billing, and this month's spend from Cost Explorer.
+
+    Cost Explorer charges $0.01 per request, so the spend is read only with --spend (one request).
+    """
+    document: dict[str, Any] = {
+        "checked_at": datetime.now(UTC).isoformat(),
+        "resources": [
+            {"type": r["kind"], "id": r["id"], "region": args.region, "note": r.get("note", "")} for r in rows
+        ],
+    }
+    if args.spend:
+        today = datetime.now(UTC).date()
+        start = today.replace(day=1)
+        end = today if today > start else today.replace(day=2)
+        try:
+            ce = session.client("ce", region_name="us-east-1")
+            answer = ce.get_cost_and_usage(
+                TimePeriod={"Start": start.isoformat(), "End": end.isoformat()},
+                Granularity="MONTHLY",
+                Metrics=["UnblendedCost"],
+                GroupBy=[{"Type": "DIMENSION", "Key": "SERVICE"}],
+            )
+            by_service: dict[str, float] = {}
+            for period in answer.get("ResultsByTime", []):
+                for group in period.get("Groups", []):
+                    amount = float(group["Metrics"]["UnblendedCost"]["Amount"])
+                    if amount > 0:
+                        by_service[group["Keys"][0]] = round(by_service.get(group["Keys"][0], 0) + amount, 4)
+            document["spend"] = {
+                "month_to_date_usd": round(sum(by_service.values()), 2),
+                "budget_usd": args.budget,
+                "by_service": by_service,
+            }
+        except Exception as exc:  # noqa: BLE001 - spend is optional; the leftovers are still written
+            print(f"sweep: spend not read ({_printable(type(exc).__name__)})", file=sys.stderr)
+    out = Path(args.out)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(document, indent=2), encoding="utf-8")
+    print(f"sweep: wrote {out}")
 
 
 def main(argv: list[str] | None = None) -> int:

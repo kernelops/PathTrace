@@ -10,6 +10,7 @@
 #   data/bundles/pt-*/                    N7's verified fixes (Verification page)
 #   data/bundles/responses.json           N6's runs, from `pathtrace respond export` (Response page)
 #   labs/replay_manual.local.yaml         normal use, for the verifier (from scripts/render_replay.sh)
+#   data/hygiene.json                     leftovers and spend, from `make sweep SPEND=1` (Hygiene page)
 # Needs no AWS. Run it again after a new collect, provenance or export to refresh the folder.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -43,6 +44,7 @@ done
 for bundle in data/bundles/pt-*/; do cp -R "$bundle" "$OUT/bundles/"; done
 [ -f data/bundles/responses.json ] && cp data/bundles/responses.json "$OUT/responses.json"
 [ -f labs/replay_manual.local.yaml ] && cp labs/replay_manual.local.yaml "$OUT/replay.yaml"
+[ -f data/hygiene.json ] && cp data/hygiene.json "$OUT/hygiene.json"
 
 echo "workspace ready in $OUT:"
 echo "  $copied scan(s) (newest $KEEP per env; KEEP=5 for more), $(ls "$OUT/provenance" | wc -l) provenance file(s), $(ls "$OUT/bundles" | wc -l) fix bundle(s)," \
