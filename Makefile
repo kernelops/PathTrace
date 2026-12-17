@@ -11,6 +11,11 @@ AWS ?=             # set AWS=1 to add AWS's live second opinion (checks V5/V6) t
 PROFILE ?=         # empty = use the credentials in this shell (. scripts/reader_env.sh). Or PROFILE=pt-reader
 PROFILE_ARG = $(if $(PROFILE),--profile $(PROFILE),)
 AWS_ARG = $(if $(AWS),--aws $(if $(PROFILE),--aws-profile $(PROFILE),),)
+# V3 needs normal use to test against. Use the rendered local copy (scripts/render_replay.sh) when it exists.
+REPLAY ?= $(if $(wildcard labs/replay_manual.local.yaml),labs/replay_manual.local.yaml,)
+REPLAY_ARG = $(if $(REPLAY),--replay $(REPLAY),)
+TOP ?= 5          # how many of the riskiest paths `make fix` works on; TOP=all for every path (slow)
+TOP_ARG = $(if $(filter all,$(TOP)),--all,--top $(TOP))
 TFARGS ?=          # extra Terraform flags, e.g. make up ENV=clean TFARGS="-var enable_rds=true"
 PY  ?= python3
 
@@ -104,16 +109,16 @@ scan:          ## posture checks + attack paths on the newest snapshot for ENV (
 attack:        ## run an attack script: make attack SCENARIO=P1
 	bash attacks/$(SCENARIO).sh
 
-fix:           ## find verified fixes for ENV's newest snapshot (offline; AWS=1 adds the live V5/V6 check)
+fix:           ## verified fixes for the TOP (5) riskiest paths of ENV's newest snapshot (AWS=1: live V5/V6)
 	@latest=$$(ls -t data/snapshots/$(ENV)-*.json 2>/dev/null | head -1); \
 	if [ -z "$$latest" ]; then echo "no snapshot for ENV=$(ENV); run: make collect ENV=$(ENV)"; exit 1; fi; \
-	echo "fixing $$latest"; pathtrace fix --from "$$latest" --all --out data/bundles $(AWS_ARG)
+	echo "fixing $$latest"; pathtrace fix --from "$$latest" $(TOP_ARG) --out data/bundles $(REPLAY_ARG) $(AWS_ARG)
 
 verify:        ## verify a patch file against ENV's snapshot: make verify PATCH=patch.json [AWS=1]
 	@test -n "$(PATCH)" || { echo "give a patch: make verify PATCH=path/to/patch.json"; exit 1; }
 	@latest=$$(ls -t data/snapshots/$(ENV)-*.json 2>/dev/null | head -1); \
 	if [ -z "$$latest" ]; then echo "no snapshot for ENV=$(ENV); run: make collect ENV=$(ENV)"; exit 1; fi; \
-	pathtrace verify --from "$$latest" --patch $(PATCH) --out data/bundles $(AWS_ARG)
+	pathtrace verify --from "$$latest" --patch $(PATCH) --out data/bundles $(REPLAY_ARG) $(AWS_ARG)
 
 apply:         ## apply an APPROVED patch to AWS as pt-apply: make apply PATCH=patch.json (needs pt-apply creds)
 	@test -n "$(PATCH)" || { echo "give a patch: make apply PATCH=path/to/patch.json"; exit 1; }
