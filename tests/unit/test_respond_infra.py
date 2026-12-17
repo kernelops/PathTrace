@@ -522,6 +522,7 @@ def run_check(tmp_path, *, samples=None, invert=False):
     wrapper.write_text(
         f'#!/usr/bin/env bash\nexec "{python}" "{stub.as_posix()}" "$@"\n', encoding="utf-8", newline="\n"
     )
+    wrapper.chmod(0o755)  # the script execs AWS_CMD directly, so the wrapper must be executable
     env = {
         **__import__("os").environ,
         "AWS_CMD": wrapper.as_posix(),
