@@ -77,8 +77,8 @@ def test_dashboard_starts_streamlit_on_localhost_with_the_workspace(monkeypatch,
     seen: dict = {}
     monkeypatch.setattr(importlib.util, "find_spec", lambda name: object())
 
-    def fake_call(command, env=None):
-        seen.update(command=command, env=env)
+    def fake_call(command, env=None, cwd=None):
+        seen.update(command=command, env=env, cwd=cwd)
         return 0
 
     monkeypatch.setattr(subprocess, "call", fake_call)
@@ -89,6 +89,7 @@ def test_dashboard_starts_streamlit_on_localhost_with_the_workspace(monkeypatch,
     assert command[command.index("--server.address") + 1] == "127.0.0.1"
     assert command[command.index("--server.port") + 1] == "8765"
     assert seen["env"]["PATHTRACE_WORKSPACE"] == str(tmp_path.resolve())
+    assert (Path(seen["cwd"]) / ".streamlit" / "config.toml").is_file()  # so the theme is read
 
 
 def test_dashboard_without_options_leaves_the_workspace_and_port_alone(monkeypatch):
@@ -96,7 +97,7 @@ def test_dashboard_without_options_leaves_the_workspace_and_port_alone(monkeypat
     monkeypatch.setattr(importlib.util, "find_spec", lambda name: object())
     monkeypatch.delenv("PATHTRACE_WORKSPACE", raising=False)
     monkeypatch.setattr(
-        subprocess, "call", lambda command, env=None: seen.update(command=command, env=env) or 0
+        subprocess, "call", lambda command, env=None, cwd=None: seen.update(command=command, env=env) or 0
     )
     assert main(["dashboard"]) == 0
     assert "--server.port" not in seen["command"] and "PATHTRACE_WORKSPACE" not in seen["env"]

@@ -12,12 +12,14 @@ it.
 import io
 import json
 import math
+import re
 import statistics
 import tempfile
 import zipfile
 from collections import Counter
 from collections.abc import Iterable, Sequence
 from datetime import datetime
+from pathlib import Path as Path_
 from typing import Any
 
 from pathtrace.correlate.index import PathIndex
@@ -100,7 +102,8 @@ def overview(ws: Workspace, name: str) -> dict[str, Any]:
                 "path_id": p.path_id,
                 "score": p.score,
                 "band": band(p.score).value,
-                "route": f"{p.entry} -> {p.target}",
+                "route": f"{short_name(p.entry)} → {short_name(p.target)}",
+                "hops": len(p.edges),
             }
             for p in scan.paths[:5]
         ],
@@ -198,6 +201,160 @@ def path_dot(path: Path, *, cut: Iterable[EdgeRef] = (), removed: Iterable[EdgeR
     return "\n".join(lines)
 
 
+# ---------- interactive graphs (plain data; dashboard/charts.py draws it) ----------
+
+NODE_KIND = {
+    "internet": "entry",
+    "external-principal": "entry",
+    "user": "identity",
+    "escalated-identity": "identity",
+    "role": "role",
+    "security-group": "network",
+    "api-route": "network",
+    "instance": "compute",
+    "function": "compute",
+    "bucket": "data",
+    "table": "data",
+    "secret": "data",
+    "snapshot": "data",
+}
+_ACCOUNT_SUFFIX = re.compile(r"-\d{12}\b")
+
+
+def short_name(node_id: str) -> str:
+    """A node id without the account-number suffix the lab adds to bucket names."""
+    return _ACCOUNT_SUFFIX.sub("", node_id)
+
+
+def path_label(path: Path) -> str:
+    """How a person reads a path: score, where it starts, where it ends."""
+    return f"{path.score:.0f}  {short_name(path.entry)} → {short_name(path.target)}  ({len(path.edges)} hops)"
+
+
+def path_labels(ws: Workspace, name: str) -> dict[str, str]:
+    return {p.path_id: path_label(p) for p in ws.scan(name).paths}
+
+
+def _kind(types: dict[str, str], node_id: str) -> str:
+    return NODE_KIND.get(types.get(node_id, ""), "other")
+
+
+def chain(
+    ws: Workspace, name: str, path_id: str, *, removed: Iterable[Sequence[Any]] = ()
+) -> dict[str, Any] | None:
+    """One path laid out left to right: its nodes, its edges, the cheapest cut and any removed edges."""
+    scan = ws.scan(name)
+    path = scan.path(path_id)
+    if path is None:
+        return None
+    types = {n.id: n.type for n in scan.graph.nodes}
+    order = list(dict.fromkeys(n for e in path.edges for n in (e.src, e.dst)))
+    where = {node: (i, 0.0) for i, node in enumerate(order)}
+    cut = {(c.src, c.dst, c.type, c.key) for c in path.best_cut}
+    gone = {tuple(r) for r in removed}
+    return {
+        "nodes": [
+            {
+                "id": n,
+                "label": short_name(n),
+                "kind": _kind(types, n),
+                "x": x,
+                "y": y,
+                "paths": 1,
+                "role": "entry" if n == path.entry else "target" if n == path.target else "",
+            }
+            for n, (x, y) in where.items()
+        ],
+        "edges": [
+            {
+                "src": e.src,
+                "dst": e.dst,
+                "type": e.type,
+                "key": e.key or "",
+                "label": e.type + (f" {e.key}" if e.key else ""),
+                "x": where[e.src][0],
+                "y": where[e.src][1],
+                "x2": where[e.dst][0],
+                "y2": where[e.dst][1],
+                "status": "removed"
+                if (e.src, e.dst, e.type, e.key) in gone
+                else "cut"
+                if (e.src, e.dst, e.type, e.key) in cut
+                else "conditional"
+                if e.conditional
+                else "normal",
+                "paths": 1,
+            }
+            for e in path.edges
+        ],
+    }
+
+
+def attack_graph(ws: Workspace, name: str) -> dict[str, Any]:
+    """Every attack path of a scan merged into one picture, in columns by distance from the entry point."""
+    scan = ws.scan(name)
+    types = {n.id: n.type for n in scan.graph.nodes}
+    depth: dict[str, int] = {}
+    node_paths: Counter[str] = Counter()
+    edge_paths: Counter[tuple[str, str, str, str]] = Counter()
+    cut: set[tuple[str, str, str, str]] = set()
+    for path in scan.paths:
+        order = list(dict.fromkeys(n for e in path.edges for n in (e.src, e.dst)))
+        for i, node in enumerate(order):
+            depth[node] = min(depth.get(node, i), i)
+        node_paths.update(set(order))
+        edge_paths.update({(e.src, e.dst, e.type, e.key or "") for e in path.edges})
+        cut |= {(c.src, c.dst, c.type, c.key or "") for c in path.best_cut}
+    columns: dict[int, list[str]] = {}
+    for node, d in depth.items():
+        columns.setdefault(d, []).append(node)
+    where: dict[str, tuple[float, float]] = {}
+    for d, nodes in columns.items():
+        nodes.sort(
+            key=lambda n: (
+                list(NODE_KIND.values()).index(_kind(types, n))
+                if _kind(types, n) in NODE_KIND.values()
+                else 99,
+                n,
+            )
+        )
+        for i, node in enumerate(nodes):
+            where[node] = (float(d), (len(nodes) - 1) / 2 - i)
+    return {
+        "nodes": [
+            {
+                "id": n,
+                "label": short_name(n),
+                "kind": _kind(types, n),
+                "x": x,
+                "y": y,
+                "paths": node_paths[n],
+                "role": "",
+            }
+            for n, (x, y) in where.items()
+        ],
+        "edges": [
+            {
+                "src": s,
+                "dst": d,
+                "type": ty,
+                "key": k,
+                "label": ty + (f" {k}" if k else ""),
+                "x": where[s][0],
+                "y": where[s][1],
+                "x2": where[d][0],
+                "y2": where[d][1],
+                "status": "cut" if (s, d, ty, k) in cut else "normal",
+                "paths": count,
+            }
+            for (s, d, ty, k), count in edge_paths.items()
+        ],
+        "paths_through": {
+            n: [p.path_id for p in scan.paths if any(n in (e.src, e.dst) for e in p.edges)] for n in where
+        },
+    }
+
+
 def attack_paths(ws: Workspace, name: str) -> dict[str, Any]:
     scan = ws.scan(name)
     rows = []
@@ -206,6 +363,7 @@ def attack_paths(ws: Workspace, name: str) -> dict[str, Any]:
             {
                 "rank": rank,
                 "path_id": p.path_id,
+                "route": f"{short_name(p.entry)} → {short_name(p.target)}",
                 "score": p.score,
                 "band": band(p.score).value,
                 "conditional": p.conditional,
@@ -290,6 +448,14 @@ def remediation(ws: Workspace, name: str, path_id: str) -> Remediation | None:
 
 
 def propose_fix(ws: Workspace, name: str, path_id: str) -> dict[str, Any] | None:
+    saved = ws.precomputed(name, path_id)
+    if saved is not None:
+        return saved["propose"]  # type: ignore[no-any-return]
+    return compute_propose_fix(ws, name, path_id)
+
+
+def compute_propose_fix(ws: Workspace, name: str, path_id: str) -> dict[str, Any] | None:
+    """The baseline's fix for a path, computed now (slow on a real account: it rebuilds the graph per try)."""
     result = remediation(ws, name, path_id)
     if result is None:
         return None
@@ -542,7 +708,16 @@ def response(ws: Workspace) -> dict[str, Any]:
 
 def verification(ws: Workspace, name: str, path_id: str) -> dict[str, Any] | None:
     """The verifier's result for the baseline fix to a path, with a before and after picture."""
-    fix = propose_fix(ws, name, path_id)
+    saved = ws.precomputed(name, path_id)
+    data = saved["verification"] if saved is not None else compute_verification(ws, name, path_id)
+    if data is None:
+        return None
+    return {**data, "bundles": [ws.bundle(b) for b in ws.bundles()]}
+
+
+def compute_verification(ws: Workspace, name: str, path_id: str) -> dict[str, Any] | None:
+    """`verification` without the workspace's bundle list, computed now. `pathtrace precompute` saves it."""
+    fix = compute_propose_fix(ws, name, path_id)
     result = remediation(ws, name, path_id)
     scan = ws.scan(name)
     path = scan.path(path_id)
@@ -562,22 +737,31 @@ def verification(ws: Workspace, name: str, path_id: str) -> dict[str, Any] | Non
         "dot_before": path_dot(path, cut=path.best_cut),
         "dot_after": path_dot(path, removed=removed),
         "removed_edges": [_edge_label(e) for e in removed],
-        "bundles": [ws.bundle(b) for b in ws.bundles()],
+        "removed": [[e.src, e.dst, e.type, e.key] for e in removed],
     }
 
 
 def bundle_zip(ws: Workspace, name: str, path_id: str) -> bytes | None:
     """The evidence bundle for the baseline fix, zipped in memory. None when there is no verified fix."""
+    saved = ws.precomputed(name, path_id)
+    if saved is not None:
+        folder = ws.fixes_bundle_dir(name) / str(saved.get("bundle") or "")
+        if not saved.get("bundle") or not (folder / "manifest.json").is_file():
+            return None
+        return _zip_folder(folder)
     result = remediation(ws, name, path_id)
     if result is None or result.chosen is None:
         return None
     with tempfile.TemporaryDirectory() as folder:
-        written = write_bundle(folder, ws.verifier(name), result.chosen)
-        buffer = io.BytesIO()
-        with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as archive:
-            for file in sorted(written.iterdir()):
-                archive.write(file, f"{written.name}/{file.name}")
-        return buffer.getvalue()
+        return _zip_folder(write_bundle(folder, ws.verifier(name), result.chosen))
+
+
+def _zip_folder(folder: Path_) -> bytes:
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as archive:
+        for file in sorted(folder.iterdir()):
+            archive.write(file, f"{folder.name}/{file.name}")
+    return buffer.getvalue()
 
 
 # ---------- Hygiene ----------

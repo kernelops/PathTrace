@@ -49,12 +49,40 @@ def approvals_for(ws: Workspace, scan: str) -> approvals.Approvals:
     return gate
 
 
+PAGE_ICONS = {
+    "Overview": "📊",
+    "Findings": "📋",
+    "Attack paths": "🧭",
+    "Provenance": "🕵️",
+    "Response": "⚡",
+    "Verification": "✅",
+}
+PATH_PAGES = ("Attack paths", "Provenance", "Verification")
+
+
+def go_to(page: str | None = None, path_id: str | None = None) -> None:
+    """Open another page or path from inside a page (a clicked row or node). Applied before the next run."""
+    st.session_state["jump"] = (page, path_id)
+    st.rerun()
+
+
+def _apply_jump() -> None:
+    """Widgets cannot be changed after they are drawn, so a jump is written into their state first."""
+    jump = st.session_state.pop("jump", None)
+    if jump:
+        page, path_id = jump
+        if page:
+            st.session_state["page"] = page
+        if path_id:
+            st.session_state["path"] = path_id
+
+
 def main() -> None:
-    st.set_page_config(page_title="PathTrace", layout="wide")
+    st.set_page_config(page_title="PathTrace", page_icon=":material/shield:", layout="wide")
     root = os.environ.get("PATHTRACE_WORKSPACE") or str(DEMO)
     ws = open_workspace(root)
-    st.sidebar.title("PathTrace")
-    st.sidebar.caption(f"Workspace: {Path(root).name}")
+    st.sidebar.title(":material/shield: PathTrace")
+    st.sidebar.caption(f"Attack-path analysis for AWS  ·  workspace: {Path(root).name}")
     scans = ws.names()
     problems = views.problems(ws)
     if not scans:
@@ -63,21 +91,25 @@ def main() -> None:
         for line in problems:
             st.text(line)
         return
+    _apply_jump()
     scan = st.sidebar.selectbox(
         "Scan", scans, index=len(scans) - 1
     )  # scans are oldest first: open the newest
-    page = st.sidebar.radio("Page", PAGE_NAMES)
+    page = st.sidebar.radio(
+        "Page", PAGE_NAMES, key="page", format_func=lambda name: f"{PAGE_ICONS.get(name, '')} {name}"
+    )
     with st.spinner(
         "Building the attack graph for this scan. A real scan takes up to a minute the first time."
     ):
         paths = ws.scan(scan).paths
-    scores = {p.path_id: p.score for p in paths}
-    path_id = (
-        st.sidebar.selectbox("Path", list(scores), format_func=lambda i: f"{i}  ({scores[i]})")
-        if paths and page in ("Attack paths", "Provenance", "Verification")
-        else None
-    )
-    ctx = PageContext(ws, scan, path_id, approvals_for(ws, scan), st.session_state)
+    labels = views.path_labels(ws, scan)
+    path_id = None
+    if paths and page in PATH_PAGES:
+        if st.session_state.get("path") not in labels:
+            st.session_state["path"] = paths[0].path_id
+        path_id = st.sidebar.selectbox("Attack path", list(labels), key="path", format_func=labels.get)
+        st.sidebar.caption(f"{path_id} · score out of 100")
+    ctx = PageContext(ws, scan, path_id, approvals_for(ws, scan), st.session_state, go_to)
     with st.spinner(f"Loading {page}..."):
         module_for(page).render(st, ctx)
     # Some files are read only when their page opens, so list the problems after the page has run.

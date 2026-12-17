@@ -25,15 +25,15 @@ def _confirmation(st: Any, ctx: Any, label: str, key: str) -> str:
 
 def render(st: Any, ctx: Any) -> None:
     data = views.response(ctx.ws)
-    st.header("Response")
+    st.header(":material/bolt: Response")
     if not data["available"]:
         st.info("No responses.json in this workspace. The response plane (phase N6) writes it.")
         return
     a, b, c, d = st.columns(4)
-    a.metric("MTTD median", _seconds(data["mttd"], "median"))
-    b.metric("MTTD p95", _seconds(data["mttd"], "p95"))
-    c.metric("MTTR median", _seconds(data["mttr"], "median"))
-    d.metric("MTTR p95", _seconds(data["mttr"], "p95"))
+    a.metric("MTTD median", _seconds(data["mttd"], "median"), border=True)
+    b.metric("MTTD p95", _seconds(data["mttd"], "p95"), border=True)
+    c.metric("MTTR median", _seconds(data["mttr"], "median"), border=True)
+    d.metric("MTTR p95", _seconds(data["mttr"], "p95"), border=True)
     if data["slowest_step"]:
         st.text(
             f"Slowest step: {data['slowest_step']['step']} (median {data['slowest_step']['median_s']:.1f} s)"
@@ -58,9 +58,21 @@ def render(st: Any, ctx: Any) -> None:
             ],
             hide_index=True,
         )
+    st.caption("MTTD: time from the change to the alert. MTTR: time from the change to the verified fix.")
     st.subheader("Runs")
     status = {**{r["run_id"]: r["status"] for r in data["runs"]}, **ctx.approvals.status}
-    st.dataframe([{**r, "status": status[r["run_id"]]} for r in data["runs"]], hide_index=True)
+    marks = {
+        "done": "✅ done",
+        "approved": "✅ approved",
+        "undone": "↩️ undone",
+        "denied": "⛔ denied",
+        "failed": "❌ failed",
+        "awaiting_approval": "⏳ awaiting approval",
+    }
+    st.dataframe(
+        [{**r, "status": marks.get(status[r["run_id"]], status[r["run_id"]])} for r in data["runs"]],
+        hide_index=True,
+    )
 
     st.subheader("Waiting for approval")
     runs = {r.run_id: r for r in ctx.ws.responses().runs}  # type: ignore[union-attr]

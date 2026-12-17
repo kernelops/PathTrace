@@ -51,6 +51,7 @@ dashboard:     ## run the Streamlit dashboard on the demo data (phase S9)
 
 live-dashboard: ## dashboard on YOUR lab results (data/live), with Approve/Undo on live AWS via pt-apply + MFA
 	scripts/make_live_workspace.sh
+	pathtrace precompute --workspace data/live
 	PATHTRACE_EXECUTOR=pathtrace.patch.live_bundle:live_bundle pathtrace dashboard --workspace data/live
 
 # ---------- AWS (Nishant) ----------

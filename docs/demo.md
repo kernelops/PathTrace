@@ -21,8 +21,8 @@ aws ssm put-parameter --name /pathtrace/response/enabled --type String --value t
 make live-dashboard
 ```
 
-Open the Overview and Verification pages once before the demo and leave the dashboard running. The first
-load of a real scan takes about 1.5 minutes and Verification about 2 more; after that every page is instant. Keep a terminal open next to the browser.
+`make live-dashboard` first saves every path's verified fix (about 5 minutes after a new collect, seconds
+otherwise). Then every page and path opens instantly. Start it before your teacher arrives. Keep a terminal open next to the browser.
 
 Rules for the day:
 - N6 changes the same resource at most once every 10 minutes (the cooldown). Leave 10 minutes between the

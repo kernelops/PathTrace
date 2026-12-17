@@ -175,19 +175,21 @@ The verifier's checks:
 Six pages. Alerts and cost hygiene are in the report (`pathtrace report`) rather than the dashboard.
 
 Open with `make live-dashboard`, then **http://127.0.0.1:8501**. Choose the scan and the page in the left sidebar.
-The Attack paths, Provenance and Verification pages also show a **Path** selector there.
+The Attack paths, Provenance and Verification pages also show an **Attack path** selector there, named by route
+("62 internet → s3:pt-customer-data (4 hops)": risk score, start, target, length). Clicking a row in any path
+table or a node in the big graph opens it too.
 
 | Page | What's on it | What to say |
 |---|---|---|
 | **Overview** | Findings by severity, definite attack paths by severity, the highest-risk paths, the trend across scans, cost this month (after `make sweep SPEND=1`) | "One scan of the lab: this many misconfigurations, and these are the ones that actually form a route to data." |
 | **Findings** | Every posture finding with filters, the evidence for one finding, findings by CIS area, the full catalogue of checks, checks skipped for missing data | "This is what a normal scanner gives you. It's a list without context." |
-| **Attack paths** | Ranked table of paths; for the selected path: score breakdown, the chain drawn as a graph with the cheapest cut marked, every edge; a **Propose a fix** button | The main idea. Follow the graph from internet to the bucket and point at the cut. |
+| **Attack paths** | Tab 1: **every path merged into one interactive graph**, left to right from the entry points, nodes coloured by kind (entry, identity, role, network, server, data), red edges are the cheapest fixes; zoom, pan, hover, click a node to list its paths. Tab 2: the ranked list. Below: the selected path with its chain, the score breakdown and the fix (**Propose a fix** button) | The main idea. Show the big graph first ("this is the whole attack surface"), click the customer-data node, open the top path, follow its chain and point at the red edge. |
 | **Provenance** | For each edge of the selected path: who created it, the CloudTrail event, the time, confidence (confirmed, likely, unknown) | "This tells you who to talk to, and whether the change came from our Terraform or from somewhere else." |
 | **Response** | The response plane's runs: rule, severity, resource, action, mode, status; MTTD and MTTR split by regional and polled delivery; runs waiting for approval with Approve/Deny; Undo for runs that changed something (asks for your MFA code) | "N6 did this on its own: detected, fixed and verified." |
-| **Verification** | The V0 to V6 checks for the selected path's fix, the patch itself, other candidates tried, the graph before and after (removed edges grey and dashed), what changed, a download of the evidence bundle | "The tool proves a fix is safe before offering it." |
+| **Verification** | A green or red badge per check V0 to V6, the checks table, then tabs: the chain before and after (removed edge dashed), the patch, what changed, candidates tried, the evidence bundle download | "The tool proves a fix is safe before offering it." Switch between paths: each opens instantly. |
 
-The first load of a real scan takes about 1.5 minutes, and Verification about 2 more. After that, pages are
-instant. Open both before presenting.
+`make live-dashboard` saves every path's graph and fix first (about 5 minutes the first time after a new
+collect, a few seconds when nothing changed). After that every page and path opens in under a second.
 
 ## 7. Presentation script (15 to 20 minutes)
 
@@ -252,4 +254,4 @@ Questions to expect are listed in `docs/demo.md`.
 | A command says the credentials expired | Load them again: `. scripts/deployer_env.sh` (or `reader_env.sh`, `apply_env.sh`) |
 | N6 doesn't close SSH | Check the kill switch is `true`; check the 10-minute cooldown; look at Step Functions in the console |
 | P1 still open right after `make apply` | Wait 15 seconds; security-group changes take a moment to reach the network |
-| A dashboard page is blank | It's loading (the Stop button at the top right means it's busy); wait up to 2 minutes |
+| A dashboard page is slow or blank | It's loading (the Stop button at the top right means it's busy). If you skipped `make live-dashboard`, run `pathtrace precompute --workspace data/live` once |

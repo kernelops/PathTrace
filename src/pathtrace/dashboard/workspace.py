@@ -16,6 +16,7 @@ absent, and a file that cannot be read or does not fit its contract is listed in
 say so. Everything is computed once per scan and kept.
 """
 
+import hashlib
 import json
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -37,6 +38,8 @@ REPO = Path(__file__).resolve().parents[3]
 DEFAULT_BREACH = REPO / "labs" / "assumed_breach.yaml"
 DEFAULT_REPLAY = REPO / "labs" / "replay_manual.yaml"
 READ_ERRORS = (OSError, ValueError, KeyError, TypeError, ValidationError, NormaliseError)
+# Bump when the graph builder, path engine or verifier change their output, so old caches are dropped.
+CACHE_VERSION = "1"
 
 
 @dataclass
@@ -86,11 +89,79 @@ class Workspace:
         if name not in self._scans:
             snapshot = load_snapshot(self.root / "snapshots" / f"{name}.json")
             engine = AttackPathEngine(assumed_breach=self.assumed_breach())
-            graph = engine.build(snapshot)
+            graph, warnings = self._graph(name, snapshot, engine)
+            paths = engine.find_paths(graph)
             self._scans[name] = Scan(
-                name, snapshot, run_checks(snapshot), graph, engine.find_paths(graph), engine.warnings
+                name, snapshot, run_checks(snapshot), graph, paths, warnings + engine.warnings
             )
         return self._scans[name]
+
+    # ---------- the cache (only when <root>/cache exists) ----------
+
+    @property
+    def cache_dir(self) -> Path:
+        return self.root / "cache"
+
+    def fingerprint(self, name: str, *, with_replay: bool = False) -> str:
+        """What a cached result depends on: snapshot, assumed-breach list, and for fixes the replay set."""
+        digest = hashlib.sha256(f"pathtrace-cache-{CACHE_VERSION}".encode())
+        files = [self.root / "snapshots" / f"{name}.json", self._breach_file]
+        if with_replay:
+            files.append(self._replay_file)
+        for file in files:
+            digest.update(file.read_bytes() if file is not None and file.is_file() else b"-")
+            digest.update(b"\0")
+        return digest.hexdigest()
+
+    def _read_cache(self, file: Path, fingerprint: str) -> dict[str, Any] | None:
+        try:
+            data = json.loads(file.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return None
+        return data if isinstance(data, dict) and data.get("fingerprint") == fingerprint else None
+
+    def write_cache(self, file: Path, data: dict[str, Any]) -> None:
+        """Write a cache file atomically. A cache that cannot be written is only slower, never an error."""
+        try:
+            temporary = file.with_suffix(file.suffix + ".tmp")
+            temporary.write_text(json.dumps(data), encoding="utf-8")
+            temporary.replace(file)
+        except OSError as exc:
+            self.problems[f"cache/{file.name}"] = f"not written: {exc}"[:200]
+
+    def _graph(self, name: str, snapshot: Snapshot, engine: AttackPathEngine) -> tuple[Graph, list[str]]:
+        if not self.cache_dir.is_dir():
+            return engine.build(snapshot), []
+        file = self.cache_dir / f"{name}.graph.json"
+        fingerprint = self.fingerprint(name)
+        cached = self._read_cache(file, fingerprint)
+        if cached is not None:
+            try:
+                return Graph.model_validate(cached["graph"]), list(cached.get("warnings", []))
+            except (ValidationError, KeyError, TypeError):
+                pass
+        graph = engine.build(snapshot)
+        warnings = list(engine.warnings)
+        engine.warnings.clear()
+        self.write_cache(
+            file, {"fingerprint": fingerprint, "graph": graph.model_dump(mode="json"), "warnings": warnings}
+        )
+        return graph, warnings
+
+    def precomputed(self, name: str, path_id: str) -> dict[str, Any] | None:
+        """The saved fix for a path from `pathtrace precompute`, or None when there is none or it is stale."""
+        key = f"precomputed:{name}"
+        if key not in self._cache:
+            file = self.cache_dir / f"{name}.fixes.json"
+            cached = (
+                self._read_cache(file, self.fingerprint(name, with_replay=True)) if file.is_file() else None
+            )
+            self._cache[key] = cached.get("paths", {}) if cached else {}
+        entry = self._cache[key].get(path_id)
+        return entry if isinstance(entry, dict) else None
+
+    def fixes_bundle_dir(self, name: str) -> Path:
+        return self.cache_dir / f"{name}.bundles"
 
     def assumed_breach(self) -> list[str]:
         if self._breach_file is None:
@@ -113,8 +184,12 @@ class Workspace:
     def verifier(self, name: str) -> Verifier:
         """A verifier for the scan, with the workspace's replay set. Built when first needed."""
         if name not in self._verifiers:
+            scan = self.scan(name)
             self._verifiers[name] = Verifier(
-                self.scan(name).snapshot, assumed_breach=self.assumed_breach(), replay=self.replay_items()
+                scan.snapshot,
+                assumed_breach=self.assumed_breach(),
+                replay=self.replay_items(),
+                before_graph=scan.graph,
             )
         return self._verifiers[name]
 

@@ -32,6 +32,11 @@ def start(page: str, scan: str = "vuln", path: str | None = None) -> AppTest:
     return at
 
 
+def charts(at: AppTest) -> list:
+    """The interactive Altair (Vega-Lite) charts on the page."""
+    return at.get("vega_lite_chart")
+
+
 def headers(at: AppTest) -> list[str]:
     return [h.value for h in at.header]
 
@@ -92,7 +97,7 @@ def test_the_attack_paths_page_draws_the_path_and_proposes_a_verified_fix():
     at = start("Attack paths", path=SSH)
     assert len(at.dataframe[0].value) == 24
     assert {m.label: m.value for m in at.metric}["Risk score"] == "43.45"
-    assert at.get("graphviz_chart")
+    assert len(charts(at)) == 2  # every path as one graph, and this path's chain
     at.button(key=f"propose-{SSH}").click().run()
     assert not at.exception
     assert any("passes the verifier" in s.value for s in at.success)
@@ -167,7 +172,7 @@ def test_with_an_mfa_executor_the_page_asks_for_a_hidden_six_digit_code(monkeypa
 def test_the_verification_page_shows_checks_both_pictures_and_offers_the_bundle():
     at = start("Verification", path=SSH)
     assert any("passes the verifier" in s.value for s in at.success)
-    assert len(at.dataframe[0].value) == 7 and len(at.get("graphviz_chart")) == 2
+    assert len(at.dataframe[0].value) == 7 and len(charts(at)) == 2  # before and after
     assert at.get("download_button")
     assert any("did not run offline" in c.value for c in at.caption)
 

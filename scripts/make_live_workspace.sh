@@ -15,8 +15,10 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 OUT=data/live
-rm -rf "$OUT"
-mkdir -p "$OUT/snapshots" "$OUT/provenance" "$OUT/bundles"
+# Start fresh, but keep cache/: saved graphs and fixes are checked against their inputs and reused when current.
+mkdir -p "$OUT"
+find "$OUT" -mindepth 1 -maxdepth 1 ! -name cache -exec rm -rf {} +
+mkdir -p "$OUT/snapshots" "$OUT/provenance" "$OUT/bundles" "$OUT/cache"
 
 shopt -s nullglob
 snaps=(data/snapshots/*.json)
@@ -49,4 +51,4 @@ for bundle in data/bundles/pt-*/; do cp -R "$bundle" "$OUT/bundles/"; done
 echo "workspace ready in $OUT:"
 echo "  $copied scan(s) (newest $KEEP per env; KEEP=5 for more), $(ls "$OUT/provenance" | wc -l) provenance file(s), $(ls "$OUT/bundles" | wc -l) fix bundle(s)," \
   "responses: $([ -f "$OUT/responses.json" ] && echo yes || echo no), replay set: $([ -f "$OUT/replay.yaml" ] && echo yes || echo no)"
-echo "open it with: pathtrace dashboard --workspace $OUT"
+echo "next: pathtrace precompute --workspace $OUT  (saves every fix; make live-dashboard does both)"

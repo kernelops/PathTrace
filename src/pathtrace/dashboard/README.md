@@ -14,6 +14,18 @@ pathtrace report --workspace my-scans --out reports      # HTML and PDF for ever
 pathtrace report --from snapshot.json --out reports --formats html
 ```
 
+For your own lab results, `make live-dashboard` gathers them into `data/live`, runs `pathtrace precompute` and
+starts the dashboard with the live executor. Precompute builds each scan's attack graph and verifies a fix for
+every path once (about 2 to 3 minutes per scan on 8 processes) and saves them in `<workspace>/cache/`, so every
+page and every path opens instantly, even after a restart. A saved result is checked against a fingerprint of
+the snapshot, the assumed-breach list and the replay set, and is ignored when they change. Without a `cache/`
+folder nothing is written and pages compute on first view, as before.
+
+The look (dark theme) comes from `.streamlit/config.toml`, which Streamlit reads when started from the
+repository root; `pathtrace dashboard` and the make targets do that. Graphs and bar charts are Altair
+(Vega-Lite): zoom with the scroll wheel, pan by dragging, hover for details, click a node in the all-paths graph
+to list the paths through it, and click a row in a path table to open that path.
+
 The dashboard binds to 127.0.0.1 only. `PATHTRACE_WORKSPACE` sets the folder when you run
 `streamlit run src/pathtrace/dashboard/app.py` yourself.
 
@@ -45,10 +57,10 @@ listed in the sidebar and on the page that needs it. It never crashes the dashbo
 | --- | --- |
 | Overview | counts by severity, trend across scans, spend (when hygiene.json exists) |
 | Findings | posture findings, filterable, grouped by CIS area |
-| Attack paths | ranked paths, the chain as a graph, score breakdown, cheapest fix, proposed fix |
+| Attack paths | every path merged into one interactive graph, the ranked list, and one path: its chain, score breakdown, cheapest fix, proposed fix |
 | Provenance | who made each edge of a path possible, and how sure we are |
 | Response | pipeline runs, MTTD and MTTR, Approve and Undo |
-| Verification | the V0 to V6 results for a path's fix |
+| Verification | a pass/fail badge per check V0 to V6, the patch, the chain before and after, what changed, the evidence bundle |
 
 Alerts and hygiene are not pages: they appear in the report (`pathtrace report`), which reads the same
 `views.py`. The pages call `views.py`, which is plain data. The report generator uses the same views, so the dashboard

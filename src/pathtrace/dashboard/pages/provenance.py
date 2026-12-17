@@ -6,7 +6,7 @@ from pathtrace.dashboard import views
 
 
 def render(st: Any, ctx: Any) -> None:
-    st.header("Provenance")
+    st.header(":material/history: Provenance")
     scan = ctx.ws.scan(ctx.scan)
     if not scan.paths:
         st.info("This scan has no attack path, so there is nothing to trace.")
@@ -20,10 +20,17 @@ def render(st: Any, ctx: Any) -> None:
             f"No provenance/{ctx.scan}.json in this workspace (written by phase N5). "
             "Every edge is shown as unknown."
         )
+    st.caption("Who made each link of this path true, from CloudTrail, and how sure we are.")
     a, b, c = st.columns(3)
-    a.metric("Path born", data["birth_time"] or "unknown")
-    b.metric("Completed by", data["completing_edge"] or "unknown")
-    c.metric("Manual changes to managed resources", "yes" if data["drift"] else "no")
-    st.dataframe(data["rows"], hide_index=True)
+    a.metric("Path born", data["birth_time"] or "unknown", border=True)
+    b.metric("Completed by", data["completing_edge"] or "unknown", border=True)
+    c.metric("Manual changes to managed resources", "yes" if data["drift"] else "no", border=True)
+    marks = {"confirmed": "🟢 confirmed", "likely": "🟡 likely", "unknown": "⚪ unknown"}
+    st.dataframe(
+        [{**r, "confidence": marks.get(r["confidence"], r["confidence"])} for r in data["rows"]],
+        hide_index=True,
+        column_order=["edge", "confidence", "actor", "event_name", "time", "origin", "source_ip", "reason"],
+        column_config={"edge": st.column_config.TextColumn("edge", width="large")},
+    )
     st.text("Confidence: " + ", ".join(f"{k} {v}" for k, v in data["confidence"].items()))
     st.text("Origin: " + ", ".join(f"{k} {v}" for k, v in data["origins"].items()))

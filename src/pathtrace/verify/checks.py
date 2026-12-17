@@ -76,12 +76,14 @@ class Verifier:
         assumed_breach: Iterable[str] = (),
         replay: Sequence[ReplayItem] = (),
         aws_checks: "AwsChecks | None" = None,
+        before_graph: Graph | None = None,
     ) -> None:
         self.snapshot = snapshot
         self.assumed_breach = tuple(assumed_breach)
         self.aws = aws_checks
         self.engine = AttackPathEngine(assumed_breach=self.assumed_breach)
-        self.before_graph = self.engine.build(snapshot)
+        # A caller that already built this snapshot's graph (the dashboard) passes it in; building is slow.
+        self.before_graph = before_graph if before_graph is not None else self.engine.build(snapshot)
         self.before_paths = self.engine.find_paths(self.before_graph)
         self._nodes = {n.id: n for n in self.before_graph.nodes}
         known, self.unresolved = replay_set.resolve(replay, snapshot)

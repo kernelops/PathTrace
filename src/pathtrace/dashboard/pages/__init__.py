@@ -31,6 +31,7 @@ class PageContext:
     path_id: str | None
     approvals: Approvals
     state: Any  # st.session_state, for the few things a page remembers between clicks
+    go_to: Any = None  # go_to(page=None, path_id=None): open another page or path (a clicked row or node)
 
 
 def module_for(page: str) -> Any:

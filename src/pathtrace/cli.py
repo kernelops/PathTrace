@@ -1061,7 +1061,20 @@ def _dashboard(args: argparse.Namespace) -> int:
     command += ["--client.showSidebarNavigation", "false"]
     if args.port:
         command += ["--server.port", str(args.port)]
-    return subprocess.call(command, env=env)  # noqa: S603 - our own interpreter, a fixed program and arguments
+    # From the repository root, so Streamlit reads .streamlit/config.toml (theme, localhost only).
+    return subprocess.call(command, env=env, cwd=REPO)  # noqa: S603 - our interpreter, fixed arguments
+
+
+def _precompute(args: argparse.Namespace) -> int:
+    """Save every path's verified fix and attack graph in a workspace, so the dashboard opens them fast."""
+    from pathtrace.dashboard.precompute import precompute
+
+    try:
+        precompute(args.workspace, scans=args.scan, workers=args.workers, force=args.force)
+    except (OSError, ValueError, KeyError, TypeError) as exc:
+        print(f"pathtrace: error: {_printable(str(exc))}", file=sys.stderr)
+        return 2
+    return 0
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -1390,6 +1403,16 @@ def build_parser() -> argparse.ArgumentParser:
     )
     dashboard.add_argument("--port", type=int, help="port to listen on (default: Streamlit's)")
     dashboard.set_defaults(handler=_dashboard)
+
+    pre = commands.add_parser(
+        "precompute",
+        help="save every path's verified fix in a workspace, so the dashboard opens it instantly",
+    )
+    pre.add_argument("--workspace", required=True, metavar="DIR", help="workspace folder (e.g. data/live)")
+    pre.add_argument("--scan", action="append", metavar="NAME", help="only this scan (repeat for several)")
+    pre.add_argument("--workers", type=int, help="parallel processes (default: CPUs - 1, at most 8)")
+    pre.add_argument("--force", action="store_true", help="recompute even when the saved fixes are current")
+    pre.set_defaults(handler=_precompute)
 
     return parser
 
