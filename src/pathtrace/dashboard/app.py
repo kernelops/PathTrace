@@ -63,9 +63,14 @@ def main() -> None:
         for line in problems:
             st.text(line)
         return
-    scan = st.sidebar.selectbox("Scan", scans, index=0)
+    scan = st.sidebar.selectbox(
+        "Scan", scans, index=len(scans) - 1
+    )  # scans are oldest first: open the newest
     page = st.sidebar.radio("Page", PAGE_NAMES)
-    paths = ws.scan(scan).paths
+    with st.spinner(
+        "Building the attack graph for this scan. A real scan takes up to a minute the first time."
+    ):
+        paths = ws.scan(scan).paths
     scores = {p.path_id: p.score for p in paths}
     path_id = (
         st.sidebar.selectbox("Path", list(scores), format_func=lambda i: f"{i}  ({scores[i]})")
@@ -73,7 +78,8 @@ def main() -> None:
         else None
     )
     ctx = PageContext(ws, scan, path_id, approvals_for(ws, scan), st.session_state)
-    module_for(page).render(st, ctx)
+    with st.spinner(f"Loading {page}..."):
+        module_for(page).render(st, ctx)
     # Some files are read only when their page opens, so list the problems after the page has run.
     for line in views.problems(ws):
         st.sidebar.warning(line)

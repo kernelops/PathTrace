@@ -4,7 +4,8 @@
 #   scripts/make_live_workspace.sh            then   pathtrace dashboard --workspace data/live
 #
 # What it copies, when it exists:
-#   data/snapshots/*.json                 every collected scan (the Overview page shows the trend across them)
+#   data/snapshots/<env>-*.json           the newest KEEP (default 2) scans of each env, for the trend chart.
+#                                         Each scan takes about 30-50 s to load, so more scans = slower pages.
 #   data/provenance/<env>.json            N5's answer, attached to the newest scan of that env
 #   data/bundles/pt-*/                    N7's verified fixes (Verification page)
 #   data/bundles/responses.json           N6's runs, from `pathtrace respond export` (Response page)
@@ -22,7 +23,11 @@ if [ "${#snaps[@]}" -eq 0 ]; then
   echo "no snapshots in data/snapshots; run: . scripts/reader_env.sh && make collect ENV=vuln" >&2
   return 1 2>/dev/null || exit 1
 fi
-cp "${snaps[@]}" "$OUT/snapshots/"
+KEEP="${KEEP:-2}"
+copied=0
+for env in $(for s in "${snaps[@]}"; do basename "$s" | sed -E 's/-[0-9]{8}T[0-9]{6}Z\.json$//'; done | sort -u); do
+  for s in $(ls -t data/snapshots/"$env"-*.json | head -"$KEEP"); do cp "$s" "$OUT/snapshots/"; copied=$((copied + 1)); done
+done
 
 for prov in data/provenance/*.json; do
   env="$(basename "$prov" .json)"
@@ -40,6 +45,6 @@ for bundle in data/bundles/pt-*/; do cp -R "$bundle" "$OUT/bundles/"; done
 [ -f labs/replay_manual.local.yaml ] && cp labs/replay_manual.local.yaml "$OUT/replay.yaml"
 
 echo "workspace ready in $OUT:"
-echo "  ${#snaps[@]} scan(s), $(ls "$OUT/provenance" | wc -l) provenance file(s), $(ls "$OUT/bundles" | wc -l) fix bundle(s)," \
+echo "  $copied scan(s) (newest $KEEP per env; KEEP=5 for more), $(ls "$OUT/provenance" | wc -l) provenance file(s), $(ls "$OUT/bundles" | wc -l) fix bundle(s)," \
   "responses: $([ -f "$OUT/responses.json" ] && echo yes || echo no), replay set: $([ -f "$OUT/replay.yaml" ] && echo yes || echo no)"
 echo "open it with: pathtrace dashboard --workspace $OUT"

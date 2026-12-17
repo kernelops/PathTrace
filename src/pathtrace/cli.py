@@ -1057,6 +1057,8 @@ def _dashboard(args: argparse.Namespace) -> int:
         env["PATHTRACE_WORKSPACE"] = str(Path(args.workspace).resolve())
     app = REPO / "src" / "pathtrace" / "dashboard" / "app.py"
     command = [sys.executable, "-m", "streamlit", "run", str(app), "--server.address", "127.0.0.1"]
+    # The page modules live in dashboard/pages/, which Streamlit would list as a second, broken menu.
+    command += ["--client.showSidebarNavigation", "false"]
     if args.port:
         command += ["--server.port", str(args.port)]
     return subprocess.call(command, env=env)  # noqa: S603 - our own interpreter, a fixed program and arguments

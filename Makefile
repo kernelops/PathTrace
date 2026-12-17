@@ -45,7 +45,7 @@ typecheck:     ## mypy
 	mypy
 
 dashboard:     ## run the Streamlit dashboard on the demo data (phase S9)
-	streamlit run src/pathtrace/dashboard/app.py
+	streamlit run src/pathtrace/dashboard/app.py --server.address 127.0.0.1 --client.showSidebarNavigation false
 
 live-dashboard: ## dashboard on YOUR lab results (data/live), with Approve/Undo on live AWS via pt-apply + MFA
 	scripts/make_live_workspace.sh
