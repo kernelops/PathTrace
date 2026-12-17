@@ -148,7 +148,7 @@ The 20 detection rules (mapped to MITRE ATT&CK) and what each does:
 | Command | What it does |
 |---|---|
 | `make collect` | Snapshot of the account (about 3 minutes) |
-| `make scan` | 25 CIS-style posture checks + the attack-path engine |
+| `make scan` | 25 posture checks (15 map to specific CIS controls, 6 go beyond CIS) + the attack-path engine |
 | `make provenance` | Who created each edge, from CloudTrail via Athena |
 | `make fix` | For the riskiest paths: find the cheapest cut, generate a patch, run the verifier, save an evidence bundle |
 | `make verify PATCH=...` | Run the verifier on any patch (from the baseline, the AI agent or a person) |

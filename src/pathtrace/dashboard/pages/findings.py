@@ -11,7 +11,7 @@ def render(st: Any, ctx: Any) -> None:
     data = views.findings(ctx.ws, ctx.scan)
     st.header(":material/checklist: Findings")
     st.caption(
-        f"{len(data['rows'])} findings from {data['checks_run']} CIS-aligned checks "
+        f"{len(data['rows'])} findings from {data['checks_run']} posture checks "
         f"that ran on scan {data['scan']}."
     )
     counts = {s: sum(r["severity"] == s for r in data["rows"]) for s in SEVERITY_MARKS}

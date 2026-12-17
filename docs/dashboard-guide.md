@@ -24,7 +24,7 @@ severity, the five riskiest paths, and a trend across scans. **Click a row** to 
 
 ## 2. Findings: "what is misconfigured?"
 
-The list a normal scanner gives: 25 checks based on the CIS security benchmark, e.g. "bucket is public",
+The list a normal scanner gives: 25 checks (15 map to specific controls of the CIS AWS Foundations benchmark, the rest are our own additions), e.g. "bucket is public",
 "role has full admin". Each row has a severity, the resource, and a hint how to fix it. Filter by severity.
 
 > "This is the standard approach. The problem is that it is only a list. It does not say which of these
