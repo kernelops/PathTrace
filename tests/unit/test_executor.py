@@ -178,3 +178,11 @@ def test_unknown_statement_sid_is_an_error():
                 }
             )
         )
+
+
+def test_revoking_a_rule_that_does_not_exist_is_an_error_not_a_silent_success():
+    unmatched = {"Return": True, "UnknownIpPermissions": [{"IpProtocol": "tcp", "FromPort": 22}]}
+    session = FakeSession({"ec2": {"revoke_security_group_ingress": unmatched}})
+    ex = Executor(session, "ap-southeast-2")
+    with pytest.raises(Exception, match="no matching ingress rule"):
+        ex.apply(_patch({"op": "sg.revoke_ingress", "sg": "sg-0abc", "port": 22, "cidr": "0.0.0.0/0"}))

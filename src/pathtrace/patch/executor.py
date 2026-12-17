@@ -81,7 +81,7 @@ class Executor:
     def _do_sg_revoke_ingress(self, op: dsl.SgRevokeIngress) -> dict[str, Any]:
         ec2 = self._client("ec2")
         perm = self._ip_permission(op, op.cidr)
-        ec2.revoke_security_group_ingress(GroupId=op.sg, IpPermissions=[perm])
+        _revoke_or_fail(ec2, op.op, op.sg, perm)
         return {"sg": op.sg, "permission": perm}
 
     def _undo_sg_revoke_ingress(self, before: Mapping[str, Any]) -> None:
@@ -94,7 +94,7 @@ class Executor:
         ec2 = self._client("ec2")
         old = self._ip_permission(op, op.old_cidr)
         new = self._ip_permission(op, op.new_cidr)
-        ec2.revoke_security_group_ingress(GroupId=op.sg, IpPermissions=[old])
+        _revoke_or_fail(ec2, op.op, op.sg, old)
         ec2.authorize_security_group_ingress(GroupId=op.sg, IpPermissions=[new])
         return {"sg": op.sg, "old": old, "new": new}
 
@@ -417,6 +417,14 @@ def _optional(call) -> Any:
         return call()
     except ClientError:
         return None
+
+
+def _revoke_or_fail(ec2: Any, op: str, sg: str, perm: Mapping[str, Any]) -> None:
+    """Revoke one ingress rule. AWS answers success even when no rule matches, and lists the unmatched
+    permission under UnknownIpPermissions; treat that as a failure so a wrong patch is never reported done."""
+    response = ec2.revoke_security_group_ingress(GroupId=sg, IpPermissions=[perm]) or {}
+    if response.get("UnknownIpPermissions"):
+        raise ExecutorError(op, f"no matching ingress rule on {sg}; nothing was revoked")
 
 
 def _as_statements(doc: Mapping[str, Any]) -> list[dict[str, Any]]:
