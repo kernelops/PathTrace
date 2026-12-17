@@ -64,8 +64,8 @@ def test_every_page_renders_for_the_labs_with_no_paths(page, scan):
     assert not at.exception, [e.value for e in at.exception]
 
 
-def test_there_are_eight_pages_each_with_a_module():
-    assert len(PAGE_NAMES) == 8
+def test_there_are_six_pages_each_with_a_module():
+    assert len(PAGE_NAMES) == 6
     for name in PAGE_NAMES:
         assert callable(module_for(name).render)
 
@@ -108,17 +108,6 @@ def test_the_provenance_page_shows_the_timeline():
 def test_provenance_says_when_there_is_none():
     at = start("Provenance", "nearmiss")
     assert any("no attack path" in i.value for i in at.info)
-
-
-def test_the_alerts_page_lists_alerts_sessions_and_rescored_paths():
-    at = start("Alerts and incidents")
-    assert "PT-D10" in set(at.dataframe[0].value["rule_id"]) and len(at.expander) == 2
-    assert any("Paths re-scored" in s.value for s in at.subheader)
-
-
-def test_alerts_say_when_a_scan_has_no_events():
-    at = start("Alerts and incidents", "clean")
-    assert any("no events/clean.json" in i.value for i in at.info)
 
 
 def test_the_response_page_shows_mttd_mttr_and_a_disabled_approve_without_an_executor():
@@ -183,13 +172,6 @@ def test_the_verification_page_shows_checks_both_pictures_and_offers_the_bundle(
     assert any("did not run offline" in c.value for c in at.caption)
 
 
-def test_the_hygiene_page_shows_what_is_still_billing():
-    at = start("Hygiene")
-    metrics = {m.label: m.value for m in at.metric}
-    assert metrics["Billable resources alive"] == "3" and metrics["Their monthly cost (USD)"] == "41.0"
-    assert at.warning and len(at.dataframe[0].value) == 3
-
-
 def test_a_workspace_with_no_scans_says_where_to_put_them(tmp_path, monkeypatch):
     monkeypatch.setenv("PATHTRACE_WORKSPACE", str(tmp_path))
     at = AppTest.from_file(str(APP), default_timeout=60).run()
@@ -211,15 +193,16 @@ def test_text_from_the_account_is_shown_as_data_not_interpreted(tmp_path, monkey
     hostile = "<script>alert(1)</script> [click](http://evil.example) **bold**"
     root = tmp_path / "ws"
     shutil.copytree(DEMO, root)
-    file = json.loads((root / "hygiene.json").read_text(encoding="utf-8"))
-    file["resources"][0]["note"] = hostile
-    (root / "hygiene.json").write_text(json.dumps(file), encoding="utf-8")
+    file = json.loads((root / "responses.json").read_text(encoding="utf-8"))
+    file["runs"][0]["detail"] = hostile
+    (root / "responses.json").write_text(json.dumps(file), encoding="utf-8")
     monkeypatch.setenv("PATHTRACE_WORKSPACE", str(root))
     at = AppTest.from_file(str(APP), default_timeout=120).run()
-    at.sidebar.radio[0].set_value("Hygiene").run()
+    at.sidebar.radio[0].set_value("Response").run()
     assert not at.exception
     assert not any(hostile in m.value for m in at.markdown)  # never passed to a markdown renderer
-    assert any(hostile in str(r) for r in at.dataframe[0].value.to_dict("records"))  # only as a table cell
+    cells = [str(r) for d in at.dataframe for r in d.value.to_dict("records")]
+    assert any(hostile in c for c in cells)  # only as a table cell
 
 
 def test_the_pages_never_render_account_text_with_markdown():

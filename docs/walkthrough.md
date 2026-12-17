@@ -172,19 +172,19 @@ The verifier's checks:
 
 ## 6. The dashboard, page by page
 
+Six pages. Alerts and cost hygiene are in the report (`pathtrace report`) rather than the dashboard.
+
 Open with `make live-dashboard`, then **http://127.0.0.1:8501**. Choose the scan and the page in the left sidebar.
 The Attack paths, Provenance and Verification pages also show a **Path** selector there.
 
 | Page | What's on it | What to say |
 |---|---|---|
-| **Overview** | Findings by severity, definite attack paths by severity, the highest-risk paths, the trend across scans, cost this month | "One scan of the lab: this many misconfigurations, and these are the ones that actually form a route to data." |
+| **Overview** | Findings by severity, definite attack paths by severity, the highest-risk paths, the trend across scans, cost this month (after `make sweep SPEND=1`) | "One scan of the lab: this many misconfigurations, and these are the ones that actually form a route to data." |
 | **Findings** | Every posture finding with filters, the evidence for one finding, findings by CIS area, the full catalogue of checks, checks skipped for missing data | "This is what a normal scanner gives you. It's a list without context." |
 | **Attack paths** | Ranked table of paths; for the selected path: score breakdown, the chain drawn as a graph with the cheapest cut marked, every edge; a **Propose a fix** button | The main idea. Follow the graph from internet to the bucket and point at the cut. |
 | **Provenance** | For each edge of the selected path: who created it, the CloudTrail event, the time, confidence (confirmed, likely, unknown) | "This tells you who to talk to, and whether the change came from our Terraform or from somewhere else." |
-| **Alerts and incidents** | Detection alerts joined to the attack paths they touch, OTX context, paths re-scored by live activity, attacker sessions as timelines, rules that couldn't run | Needs saved events in the workspace (`events/`). Use the demo workspace (`make dashboard`) to show it if yours is empty. |
 | **Response** | The response plane's runs: rule, severity, resource, action, mode, status; MTTD and MTTR split by regional and polled delivery; runs waiting for approval with Approve/Deny; Undo for runs that changed something (asks for your MFA code) | "N6 did this on its own: detected, fixed and verified." |
 | **Verification** | The V0 to V6 checks for the selected path's fix, the patch itself, other candidates tried, the graph before and after (removed edges grey and dashed), what changed, a download of the evidence bundle | "The tool proves a fix is safe before offering it." |
-| **Hygiene** | Leftover billable resources, spend by service against the budget | "We track cost; nothing is left running." Fill it with `make sweep SPEND=1`, then rebuild the workspace. |
 
 The first load of a real scan takes about 1.5 minutes, and Verification about 2 more. After that, pages are
 instant. Open both before presenting.

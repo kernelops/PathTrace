@@ -19,10 +19,8 @@ PAGE_NAMES = (
     "Findings",
     "Attack paths",
     "Provenance",
-    "Alerts and incidents",
     "Response",
     "Verification",
-    "Hygiene",
 )
 
 

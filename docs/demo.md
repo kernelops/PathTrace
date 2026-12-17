@@ -102,10 +102,6 @@ pathtrace respond export --out data/bundles/responses.json && scripts/make_live_
 Reload the browser. Show the new run, and MTTD (time to detect) and MTTR (time to fix). The Undo button
 there reverses a run; it asks for your MFA code.
 
-## 8. Alerts and Hygiene pages (1 minute)
-
-Alerts: detections joined to the attack paths they touch. Hygiene: nothing left billing, spend against budget.
-
 ## Questions to expect
 
 - **How is this different from Prowler or ScoutSuite?** They list misconfigurations. PathTrace chains them

@@ -1,6 +1,6 @@
 # Dashboard and reports (phase S9)
 
-A Streamlit dashboard with eight pages, and an HTML and PDF report generator. Both work offline from a
+A Streamlit dashboard with six pages, and an HTML and PDF report generator. Both work offline from a
 folder of saved scans (a *workspace*). Neither calls AWS. The one action that can change an account is
 Approve (and Undo) on the Response page, and it is off unless an executor is connected.
 
@@ -43,16 +43,15 @@ listed in the sidebar and on the page that needs it. It never crashes the dashbo
 
 | Page | Shows |
 | --- | --- |
-| Overview | counts by severity, trend across scans, spend |
+| Overview | counts by severity, trend across scans, spend (when hygiene.json exists) |
 | Findings | posture findings, filterable, grouped by CIS area |
 | Attack paths | ranked paths, the chain as a graph, score breakdown, cheapest fix, proposed fix |
 | Provenance | who made each edge of a path possible, and how sure we are |
-| Alerts and incidents | detection alerts, attacker sessions, paths re-scored by that activity |
 | Response | pipeline runs, MTTD and MTTR, Approve and Undo |
 | Verification | the V0 to V6 results for a path's fix |
-| Hygiene | leftover billable resources and spend against the budget |
 
-The pages call `views.py`, which is plain data. The report generator uses the same views, so the dashboard
+Alerts and hygiene are not pages: they appear in the report (`pathtrace report`), which reads the same
+`views.py`. The pages call `views.py`, which is plain data. The report generator uses the same views, so the dashboard
 and the report cannot disagree. Text that came from the account is only ever shown with `st.text`,
 `st.code` or a dataframe, never as Markdown or HTML.
 

@@ -37,12 +37,10 @@ def render(st: Any, ctx: Any) -> None:
         trend = pd.DataFrame(data["trend"]).set_index("scan")
         st.line_chart(trend[["findings", "paths"]])
     st.dataframe(data["trend"], hide_index=True)
-    st.subheader("Cost this month")
-    if data["spend"]:
+    if data["spend"]:  # only when the workspace has hygiene.json (make sweep SPEND=1)
+        st.subheader("Cost this month")
         st.metric(
             "Month to date (USD)",
             data["spend"]["month_to_date_usd"],
             f"{data['spend']['percent']}% of budget",
         )
-    else:
-        st.info("No hygiene.json in this workspace, so there is no spend to show.")
