@@ -22,9 +22,14 @@ the snapshot, the assumed-breach list and the replay set, and is ignored when th
 folder nothing is written and pages compute on first view, as before.
 
 The look (dark theme) comes from `.streamlit/config.toml`, which Streamlit reads when started from the
-repository root; `pathtrace dashboard` and the make targets do that. Graphs and bar charts are Altair
-(Vega-Lite): zoom with the scroll wheel, pan by dragging, hover for details, click a node in the all-paths graph
-to list the paths through it, and click a row in a path table to open that path.
+repository root; `pathtrace dashboard` and the make targets do that.
+
+The attack-path graphs are block diagrams drawn by vis-network (installed with `pyvis`, so nothing is fetched
+from the internet): boxes coloured by kind joined by labelled arrows. Drag a box, scroll to zoom, drag the
+background to pan, hover for details. Click a box or an arrow to see what it is and highlight the attack paths
+that use it, pick a whole path from the list, or search for a resource by name. The code is
+`dashboard/graphview.py`; account names reach it only as escaped JSON and are shown with `textContent` or on a
+canvas, never as HTML. The bar charts are Altair. Click a row in a path table to open that path.
 
 The dashboard binds to 127.0.0.1 only. `PATHTRACE_WORKSPACE` sets the folder when you run
 `streamlit run src/pathtrace/dashboard/app.py` yourself.
@@ -57,7 +62,7 @@ listed in the sidebar and on the page that needs it. It never crashes the dashbo
 | --- | --- |
 | Overview | counts by severity, trend across scans, spend (when hygiene.json exists) |
 | Findings | posture findings, filterable, grouped by CIS area |
-| Attack paths | every path merged into one interactive graph, the ranked list, and one path: its chain, score breakdown, cheapest fix, proposed fix |
+| Attack paths | every path merged into one interactive block diagram, the ranked list, and one path: its chain, score breakdown, cheapest fix, proposed fix |
 | Provenance | who made each edge of a path possible, and how sure we are |
 | Response | pipeline runs, MTTD and MTTR, Approve and Undo |
 | Verification | a pass/fail badge per check V0 to V6, the patch, the chain before and after, what changed, the evidence bundle |

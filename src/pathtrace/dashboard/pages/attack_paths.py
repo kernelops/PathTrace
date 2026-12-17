@@ -3,7 +3,7 @@ its chain and the cheapest fix (plan section 14)."""
 
 from typing import Any
 
-from pathtrace.dashboard import charts, views
+from pathtrace.dashboard import graphview, views
 
 BAND_COLOURS = {"critical": "red", "high": "orange", "medium": "yellow", "low": "blue"}
 LEAKED = ("user:", "role:", "admin:")
@@ -48,23 +48,11 @@ def render(st: Any, ctx: Any) -> None:
     )
     with whole:
         st.caption(
-            "Every attack path merged, left to right from the entry point. Bigger nodes and thicker "
-            "edges are on more paths; red edges are the cheapest fixes. Scroll to zoom, drag to pan, "
-            "hover for details, click a node to list the paths through it."
+            "Every attack path in this scan, merged. Drag a box, scroll to zoom, hover for details. "
+            "Click a box or an arrow to trace the attack paths that use it, or pick one path from the list. "
+            "Red arrows are the cheapest fixes."
         )
-        merged = views.attack_graph(ctx.ws, ctx.scan)
-        event = st.altair_chart(
-            charts.graph(merged, height=560, labels=False, selectable=True),
-            on_select="rerun",
-            selection_mode=["node"],
-            key=f"graph-{ctx.scan}",
-            width="stretch",
-        )
-        node = charts.selected_node(event)
-        if node:
-            through = [r for r in rows if r["path_id"] in set(merged["paths_through"].get(node, []))]
-            st.subheader(f"{len(through)} path(s) through {views.short_name(node)}")
-            _ranked(st, ctx, through, key=f"through-{ctx.scan}-{node}-{ctx.path_id}")
+        graphview.show(st, views.attack_graph(ctx.ws, ctx.scan), height=620)
     with ranked:
         st.caption("Click a row to open that path below.")
         _ranked(st, ctx, rows, key=f"rank-{ctx.scan}-{ctx.path_id}")
@@ -93,8 +81,8 @@ def render(st: Any, ctx: Any) -> None:
             ]
         )
         with chain_tab:
-            st.caption("The red edge is the cheapest fix. Hover an edge for its details.")
-            st.altair_chart(charts.graph(views.chain(ctx.ws, ctx.scan, path_id), height=300), width="stretch")
+            st.caption("The red arrow is the cheapest fix. Drag the boxes, hover or click for details.")
+            graphview.show(st, views.chain(ctx.ws, ctx.scan, path_id), height=330)
             st.dataframe(detail["edges"], hide_index=True)
         with score_tab:
             st.dataframe(detail["breakdown"], hide_index=True)

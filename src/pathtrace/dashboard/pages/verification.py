@@ -4,7 +4,7 @@ view."""
 
 from typing import Any
 
-from pathtrace.dashboard import charts, views
+from pathtrace.dashboard import charts, graphview, views
 
 STATUS_ICONS = {
     "pass": ":material/check_circle:",
@@ -78,13 +78,13 @@ def render(st: Any, ctx: Any) -> None:
         left, right = st.columns(2)
         with left:
             st.subheader("Before")
-            st.caption("Red: the edge the fix removes.")
-            st.altair_chart(charts.graph(views.chain(ctx.ws, ctx.scan, path_id), height=300), width="stretch")
+            st.caption("Red: the arrow the fix removes.")
+            graphview.show(st, views.chain(ctx.ws, ctx.scan, path_id), height=320)
         with right:
             st.subheader("After")
             st.caption("Dashed grey: removed. The path no longer reaches its target.")
             after = views.chain(ctx.ws, ctx.scan, path_id, removed=data.get("removed", []))
-            st.altair_chart(charts.graph(after, height=300), width="stretch")
+            graphview.show(st, after, height=320)
         if data["removed_edges"]:
             st.text("Removed: " + "; ".join(data["removed_edges"]))
     with patch:

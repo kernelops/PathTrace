@@ -85,7 +85,7 @@ Six pages (`make dashboard` for demo data, `make live-dashboard` for your own re
 |---|---|
 | Overview | counts by severity, the riskiest paths, trend across scans |
 | Findings | 25 CIS-aligned checks, filterable, with evidence |
-| Attack paths | every path merged into one interactive graph, the ranked list, one path's chain, score and fix |
+| Attack paths | every path merged into one interactive block diagram (drag, zoom, click to trace), the ranked list, one path's chain, score and fix |
 | Provenance | who made each link of a path possible, and how sure we are |
 | Response | what the response plane did on its own, MTTD and MTTR, Approve and Undo |
 | Verification | the V0 to V6 checks for a fix, the patch, the path before and after, the evidence bundle |

@@ -239,119 +239,115 @@ def _kind(types: dict[str, str], node_id: str) -> str:
     return NODE_KIND.get(types.get(node_id, ""), "other")
 
 
+def _path_summary(path: Path, edge_ids: dict[tuple[str, str, str, str], int]) -> dict[str, Any]:
+    """What the graph needs to highlight one path: its nodes, its edges and a readable name."""
+    return {
+        "id": path.path_id,
+        "label": path_label(path),
+        "score": path.score,
+        "band": band(path.score).value,
+        "nodes": list(dict.fromkeys(n for e in path.edges for n in (e.src, e.dst))),
+        "edges": [edge_ids[(e.src, e.dst, e.type, e.key or "")] for e in path.edges],
+        "cut": [_edge_label(c) for c in path.best_cut],
+    }
+
+
+def _edge_entry(edge: Edge, edge_id: int, status: str, paths: int) -> dict[str, Any]:
+    return {
+        "id": edge_id,
+        "src": edge.src,
+        "dst": edge.dst,
+        "type": edge.type,
+        "key": edge.key or "",
+        "label": edge.type + (f" {edge.key}" if edge.key else ""),
+        "status": status,
+        "paths": paths,
+        "fix": str(edge.attrs.get("fix") or ""),
+        "fix_cost": edge.attrs.get("fix_cost"),
+    }
+
+
 def chain(
     ws: Workspace, name: str, path_id: str, *, removed: Iterable[Sequence[Any]] = ()
 ) -> dict[str, Any] | None:
-    """One path laid out left to right: its nodes, its edges, the cheapest cut and any removed edges."""
+    """One path as a left-to-right block diagram: nodes, edges, the cheapest cut, any removed edges."""
     scan = ws.scan(name)
     path = scan.path(path_id)
     if path is None:
         return None
     types = {n.id: n.type for n in scan.graph.nodes}
     order = list(dict.fromkeys(n for e in path.edges for n in (e.src, e.dst)))
-    where = {node: (i, 0.0) for i, node in enumerate(order)}
-    cut = {(c.src, c.dst, c.type, c.key) for c in path.best_cut}
-    gone = {tuple(r) for r in removed}
+    cut = {(c.src, c.dst, c.type, c.key or "") for c in path.best_cut}
+    gone = {(r[0], r[1], r[2], r[3] or "") for r in removed}
+    ids = {(e.src, e.dst, e.type, e.key or ""): i for i, e in enumerate(path.edges)}
+
+    def status(e: Edge) -> str:
+        key = (e.src, e.dst, e.type, e.key or "")
+        return (
+            "removed"
+            if key in gone
+            else "cut"
+            if key in cut
+            else "conditional"
+            if e.conditional
+            else "normal"
+        )
+
     return {
+        "merged": False,
         "nodes": [
             {
                 "id": n,
                 "label": short_name(n),
                 "kind": _kind(types, n),
-                "x": x,
-                "y": y,
+                "level": i,
                 "paths": 1,
                 "role": "entry" if n == path.entry else "target" if n == path.target else "",
             }
-            for n, (x, y) in where.items()
+            for i, n in enumerate(order)
         ],
-        "edges": [
-            {
-                "src": e.src,
-                "dst": e.dst,
-                "type": e.type,
-                "key": e.key or "",
-                "label": e.type + (f" {e.key}" if e.key else ""),
-                "x": where[e.src][0],
-                "y": where[e.src][1],
-                "x2": where[e.dst][0],
-                "y2": where[e.dst][1],
-                "status": "removed"
-                if (e.src, e.dst, e.type, e.key) in gone
-                else "cut"
-                if (e.src, e.dst, e.type, e.key) in cut
-                else "conditional"
-                if e.conditional
-                else "normal",
-                "paths": 1,
-            }
-            for e in path.edges
-        ],
+        "edges": [_edge_entry(e, ids[(e.src, e.dst, e.type, e.key or "")], status(e), 1) for e in path.edges],
+        "paths": [_path_summary(path, ids)],
     }
 
 
 def attack_graph(ws: Workspace, name: str) -> dict[str, Any]:
-    """Every attack path of a scan merged into one picture, in columns by distance from the entry point."""
+    """Every attack path of a scan merged into one block diagram; each path's route is kept to highlight."""
     scan = ws.scan(name)
     types = {n.id: n.type for n in scan.graph.nodes}
-    depth: dict[str, int] = {}
     node_paths: Counter[str] = Counter()
     edge_paths: Counter[tuple[str, str, str, str]] = Counter()
+    first: dict[tuple[str, str, str, str], Edge] = {}
     cut: set[tuple[str, str, str, str]] = set()
+    entries: set[str] = set()
+    targets: set[str] = set()
     for path in scan.paths:
-        order = list(dict.fromkeys(n for e in path.edges for n in (e.src, e.dst)))
-        for i, node in enumerate(order):
-            depth[node] = min(depth.get(node, i), i)
-        node_paths.update(set(order))
-        edge_paths.update({(e.src, e.dst, e.type, e.key or "") for e in path.edges})
+        node_paths.update(set(n for e in path.edges for n in (e.src, e.dst)))
+        for e in path.edges:
+            key = (e.src, e.dst, e.type, e.key or "")
+            edge_paths[key] += 1
+            first.setdefault(key, e)
         cut |= {(c.src, c.dst, c.type, c.key or "") for c in path.best_cut}
-    columns: dict[int, list[str]] = {}
-    for node, d in depth.items():
-        columns.setdefault(d, []).append(node)
-    where: dict[str, tuple[float, float]] = {}
-    for d, nodes in columns.items():
-        nodes.sort(
-            key=lambda n: (
-                list(NODE_KIND.values()).index(_kind(types, n))
-                if _kind(types, n) in NODE_KIND.values()
-                else 99,
-                n,
-            )
-        )
-        for i, node in enumerate(nodes):
-            where[node] = (float(d), (len(nodes) - 1) / 2 - i)
+        entries.add(path.entry)
+        targets.add(path.target)
+    ids = {key: i for i, key in enumerate(edge_paths)}
     return {
+        "merged": True,
         "nodes": [
             {
                 "id": n,
                 "label": short_name(n),
                 "kind": _kind(types, n),
-                "x": x,
-                "y": y,
-                "paths": node_paths[n],
-                "role": "",
+                "paths": count,
+                "role": "target" if n in targets else "entry" if n in entries else "",
             }
-            for n, (x, y) in where.items()
+            for n, count in node_paths.items()
         ],
         "edges": [
-            {
-                "src": s,
-                "dst": d,
-                "type": ty,
-                "key": k,
-                "label": ty + (f" {k}" if k else ""),
-                "x": where[s][0],
-                "y": where[s][1],
-                "x2": where[d][0],
-                "y2": where[d][1],
-                "status": "cut" if (s, d, ty, k) in cut else "normal",
-                "paths": count,
-            }
-            for (s, d, ty, k), count in edge_paths.items()
+            _edge_entry(first[key], ids[key], "cut" if key in cut else "normal", count)
+            for key, count in edge_paths.items()
         ],
-        "paths_through": {
-            n: [p.path_id for p in scan.paths if any(n in (e.src, e.dst) for e in p.edges)] for n in where
-        },
+        "paths": [_path_summary(p, ids) for p in scan.paths],
     }
 
 

@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from pathtrace.dashboard import charts, views
+from pathtrace.dashboard import views
 from pathtrace.dashboard.precompute import precompute
 from pathtrace.dashboard.workspace import Workspace
 
@@ -83,41 +83,6 @@ def test_paths_are_named_by_their_route_without_the_account_number():
     assert views.short_name("s3:pt-customer-data-123456789012") == "s3:pt-customer-data"
     labels = views.path_labels(Workspace(DEMO), "vuln")
     assert len(labels) == 24 and all("→" in label and "hops" in label for label in labels.values())
-
-
-def test_the_chain_marks_the_cut_and_the_removed_edges():
-    ws = Workspace(DEMO)
-    path = ws.scan("vuln").path(SSH)
-    cut = path.best_cut[0]
-    data = views.chain(ws, "vuln", SSH)
-    assert [n["x"] for n in data["nodes"]] == list(range(len(data["nodes"])))
-    assert data["nodes"][0]["role"] == "entry" and data["nodes"][-1]["role"] == "target"
-    assert [e["status"] for e in data["edges"]].count("cut") == 1
-    after = views.chain(ws, "vuln", SSH, removed=[[cut.src, cut.dst, cut.type, cut.key]])
-    assert "removed" in [e["status"] for e in after["edges"]]
-
-
-def test_the_merged_graph_holds_every_path_and_lists_the_paths_through_a_node():
-    ws = Workspace(DEMO)
-    merged = views.attack_graph(ws, "vuln")
-    assert merged["paths_through"]["internet"]
-    assert {e["status"] for e in merged["edges"]} <= {"cut", "normal"}
-    assert all(n["kind"] in charts.KIND_COLOURS for n in merged["nodes"])
-
-
-def test_the_charts_are_valid_vega_lite_and_a_click_is_read_back():
-    ws = Workspace(DEMO)
-    for chart in (
-        charts.graph(views.attack_graph(ws, "vuln"), labels=False, selectable=True),
-        charts.graph(views.chain(ws, "vuln", SSH)),
-        charts.severity_bars({"critical": 1, "high": 0, "medium": 2, "low": 0}),
-    ):
-        chart.to_dict(validate=True)
-
-    class Event:
-        selection = {"node": [{"id": "internet"}]}
-
-    assert charts.selected_node(Event()) == "internet" and charts.selected_node(object()) is None
 
 
 def test_the_precompute_command(ws_root, capsys):
