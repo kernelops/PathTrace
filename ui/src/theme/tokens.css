@@ -1,0 +1,187 @@
+/* Colour tokens for both themes. Every colour in the UI, the graph and the charts comes from here, so a theme
+   switch needs no re-render of data. theme-init.js sets data-theme on <html> before the first paint.
+   Text pairs are checked at >= 4.5:1 (WCAG AA); chart marks and borders at >= 3:1 against --surface. */
+
+:root,
+:root[data-theme="light"] {
+  color-scheme: light;
+
+  --bg: #f3f5f9;
+  --surface: #ffffff;
+  --surface-2: #eceff5;
+  --surface-3: #e1e6ef;
+  --border: #d3dae6;
+  --border-strong: #9aa6bb;
+  --overlay: rgba(15, 23, 42, 0.45);
+  --shadow: 0 1px 2px rgba(15, 23, 42, 0.08), 0 4px 14px rgba(15, 23, 42, 0.07);
+
+  --text: #141a26;
+  --text-muted: #4b5567;
+  --accent: #1d4ed8;
+  --accent-hover: #1e40af;
+  --accent-contrast: #ffffff;
+  --accent-soft: #dbe6ff;
+  --accent-soft-text: #1a3fa8;
+  --focus: #1d4ed8;
+
+  /* severity: --sev-* marks and bars, --sev-*-bg and --sev-*-fg badges */
+  --sev-critical: #d02020;
+  --sev-high: #dd5a0c;
+  --sev-medium: #b87d00;
+  --sev-low: #1e9a52;
+  --sev-info: #667085;
+  --sev-critical-bg: #fde4e4;
+  --sev-critical-fg: #8f1515;
+  --sev-high-bg: #ffe8d1;
+  --sev-high-fg: #8a3a0b;
+  --sev-medium-bg: #fdf0c4;
+  --sev-medium-fg: #7a5200;
+  --sev-low-bg: #dcf5e4;
+  --sev-low-fg: #14633a;
+  --sev-info-bg: #e6eaf1;
+  --sev-info-fg: #344054;
+
+  /* state colours for status badges */
+  --ok-bg: #dcf5e4;
+  --ok-fg: #14633a;
+  --warn-bg: #fdf0c4;
+  --warn-fg: #7a5200;
+  --err-bg: #fde4e4;
+  --err-fg: #8f1515;
+  --note-bg: #dbe6ff;
+  --note-fg: #1a3fa8;
+  --muted-bg: #e6eaf1;
+  --muted-fg: #344054;
+
+  /* graph node kinds (entry, identity, role, network, compute, data, other) */
+  --kind-entry: #c0392b;
+  --kind-identity: #7c3aed;
+  --kind-role: #0e7490;
+  --kind-network: #b45309;
+  --kind-compute: #2563eb;
+  --kind-data: #15803d;
+  --kind-other: #667085;
+  --edge: #5b6678;
+  --edge-cut: #d02020;
+
+  /* chart series 1 to 8 */
+  --chart-1: #2563eb;
+  --chart-2: #d97706;
+  --chart-3: #059669;
+  --chart-4: #c026d3;
+  --chart-5: #dc2626;
+  --chart-6: #0891b2;
+  --chart-7: #7c3aed;
+  --chart-8: #65a30d;
+  --chart-grid: #d3dae6;
+  --chart-axis: #4b5567;
+  --chart-cursor: rgba(29, 78, 216, 0.1);
+
+  /* heat map steps 0 to 5 with the text colour that reads on each */
+  --heat-0: #eceff5;
+  --heat-1: #d9e5ff;
+  --heat-2: #b4ccfc;
+  --heat-3: #88aff8;
+  --heat-4: #3d6be0;
+  --heat-5: #1e47b8;
+  --heat-0-text: #141a26;
+  --heat-1-text: #141a26;
+  --heat-2-text: #141a26;
+  --heat-3-text: #141a26;
+  --heat-4-text: #ffffff;
+  --heat-5-text: #ffffff;
+
+  --code-key: #1a3fa8;
+  --code-string: #14633a;
+  --code-number: #8a3a0b;
+  --code-literal: #8f1515;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+
+  --bg: #0d121e;
+  --surface: #141b2b;
+  --surface-2: #1b2438;
+  --surface-3: #243049;
+  --border: #2c3a55;
+  --border-strong: #5b6c8c;
+  --overlay: rgba(0, 0, 0, 0.6);
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.5), 0 4px 14px rgba(0, 0, 0, 0.4);
+
+  --text: #e7ebf3;
+  --text-muted: #a6b1c5;
+  --accent: #8ab0ff;
+  --accent-hover: #b0caff;
+  --accent-contrast: #0d121e;
+  --accent-soft: #1f3566;
+  --accent-soft-text: #c2d6ff;
+  --focus: #8ab0ff;
+
+  --sev-critical: #ff6b6b;
+  --sev-high: #ff9a45;
+  --sev-medium: #f2c230;
+  --sev-low: #4cd388;
+  --sev-info: #8d99ae;
+  --sev-critical-bg: #4a1c24;
+  --sev-critical-fg: #ffb4b4;
+  --sev-high-bg: #4a2c12;
+  --sev-high-fg: #ffc08a;
+  --sev-medium-bg: #443510;
+  --sev-medium-fg: #ffe08a;
+  --sev-low-bg: #16392a;
+  --sev-low-fg: #9be7b7;
+  --sev-info-bg: #2a3348;
+  --sev-info-fg: #c5cee0;
+
+  --ok-bg: #16392a;
+  --ok-fg: #9be7b7;
+  --warn-bg: #443510;
+  --warn-fg: #ffe08a;
+  --err-bg: #4a1c24;
+  --err-fg: #ffb4b4;
+  --note-bg: #1f3566;
+  --note-fg: #c2d6ff;
+  --muted-bg: #2a3348;
+  --muted-fg: #c5cee0;
+
+  --kind-entry: #ff7b6b;
+  --kind-identity: #b79cff;
+  --kind-role: #3fc3e0;
+  --kind-network: #f0a63c;
+  --kind-compute: #6ea0ff;
+  --kind-data: #4cd388;
+  --kind-other: #8d99ae;
+  --edge: #8d99ae;
+  --edge-cut: #ff6b6b;
+
+  --chart-1: #6ea0ff;
+  --chart-2: #ffb347;
+  --chart-3: #34d399;
+  --chart-4: #e879f9;
+  --chart-5: #ff7b7b;
+  --chart-6: #38d0ee;
+  --chart-7: #a78bfa;
+  --chart-8: #a3e635;
+  --chart-grid: #2c3a55;
+  --chart-axis: #a6b1c5;
+  --chart-cursor: rgba(138, 176, 255, 0.14);
+
+  --heat-0: #1b2438;
+  --heat-1: #213a6b;
+  --heat-2: #2b4f98;
+  --heat-3: #3f6cc4;
+  --heat-4: #6e9aea;
+  --heat-5: #a9c4ff;
+  --heat-0-text: #e7ebf3;
+  --heat-1-text: #e7ebf3;
+  --heat-2-text: #ffffff;
+  --heat-3-text: #ffffff;
+  --heat-4-text: #0d121e;
+  --heat-5-text: #0d121e;
+
+  --code-key: #9dbcff;
+  --code-string: #9be7b7;
+  --code-number: #ffc08a;
+  --code-literal: #ffb4b4;
+}

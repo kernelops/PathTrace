@@ -1,0 +1,21 @@
+/* Page-level layout that is not shared with another page. */
+
+.drawer-body section > h3 {
+  margin-top: 0.25rem;
+  padding-bottom: 0.25rem;
+  border-bottom: 1px solid var(--border);
+}
+
+@media (max-width: 700px) {
+  .fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .runs-summary {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .main {
+    padding: 0.75rem;
+  }
+}
