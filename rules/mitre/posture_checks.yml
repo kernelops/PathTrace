@@ -1,0 +1,192 @@
+# The 25 posture checks (rules/posture/C01.yml to C25.yml) and the ATT&CK techniques they stand for.
+# A check is a state ("this is wrong now"). ATT&CK techniques describe what an adversary does. The mapping is
+# therefore looser than for detection rules, and a check with no honest technique has `techniques: []` and a reason.
+# Row fields: see rules/mitre/README.md.
+- id: C01
+  title: Root account has access keys or no MFA
+  techniques:
+  - technique: T1078.004
+    source: judgement
+    assumption: true
+    basis: PT-D09 watches root user activity under T1078.004; this check looks at the root account's setup.
+    reason: An exposed or unprotected root account is a valid cloud account an adversary could use. No project rule
+      or ATT&CK sentence names root keys or missing MFA.
+- id: C02
+  title: IAM user with console password and no MFA
+  techniques:
+  - technique: T1078.004
+    source: judgement
+    assumption: true
+    basis: PT-D09 maps a console sign-in without MFA to T1078.004; this check looks at the user's setup.
+    reason: A console password with no MFA makes a stolen password enough to sign in to a valid cloud account. No
+      project rule or ATT&CK sentence names it.
+- id: C03
+  title: Access key older than 90 days or unused for 45 days
+  techniques:
+  - technique: T1078.004
+    source: judgement
+    assumption: true
+    basis: ATT&CK T1078.004 covers valid cloud accounts used for access.
+    reason: An old or unused access key is a valid cloud credential that is easy to misuse. No project rule or ATT&CK
+      sentence names key age.
+- id: C04
+  title: Policy grants Action * on Resource * (full admin)
+  techniques:
+  - technique: T1078.004
+    source: judgement
+    assumption: true
+    basis: ATT&CK T1078.004 covers valid cloud accounts. P6 to P9 use admin-capable roles as targets.
+    reason: A full-admin policy raises what a stolen valid account can do, but no technique is about the policy
+      itself. T1078.004 is the closest fit.
+- id: C05
+  title: S3 Block Public Access disabled (bucket or account)
+  techniques:
+  - technique: T1530
+    source: rule
+    assumption: false
+    basis: PT-D04 maps S3 Block Public Access removed to T1530.
+- id: C06
+  title: Bucket policy or ACL allows public access
+  techniques:
+  - technique: T1530
+    source: rule
+    assumption: false
+    basis: PT-D04 maps a bucket made public to T1530.
+- id: C07
+  title: S3 default encryption missing
+  techniques: []
+  reason: Missing default encryption at rest does not enable an adversary technique. S3 encrypts new objects with
+    SSE-S3 whatever this setting says, and encryption does not stop an authorised read (T1530).
+- id: C08
+  title: Security group allows 22 or 3389 from 0.0.0.0/0 or ::/0
+  techniques:
+  - technique: T1190
+    source: attack-text
+    assumption: false
+    basis: ATT&CK T1190 names SSH among the services an internet-facing host can expose. PT-D03 uses T1686.001 for
+      the change, and the answer key ties C08 to P1.
+- id: C09
+  title: Default security group has rules
+  techniques: []
+  reason: Rules in the default security group are hygiene. A rule matters only when something uses the group, and
+    then C08 and the graph's edges describe the exposure.
+- id: C10
+  title: EBS volume not encrypted, or default encryption off
+  techniques: []
+  reason: An unencrypted EBS volume is a data-at-rest setting. ATT&CK has no technique for it, and a snapshot that
+    is shared is covered by C17.
+- id: C11
+  title: VPC Flow Logs not enabled
+  techniques:
+  - technique: T1685.002
+    source: judgement
+    assumption: true
+    basis: PT-D02 maps VPC Flow Logs deleted to T1685.002.
+    reason: The check reports a setting that is wrong now. PT-D02 fires on the change that makes it wrong. A setting
+      that was never right is not an adversary action, so this is a judgement.
+- id: C12
+  title: CloudTrail missing, single-region, or log validation off
+  techniques:
+  - technique: T1685.002
+    source: judgement
+    assumption: true
+    basis: PT-D01 maps a stopped trail, multi-region off and log file validation off to T1685.002. ATT&CK T1685.002
+      names both settings.
+    reason: The check reports a setting that is wrong now. PT-D01 fires on the change that makes it wrong. A setting
+      that was never right is not an adversary action, so this is a judgement.
+- id: C13
+  title: KMS customer key rotation disabled
+  techniques: []
+  reason: Key rotation off is hygiene. ATT&CK has no technique for it.
+- id: C14
+  title: Lambda Function URL with AuthType NONE
+  techniques:
+  - technique: T1190
+    source: rule
+    assumption: false
+    basis: PT-D20 maps a Function URL with AuthType NONE to T1190, as an enabler. The answer key ties C14 to P4.
+- id: C15
+  title: API Gateway route without an authorizer
+  techniques:
+  - technique: T1190
+    source: rule
+    assumption: false
+    basis: PT-D20 maps an API route made unauthenticated to T1190, as an enabler. The answer key ties C15 to P3.
+- id: C16
+  title: IMDSv2 not required on an instance
+  techniques:
+  - technique: T1552.005
+    source: rule
+    assumption: false
+    basis: PT-D17 maps IMDSv1 allowed to T1552.005. attacks/P2.sh uses it.
+- id: C17
+  title: EBS snapshot or AMI shared publicly
+  techniques:
+  - technique: T1537
+    source: rule
+    assumption: false
+    basis: PT-D14 maps a snapshot shared outside the account to T1537. The answer key ties C17 to P10.
+- id: C18
+  title: KMS key policy grants kms:* to a wildcard principal
+  techniques: []
+  reason: A KMS key policy that grants kms:* to a wildcard principal lets anyone use the key. No ATT&CK technique
+    matches this setting, and the paths that use it are covered by the graph.
+- id: C19
+  title: AWS Config recorder not enabled
+  techniques:
+  - technique: T1685.002
+    source: judgement
+    assumption: true
+    basis: PT-D18 maps AWS Config recorder stopped to T1685.002.
+    reason: The check reports a setting that is wrong now. PT-D18 fires on the change that makes it wrong. A setting
+      that was never right is not an adversary action, so this is a judgement.
+- id: C20
+  title: NACL allows all inbound admin ports
+  techniques:
+  - technique: T1190
+    source: judgement
+    assumption: true
+    basis: Same exposure as C08, on the network ACL.
+    reason: 'ATT&CK T1190 names SSH, but a network ACL alone does not expose a host: a security group must also
+      allow the port. So the mapping holds only when both are open.'
+- id: C21
+  title: Lambda environment variables contain secret-like strings
+  techniques:
+  - technique: T1552
+    source: judgement
+    assumption: true
+    basis: The check looks for secret-like strings in Lambda environment variables.
+    reason: ATT&CK T1552 lists insecurely stored credentials in files and repositories. It does not name Lambda
+      environment variables.
+- id: C22
+  title: Role trust allows Principal * or an external account without ExternalId
+  techniques:
+  - technique: T1078.004
+    source: judgement
+    assumption: true
+    basis: labs/answer_key.yaml P12. PT-D08 maps a widened trust policy to T1098, which is the change, not this
+      state.
+    reason: A role open to any principal lets an outsider use a valid cloud account. No project rule maps trust
+      policies that are open to everyone.
+- id: C23
+  title: SQS or SNS policy allows a public principal
+  techniques: []
+  reason: A queue or topic open to a public principal lets outsiders send or read messages. ATT&CK has no technique
+    for it that this project can source.
+- id: C24
+  title: DynamoDB point-in-time recovery off on a sensitive table
+  techniques:
+  - technique: T1485
+    source: judgement
+    assumption: true
+    basis: PT-D15 maps KMS key disabled or scheduled for deletion to T1485.
+    reason: Point-in-time recovery off does not destroy data. It removes the way back after a deletion, which PT-D15
+      and ATT&CK T1485 describe as destruction.
+- id: C25
+  title: RDS instance publicly accessible or unencrypted
+  techniques:
+  - technique: T1190
+    source: attack-text
+    assumption: false
+    basis: ATT&CK T1190 names databases among the internet-facing systems it covers. This holds for the publicly-accessible
+      half of the check only.

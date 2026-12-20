@@ -1,0 +1,136 @@
+# The twelve planted attack paths (labs/answer_key.yaml, attacks/P1.sh to P12.sh) and the ATT&CK techniques they stand for.
+# Row fields: see rules/mitre/README.md. A row is not an assumption only when the project's own rule or script,
+# or ATT&CK's own description text, says it. Everything else is `assumption: true` with a reason.
+- id: P1
+  title: SSH open to the world on the web server
+  techniques:
+    - technique: T1190
+      source: attack-text
+      assumption: false
+      basis: ATT&CK T1190 names SSH among the services an internet-facing host can expose and lists a misconfiguration as the weakness.
+    - technique: T1530
+      source: judgement
+      assumption: true
+      basis: labs/answer_key.yaml P1 ends at s3:pt-customer-data.
+      reason: attacks/P1.sh only checks that port 22 answers. The read of the bucket is the answer key's end of the chain, not something the script runs.
+- id: P2
+  title: SSRF and IMDSv1 steal the instance role's keys
+  techniques:
+    - technique: T1190
+      source: script
+      assumption: false
+      basis: attacks/P2.sh sends a request to the internet-facing demo app and abuses its fetch feature.
+    - technique: T1552.005
+      source: script
+      assumption: false
+      basis: attacks/P2.sh asks the app to fetch the instance metadata service and returns the role credentials. PT-D17 and PT-D11 use the same technique.
+    - technique: T1530
+      source: judgement
+      assumption: true
+      basis: labs/answer_key.yaml P2 ends at ddb:customers.
+      reason: DynamoDB is a database, and ATT&CK describes T1530 as access to object storage such as S3. The mapping is the closest fit, not a match.
+- id: P3
+  title: Open API returns customer rows
+  techniques:
+    - technique: T1190
+      source: rule
+      assumption: false
+      basis: PT-D20 maps an API route made unauthenticated to T1190. attacks/P3.sh calls the open route and gets HTTP 200.
+    - technique: T1530
+      source: judgement
+      assumption: true
+      basis: labs/answer_key.yaml P3 ends at ddb:customers.
+      reason: DynamoDB is a database, and ATT&CK describes T1530 as access to object storage such as S3. The mapping is the closest fit, not a match.
+- id: P4
+  title: Open function URL returns the secret
+  techniques:
+    - technique: T1190
+      source: rule
+      assumption: false
+      basis: PT-D20 maps a Function URL with AuthType NONE to T1190. attacks/P4.sh calls the URL with no credentials.
+    - technique: T1555.006
+      source: attack-text
+      assumption: false
+      basis: ATT&CK T1555.006 names AWS Secrets Manager and its get-secret-value call. PT-D13 uses it for secret reads.
+- id: P5
+  title: Public bucket readable by anyone
+  techniques:
+    - technique: T1530
+      source: rule
+      assumption: false
+      basis: PT-D04 maps a bucket made public to T1530. attacks/P5.sh fetches an object with no credentials.
+- id: P6
+  title: PassRole and Lambda lead to an admin role
+  techniques:
+    - technique: T1648
+      source: rule
+      assumption: false
+      basis: PT-D16 maps a Lambda function created with a privileged role to T1648. attacks/P6.sh creates and invokes such a function. ATT&CK T1648 names IAM:PassRole.
+    - technique: T1548.005
+      source: attack-text
+      assumption: false
+      basis: ATT&CK T1548.005 names passing roles onto resources and services as a way to gain elevated access.
+    - technique: T1530
+      source: judgement
+      assumption: true
+      basis: labs/answer_key.yaml P6 ends at s3:pt-customer-data.
+      reason: The script proves the escalation and reads the data with the admin role, but the read itself is a separate step the other techniques do not cover.
+- id: P7
+  title: ci-bot rewrites its own policy to admin
+  techniques:
+    - technique: T1098
+      source: rule
+      assumption: false
+      basis: PT-D07 maps a new default policy version that widens permissions to T1098. attacks/P7.sh creates one.
+- id: P8
+  title: contractor rewrites the admin role's trust and assumes it
+  techniques:
+    - technique: T1098
+      source: rule
+      assumption: false
+      basis: PT-D08 maps a widened role trust policy to T1098. attacks/P8.sh updates the trust of admin-role.
+    - technique: T1078.004
+      source: judgement
+      assumption: true
+      basis: attacks/P8.sh then assumes admin-role.
+      reason: Using the role afterwards is the use of a valid cloud account, but neither the project's rules nor ATT&CK's text ties the assume-role call to T1078.004 directly.
+- id: P9
+  title: intern role chains to analyst role and data role
+  techniques:
+    - technique: T1078.004
+      source: judgement
+      assumption: true
+      basis: attacks/P9.sh confirms the trust chain intern-role to analyst-role to data-role.
+      reason: Each hop uses a valid cloud role, but the script only checks the configuration and no rule maps role chaining to a technique.
+    - technique: T1548.005
+      source: judgement
+      assumption: true
+      basis: attacks/P9.sh confirms the trust chain.
+      reason: ATT&CK T1548.005 covers impersonating other accounts for short-term access, which resembles role chaining. It does not name chained roles.
+- id: P10
+  title: Backup snapshot shared with everyone
+  techniques:
+    - technique: T1537
+      source: rule
+      assumption: false
+      basis: PT-D14 maps a snapshot shared outside the account to T1537. ATT&CK T1537 names backups and anonymous sharing.
+- id: P11
+  title: support-user runs a command on the web server
+  techniques:
+    - technique: T1651
+      source: attack-text
+      assumption: false
+      basis: ATT&CK T1651 names AWS Systems Manager Run Command. attacks/P11.sh calls ssm send-command.
+- id: P12
+  title: Role trusts any AWS principal with no ExternalId
+  techniques:
+    - technique: T1078.004
+      source: judgement
+      assumption: true
+      basis: labs/answer_key.yaml P12 starts at external-principal and assumes partner-role.
+      reason: An outsider using the role would be using a valid cloud account. attacks/P12.sh only reads the trust policy, and no rule maps it.
+    - technique: T1199
+      source: judgement
+      assumption: true
+      basis: The role is named partner-role.
+      reason: ATT&CK T1199 is abuse of a third party that has legitimate access. This trust is open to any principal, so it is wider than a partner relationship.

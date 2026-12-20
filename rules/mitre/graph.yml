@@ -1,0 +1,155 @@
+# ATT&CK techniques for the attack-path graph: the escalation rules E1 to E8 (src/pathtrace/graph/escalation.py)
+# and matchers on single edges. The techniques of a scanned path are the union over its edges.
+# Row fields: see rules/mitre/README.md.
+#
+# An edge matcher may use:
+#   edge_type   one edge type from schemas/graph.py (required)
+#   src_type    a node type, or a list of them (internet, user, role, security-group, ...)
+#   dst_type    a node type, or a list of them
+#   attrs       edge attributes that must equal these values
+escalation:
+  - id: E1
+    title: iam:CreatePolicyVersion on a policy the actor holds
+    techniques:
+      - technique: T1098
+        source: rule
+        assumption: false
+        basis: PT-D07 maps a new default policy version that widens permissions to T1098.
+  - id: E2
+    title: Attach or put a policy on self or an assumable role
+    techniques:
+      - technique: T1098.003
+        source: rule
+        assumption: false
+        basis: PT-D06 maps an administrator-level policy attached to a user or role to T1098.003.
+  - id: E3
+    title: iam:PassRole with lambda:CreateFunction and lambda:InvokeFunction
+    techniques:
+      - technique: T1648
+        source: attack-text
+        assumption: false
+        basis: ATT&CK T1648 names the IAM:PassRole permission in AWS. PT-D16 uses T1648 for a Lambda created with a privileged role.
+      - technique: T1548.005
+        source: attack-text
+        assumption: false
+        basis: ATT&CK T1548.005 names passing roles onto resources and services.
+  - id: E4
+    title: iam:PassRole with ec2:RunInstances
+    techniques:
+      - technique: T1548.005
+        source: attack-text
+        assumption: false
+        basis: ATT&CK T1548.005 names passing roles onto resources and services.
+  - id: E5
+    title: iam:UpdateAssumeRolePolicy on a role
+    techniques:
+      - technique: T1098
+        source: rule
+        assumption: false
+        basis: PT-D08 maps a widened role trust policy to T1098.
+  - id: E6
+    title: iam:CreateAccessKey or login profile calls on another user
+    techniques:
+      - technique: T1098.001
+        source: rule
+        assumption: false
+        basis: PT-D05 maps an access key or login profile created for another user to T1098.001.
+  - id: E7
+    title: lambda:UpdateFunctionCode on a function with an execution role
+    techniques:
+      - technique: T1648
+        source: rule
+        assumption: false
+        basis: PT-D16 covers a change to the code of a privileged function and maps it to T1648.
+  - id: E8
+    title: ssm:SendCommand or ssm:StartSession on an instance with a profile
+    techniques:
+      - technique: T1651
+        source: attack-text
+        assumption: false
+        basis: ATT&CK T1651 names AWS Systems Manager as a way to run commands in virtual machines. StartSession opens a shell through the same service.
+edges:
+  - id: G01
+    title: The internet reaches or is exposed to a network or compute resource
+    match:
+      edge_type: [reaches, exposes]
+      src_type: internet
+      dst_type: [security-group, instance, function, api-route]
+    techniques:
+      - technique: T1190
+        source: attack-text
+        assumption: false
+        basis: ATT&CK T1190 describes an internet-facing host or system with a weakness, which can be a misconfiguration. PT-D03 and PT-D20 use it for the same exposure.
+  - id: G02
+    title: The internet can read a bucket
+    match:
+      edge_type: exposes
+      src_type: internet
+      dst_type: bucket
+    techniques:
+      - technique: T1530
+        source: rule
+        assumption: false
+        basis: PT-D04 maps a bucket made public to T1530.
+  - id: G03
+    title: A principal can read a bucket
+    match:
+      edge_type: can-access
+      dst_type: bucket
+    techniques:
+      - technique: T1530
+        source: rule
+        assumption: false
+        basis: PT-D19 maps bulk reads of a sensitive bucket to T1530.
+  - id: G04
+    title: A principal can read a secret
+    match:
+      edge_type: can-access
+      dst_type: secret
+    techniques:
+      - technique: T1555.006
+        source: attack-text
+        assumption: false
+        basis: ATT&CK T1555.006 names AWS Secrets Manager. PT-D13 maps secret reads to T1555.006.
+  - id: G05
+    title: A principal can read a table
+    match:
+      edge_type: can-access
+      dst_type: table
+    techniques:
+      - technique: T1530
+        source: judgement
+        assumption: true
+        basis: labs/answer_key.yaml P2 and P3 end at ddb:customers.
+        reason: DynamoDB is a database, and ATT&CK describes T1530 as access to object storage such as S3. The mapping is the closest fit, not a match.
+  - id: G06
+    title: A public snapshot
+    match:
+      edge_type: exposes
+      src_type: internet
+      dst_type: snapshot
+    techniques:
+      - technique: T1537
+        source: rule
+        assumption: false
+        basis: PT-D14 maps a snapshot shared outside the account to T1537.
+  - id: G07
+    title: An instance that still allows IMDSv1
+    match:
+      edge_type: attached-to
+      attrs: {http_tokens: optional}
+    techniques:
+      - technique: T1552.005
+        source: rule
+        assumption: false
+        basis: PT-D17 maps instance metadata options changed to allow IMDSv1 to T1552.005.
+  - id: G08
+    title: A role another principal can assume
+    match:
+      edge_type: can-assume
+    techniques:
+      - technique: T1078.004
+        source: judgement
+        assumption: true
+        basis: schemas/graph.py defines can-assume as a trust policy that lets A assume role B.
+        reason: Using a role through its trust is the use of a valid cloud account, but no project rule and no ATT&CK sentence ties the can-assume edge to T1078.004.
