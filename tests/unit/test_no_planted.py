@@ -68,8 +68,13 @@ def test_nothing_but_the_builder_reads_a_planted_attribute():
     for path in SRC.rglob("*.py"):
         _, reads = code_only(path)
         readers += [f"{path.relative_to(SRC).as_posix()}:{line}" for line, attr in reads if attr == "planted"]
-    # The builder reads `.planted` of a node only to give an edge the same label.
-    assert [r for r in readers if not r.startswith("graph/build.py:")] == [], readers
+    # The builder reads `.planted` of a node only to give an edge the same label. The web UI shows the tag,
+    # read-only, next to a path: its one reader is `lab_tag` in web/payloads/paths.py, and the behavioural
+    # test below still shows that no result depends on the tag.
+    assert [r for r in readers if not r.startswith(("graph/build.py:", "web/payloads/paths.py:"))] == [], (
+        readers
+    )
+    assert len([r for r in readers if r.startswith("web/")]) == 1, readers
 
 
 def test_the_builder_only_copies_planted_and_never_branches_on_it():

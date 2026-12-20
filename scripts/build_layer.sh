@@ -23,6 +23,7 @@ mkdir -p "$OUT/python"
   --platform manylinux2014_x86_64 --implementation cp --python-version 3.12 --only-binary=:all: \
   "pydantic>=2.7,<3"
 cp -R src/pathtrace "$OUT/python/pathtrace"
+rm -rf "$OUT/python/pathtrace/web" "$OUT/python/pathtrace/mitre"  # the Lambdas never import them
 find "$OUT" -name __pycache__ -type d -prune -exec rm -rf {} +
 cp infra/response/detections.json "$OUT/detections.json"
 echo "layer built in $OUT"

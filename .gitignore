@@ -74,3 +74,8 @@ data/hygiene.json
 
 # Provenance output from live runs (may contain account ids / IPs); sanitise before committing
 data/provenance/
+
+# Front end (ui/)
+node_modules/
+ui/coverage/
+ui/.vite/
