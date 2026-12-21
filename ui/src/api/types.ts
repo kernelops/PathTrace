@@ -1,5 +1,5 @@
-// Shapes of the API answers the pages in this stage read. They mirror src/pathtrace/web/payloads; the
-// committed answers in ./fixtures are the reference. Later stages add the types for their own pages.
+// Shapes of the API answers the pages read. They mirror src/pathtrace/web/payloads; the
+// committed answers in ./fixtures are the reference.
 
 export interface ScanInfo {
   name: string;

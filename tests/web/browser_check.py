@@ -15,7 +15,7 @@ Output: one JSON report on stdout (and in `--json FILE`) with the measured facts
 Exit status 1 when any check failed, 2 when the browser or the server could not start.
 Screenshots go to `--screens DIR` (default /tmp/pathtrace-screens/<workspace>), for a person to look at.
 
-Pages built so far are listed in BUILT; later stages add theirs to it and to `PAGE_CHECKS`.
+Every page is listed in BUILT and has its own check in `PAGE_CHECKS`; a new page needs both.
 """
 
 import argparse
