@@ -380,6 +380,8 @@ async def undo(request: Request) -> Response:
 
 
 # ---------- the built UI ----------
+# A sub-technique id has a dot (/mitre/T1078.004) but is a page of the app, not a file.
+APP_ROUTE = re.compile(r"mitre/T\d{4}(?:\.\d{3})?")
 
 
 def static(request: Request) -> Response:
@@ -400,7 +402,7 @@ def static(request: Request) -> Response:
             immutable = relative.startswith("assets/")
             cache = "public, max-age=31536000, immutable" if immutable else "no-cache"
             return FileResponse(candidate, headers={"Cache-Control": cache})
-        if "." in relative.rsplit("/", 1)[-1]:
+        if "." in relative.rsplit("/", 1)[-1] and not APP_ROUTE.fullmatch(relative):
             return PlainTextResponse("not found", status_code=404)
     return FileResponse(index, headers={"Cache-Control": "no-cache"})
 

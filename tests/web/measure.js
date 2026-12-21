@@ -134,7 +134,7 @@ window.__pt = (() => {
       const entry = categories[name] || (categories[name] = { n: 0, min_ratio: 99, min_size: 999, low_contrast: [], small: [] });
       entry.n += 1;
       total += 1;
-      const sample = `${label(el)} "${(el.value !== undefined && el.tagName !== "BUTTON" ? el.value : el.textContent || "").trim().slice(0, 28)}"`;
+      const sample = `${label(el)} "${(["INPUT", "SELECT", "TEXTAREA"].includes(el.tagName) ? String(el.value) : el.textContent || "").trim().slice(0, 28)}"`;
       if (r < entry.min_ratio) entry.min_ratio = Math.round(r * 100) / 100;
       if (size < entry.min_size) entry.min_size = size;
       if (r < 4.5 && entry.low_contrast.length < 8) entry.low_contrast.push(`${sample} ${css(fg)} on ${css(bg)} = ${r.toFixed(2)}`);
@@ -394,6 +394,39 @@ window.__pt = (() => {
         info.lanes = el.querySelectorAll("[data-lane]").length;
         info.texts_overlapping = overlaps([...el.querySelectorAll("svg text")].map(rectOf));
       }
+      if (kind === "distribution") {
+        info.scale = el.getAttribute("data-scale");
+        info.dots_list = [...el.querySelectorAll(".dist-dot")].map((c) => ({
+          key: c.getAttribute("data-point"),
+          group: c.getAttribute("data-group"),
+          value: Number(c.getAttribute("data-value")),
+          fill: getComputedStyle(c).fill,
+          box: rectOf(c),
+        }));
+        info.dot_overlaps = intersections(info.dots_list.map((d) => d.box));
+        info.boxes = [...el.querySelectorAll(".dist-box")].map((b) => ({
+          group: b.getAttribute("data-box"),
+          fill: getComputedStyle(b).fill,
+          stroke: getComputedStyle(b).stroke,
+          box: rectOf(b),
+        }));
+        info.medians = [...el.querySelectorAll(".dist-median")].map((m) => ({ group: m.getAttribute("data-median"), box: rectOf(m) }));
+        info.lanes_list = [...el.querySelectorAll("[data-lane]")].map((l) => l.getAttribute("data-lane"));
+        info.ticks = [...el.querySelectorAll("[data-tick]")].map((t) => ({ value: Number(t.getAttribute("data-tick")), box: rectOf(t.querySelector("text")) }));
+        info.texts_overlapping = intersections([...el.querySelectorAll("svg text")].map(rectOf));
+      }
+      if (kind === "runwaterfall") {
+        info.segments = [...el.querySelectorAll(".runwf-bar")].map((b) => ({
+          name: b.getAttribute("data-bar"),
+          seconds: Number(b.getAttribute("data-seconds")),
+          offset: Number(b.getAttribute("data-offset")),
+          floored: b.getAttribute("data-floored") === "true",
+          fill: getComputedStyle(b).fill,
+          box: rectOf(b),
+        }));
+        info.rows = [...el.querySelectorAll("[data-interval]")].map((g) => g.getAttribute("data-interval"));
+        info.texts_overlapping = intersections([...el.querySelectorAll("svg text")].map(rectOf));
+      }
       if (kind === "heatmap") {
         info.cells = [...el.querySelectorAll(".heat-cell")].map((c) => ({
           value: Number(c.getAttribute("data-value")),
@@ -514,6 +547,45 @@ window.__pt = (() => {
     const p = m[1].split(",").map(Number);
     return { scale: p[0], x: p[4], y: p[5] };
   };
+  // The MITRE matrix: every technique cell with its state, evidence markers and computed colours.
+  const matrix = () => {
+    const root = document.querySelector("[data-matrix]");
+    if (!root) return null;
+    const cells = [...root.querySelectorAll("[data-technique-cell]")].map((c) => {
+      const cs = getComputedStyle(c);
+      return {
+        id: c.getAttribute("data-technique-cell"),
+        tactic: c.getAttribute("data-tactic"),
+        state: c.getAttribute("data-state"),
+        covered: c.getAttribute("data-covered") === "true",
+        assumption_only: c.getAttribute("data-assumption-only") === "true",
+        in_iaas: c.getAttribute("data-in-iaas") === "true",
+        sources: c.getAttribute("data-sources"),
+        marks: [...c.querySelectorAll(".mx-mark")].map((m) => m.getAttribute("data-source")),
+        dim: c.getAttribute("data-dim") === "true",
+        child: c.classList.contains("mx-child"),
+        bg: cs.backgroundColor,
+        border: cs.borderTopColor,
+        border_style: cs.borderTopStyle,
+        color: cs.color,
+        box: rectOf(c),
+      };
+    });
+    const columns = [...root.querySelectorAll("[data-tactic-column]")].map((col) => {
+      const bar = col.querySelector("[data-coverage-bar]");
+      const fill = bar && bar.querySelector(".mx-bar-fill");
+      return {
+        tactic: col.getAttribute("data-tactic-column"),
+        cells: col.querySelectorAll("[data-technique-cell]").length,
+        percent: bar ? Number(bar.getAttribute("data-percent")) : null,
+        bar_width: bar ? bar.getBoundingClientRect().width : null,
+        fill_width: fill ? fill.getBoundingClientRect().width : null,
+        cover_text: (col.querySelector("[data-coverage]") || {}).textContent || null,
+        head_bg: getComputedStyle(col.querySelector(".mx-head")).backgroundColor,
+      };
+    });
+    return { cells, columns, note: (root.querySelector("[data-note=\"empty-tactics\"]") || {}).textContent || null, columns_attr: Number(root.getAttribute("data-columns")) };
+  };
   const graphs = () => [...document.querySelectorAll('[data-chart="graph"]')].map(graphInfo);
-  return { text, charts, colors, rowsOf, tableInfo, pageFacts, parseColor, ratio, graphs, graphInfo, pointOf, panePoint, viewport };
+  return { text, charts, colors, rowsOf, tableInfo, pageFacts, parseColor, ratio, graphs, graphInfo, pointOf, panePoint, viewport, matrix };
 })();

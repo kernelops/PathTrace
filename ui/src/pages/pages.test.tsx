@@ -34,9 +34,9 @@ describe("shell", () => {
     expect(select.options).toHaveLength(fixtures.session.scans.length);
   });
 
-  it("shows a placeholder for a page that is not built yet", async () => {
-    renderApp("/response");
-    expect(await screen.findByText("Response is not built yet")).toBeInTheDocument();
+  it("says so for an address that is no page", async () => {
+    renderApp("/nothing-here");
+    expect(await screen.findByText("There is no such page")).toBeInTheDocument();
   });
 
   it("shows the path selector on Provenance and Verification only", async () => {

@@ -134,7 +134,7 @@ const PtEdge = memo(function PtEdge({ id, data }: EdgeProps<FlowEdge>) {
 const NODE_TYPES = { pt: PtNode };
 const EDGE_TYPES = { pt: PtEdge };
 
-function Markers({ id }: { id: string }) {
+export function Markers({ id }: { id: string }) {
   return (
     <svg className="pt-markers" width="0" height="0" aria-hidden="true" focusable="false">
       <defs>

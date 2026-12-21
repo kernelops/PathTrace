@@ -96,6 +96,17 @@
   --heat-4-text: #ffffff;
   --heat-5-text: #ffffff;
 
+  /* MITRE matrix cells and the coverage bars */
+  --cover-gap: #8794ab;
+  --mx-covered-bg: #d6f3e2;
+  --mx-covered-border: #1e8a4c;
+  --mx-assume-bg: #fdf0c4;
+  --mx-assume-border: #a16e00;
+  --mx-gap-bg: #eceff5;
+  --mx-gap-border: #b9c2d3;
+  --mx-parent-bg: #ffffff;
+  --mx-text: #141a26;
+  --mx-text-muted: #3d4658;
   --code-key: #1a3fa8;
   --code-string: #14633a;
   --code-number: #8a3a0b;
@@ -189,6 +200,17 @@
   --heat-4-text: #0d121e;
   --heat-5-text: #0d121e;
 
+  /* MITRE matrix cells and the coverage bars */
+  --cover-gap: #5b6c8c;
+  --mx-covered-bg: #16392a;
+  --mx-covered-border: #4cd388;
+  --mx-assume-bg: #443510;
+  --mx-assume-border: #f2c230;
+  --mx-gap-bg: #1b2438;
+  --mx-gap-border: #3a4a69;
+  --mx-parent-bg: #141b2b;
+  --mx-text: #e7ebf3;
+  --mx-text-muted: #c1cadb;
   --code-key: #9dbcff;
   --code-string: #9be7b7;
   --code-number: #ffc08a;

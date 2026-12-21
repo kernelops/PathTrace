@@ -52,7 +52,17 @@ ROUTES = [
     ("/mitre", "MITRE ATT&CK"),
 ]
 # Pages with real content so far. A route not listed here is checked only for loading without errors.
-BUILT = {"/", "/findings", "/paths", "/provenance", "/verification", "/alerts"}
+BUILT = {
+    "/",
+    "/findings",
+    "/paths",
+    "/provenance",
+    "/verification",
+    "/alerts",
+    "/response",
+    "/auto-response",
+    "/mitre",
+}
 # What each built page shows once its data has arrived (a CSS selector that must exist).
 READY = {
     "/": '[data-metric="findings"]',
@@ -61,6 +71,9 @@ READY = {
     "/paths": '[data-graph-id="merged"] .react-flow__node, [data-empty]',
     "/provenance": '[data-table="provenance"], [data-empty]',
     "/verification": '[data-list="checks"], [data-empty]',
+    "/response": '[data-table="runs"], [data-empty]',
+    "/auto-response": '[data-graph-id="pipeline"] .react-flow__node',
+    "/mitre": "[data-matrix]",
 }
 SEVERITIES = ["critical", "high", "medium", "low", "info"]
 HOSTILE = "<img src=x onerror=window.__pwn=1>"
@@ -71,7 +84,13 @@ HOSTILE_EXPECTED: dict[str, list[str]] = {
     "/paths": ["node id"],
     "/provenance": ["provenance actor"],
     "/verification": [],
+    "/response": ["run detail", "run resource"],
+    "/auto-response": ["run detail", "run resource"],
+    "/mitre": [],
 }
+# the tab that shows the runs, for the pages whose first tab does not
+HOSTILE_QUERY = {"/auto-response": "&tab=runs"}
+HOSTILE_SENTINEL = {"/auto-response": '[data-table="auto-runs"]'}
 
 
 class Report:
@@ -105,10 +124,11 @@ class Report:
 
 
 class Server:
-    """`python -m pathtrace.web` on a free port, stopped on exit."""
+    """`python -m pathtrace.web` on a free port, stopped on exit. `executor` is PATHTRACE_EXECUTOR for it."""
 
-    def __init__(self, workspace: Path) -> None:
+    def __init__(self, workspace: Path, executor: str | None = None) -> None:
         self.workspace = workspace
+        self.executor = executor
         self.port = free_port()
         self.base = f"http://127.0.0.1:{self.port}"
         self.process: subprocess.Popen[bytes] | None = None
@@ -116,6 +136,8 @@ class Server:
 
     def __enter__(self) -> "Server":
         env = {k: v for k, v in os.environ.items() if k != "PATHTRACE_EXECUTOR"}
+        if self.executor:
+            env["PATHTRACE_EXECUTOR"] = self.executor
         self.process = subprocess.Popen(  # noqa: S603 - fixed arguments
             [
                 sys.executable,
@@ -2848,6 +2870,34 @@ async def check_theme(report: Report, page: Page, base: str, scan: str) -> None:
     )
 
 
+async def stage5_sweep_targets(base: str, scan: str) -> list[tuple[str, str, str | None]]:
+    """The tabs and drawers of Response, Auto-response and MITRE, for the contrast and font-size sweep."""
+    runs = get_json(f"{base}/api/response")["runs"]
+    targets: list[tuple[str, str, str | None]] = [
+        ("/auto-response", "&tab=runs", '[data-table="auto-runs"]'),
+        ("/auto-response", "&tab=rules", '[data-table="rules"]'),
+        ("/auto-response", "&tab=lambdas", '[data-table="lambdas"]'),
+        ("/auto-response", "&tab=timing", '[data-chart="distribution"]'),
+        ("/auto-response", "&tab=safeguards", '[data-list="safeguards"]'),
+        ("/auto-response", "&tab=queue", '[data-panel="read-only"]'),
+        ("/mitre", "&tab=coverage", '[data-chart="coverage"]'),
+        ("/mitre", "&tab=gaps", '[data-table="gaps"]'),
+        ("/mitre", "&tab=techniques", '[data-table="techniques"]'),
+        ("/mitre", "&tab=sources", '[data-table="mapping-rows"]'),
+        ("/mitre/T1190", "", '[data-drawer-body="technique"] [data-section="where"]'),
+    ]
+    if runs:
+        rid = quote(runs[0]["run_id"])
+        targets += [
+            ("/response", f"&open={rid}", '[data-drawer-body="run"] [data-run-section="json"]'),
+            ("/auto-response", f"&tab=runs&run={rid}", '[data-drawer-body="run"] [data-run-section="json"]'),
+        ]
+        rules = get_json(f"{base}/api/auto-response")["rules"]
+        rule_query = f"&tab=rules&rule={quote(rules[0]['id'])}"
+        targets.append(("/auto-response", rule_query, '[data-drawer-body="rule"]'))
+    return targets
+
+
 async def check_contrast_both_themes(report: Report, page: Page, base: str, scan: str) -> None:
     """Every built page, in both themes, measured from what is drawn."""
     targets: list[tuple[str, str, str | None]] = [(route, "", None) for route in sorted(BUILT)]
@@ -2862,6 +2912,7 @@ async def check_contrast_both_themes(report: Report, page: Page, base: str, scan
             (one, "&tab=edges", '[data-table="path-edges"]'),
             (one, "&tab=fix", '[data-list="path-techniques"], [data-empty]'),
         ]
+    targets += await stage5_sweep_targets(base, scan)
     for theme in ("light", "dark"):
         for route, query, sentinel in targets:
             await set_theme(page, theme)
@@ -2900,7 +2951,8 @@ async def check_hostile(
     for route, kinds in {**HOSTILE_EXPECTED, "/alerts": []}.items():
         page.clear()
         query = f"&path={quote(prov_path)}" if route == "/provenance" and prov_path else ""
-        await open_route(page, base, route, scan, query)
+        query = query or HOSTILE_QUERY.get(route, "")
+        await open_route(page, base, route, scan, query, HOSTILE_SENTINEL.get(route))
         facts = await js(page, "window.__pt.pageFacts()")
         body = await js(page, "document.body.innerText")
         for kind in kinds:
@@ -2946,6 +2998,7 @@ async def check_hostile(
         "hostile: still no <img> after searching", facts["images"] == 0 and facts["pwn"] == "undefined"
     )
     await check_hostile_graph(report, page, base, server, scan, prov_path)
+    await check_hostile_stage5(report, page, base, server, scan)
 
 
 async def check_hostile_graph(
@@ -3015,6 +3068,2118 @@ async def check_hostile_graph(
         report.check("hostile: the provenance CSV holds the actor as a cell", HOSTILE in csv_text)
 
 
+# ---------------------------------------------------------------- Response, Auto-response, MITRE ATT&CK
+
+
+def fmt_duration(seconds: float | None) -> str:
+    """The same text as formatDuration in ui/src/lib/format.ts."""
+    if seconds is None:
+        return "\u2014"
+    if seconds < 1:
+        return f"{round(seconds * 1000)} ms"
+    if seconds < 90:
+        return f"{seconds:.1f} s"
+    if seconds < 5400:
+        return f"{seconds / 60:.1f} min"
+    return f"{seconds / 3600:.1f} h"
+
+
+async def count_of(page: Page, selector: str) -> int:
+    return int(await js(page, f"document.querySelectorAll({json.dumps(selector)}).length"))
+
+
+async def text_of(page: Page, selector: str) -> str:
+    return str(
+        await js(page, f"((document.querySelector({json.dumps(selector)}) || {{}}).textContent || '').trim()")
+    )
+
+
+async def attr_of(page: Page, selector: str, name: str) -> str | None:
+    value = await js(
+        page,
+        f"(() => {{ const el = document.querySelector({json.dumps(selector)}); "
+        f"return el ? el.getAttribute({json.dumps(name)}) : null; }})()",
+    )
+    return None if value is None else str(value)
+
+
+async def charts_of(page: Page, kind: str) -> list[dict[str, Any]]:
+    return [c for c in await js(page, "window.__pt.charts()") if c["kind"] == kind]
+
+
+async def chart_labelled(page: Page, kind: str, label: str) -> dict[str, Any] | None:
+    return next((c for c in await charts_of(page, kind) if c["label"] == label), None)
+
+
+def expect_refused(report: Report, page: Page, status: int, what: str) -> None:
+    """A refused request is logged by Chrome as an error. It must be that request and nothing else."""
+    problems = page.problems()
+    report.check(
+        f"{what}: the only console entries are the expected {status} for the refused request",
+        bool(problems) and all(str(status) in p for p in problems),
+        problems[:3],
+    )
+    page.clear()
+
+
+async def theme_probe(
+    report: Report,
+    page: Page,
+    base: str,
+    scan: str,
+    where: str,
+    route: str,
+    query: str,
+    sentinel: str | None,
+    probes: dict[str, tuple[str, str]],
+    after: Callable[[Page], Awaitable[None]] | None = None,
+) -> None:
+    """Computed colours of chosen elements in the light and the dark theme: each must differ."""
+    seen: dict[str, dict[str, Any]] = {}
+    for theme in ("light", "dark"):
+        await page.goto(f"{base}/?scan={quote(scan)}")  # the theme is stored per address: be on this server
+        await set_theme(page, theme)
+        await open_route(page, base, route, scan, query, sentinel)
+        if after:
+            await after(page)
+        values: dict[str, Any] = {}
+        for name, (selector, prop) in probes.items():
+            values[name] = await js(
+                page,
+                f"(() => {{ const el = document.querySelector({json.dumps(selector)}); "
+                f"return el ? getComputedStyle(el)[{json.dumps(prop)}] : null; }})()",
+            )
+        seen[theme] = values
+    for name in probes:
+        light, dark = seen["light"][name], seen["dark"][name]
+        report.check(
+            f"theme: {where}: {name} changes between light and dark",
+            light is not None and dark is not None and light != dark,
+            (light, dark),
+        )
+    report.fact(f"theme colours, {where}", seen)
+    await js(page, "window.localStorage.clear()")
+    await page.set_color_scheme("light")
+
+
+def waterfall_proportional(report: Report, where: str, segments: list[dict[str, Any]]) -> None:
+    """Each bar is as wide as its seconds and starts where its offset says (one scale for the whole chart)."""
+    wide = [s for s in segments if not s["floored"] and s["box"]["width"] >= 12]
+    if not report.check(
+        f"{where}: at least one interval is wide enough to measure", bool(wide), len(segments)
+    ):
+        return
+    ref = max(wide, key=lambda s: s["box"]["width"])
+    per_second = ref["box"]["width"] / ref["seconds"]
+    origin = segments[0]["box"]["left"] - segments[0]["offset"] * per_second
+    bad: list[Any] = []
+    for s in segments:
+        expected = s["seconds"] * per_second
+        if not s["floored"] and abs(s["box"]["width"] - expected) > max(1.0, 0.04 * expected):
+            bad.append((s["name"], round(s["box"]["width"], 1), round(expected, 1)))
+        left = origin + s["offset"] * per_second
+        if abs(s["box"]["left"] - left) > max(1.5, 0.02 * s["box"]["width"]):
+            bad.append((s["name"], "offset", round(s["box"]["left"], 1), round(left, 1)))
+    report.check(f"{where}: bar widths and starts are proportional to the seconds", not bad, bad[:4])
+
+
+def check_distribution(
+    report: Report, where: str, chart: dict[str, Any] | None, expected: dict[str, dict[str, float]]
+) -> None:
+    """Every run is one dot at its value; boxes hold the median; nothing overlaps; colours differ by group."""
+    if not report.check(f"{where}: the chart is on the page", chart is not None):
+        return
+    assert chart is not None
+    dots = chart["dots_list"]
+    drawn = {(d["group"], d["key"]): d["value"] for d in dots}
+    want = {(g, k): v for g, items in expected.items() for k, v in items.items()}
+    report.check(
+        f"{where}: one dot for each run with a value, at the API's value",
+        drawn.keys() == want.keys() and all(abs(drawn[k] - want[k]) < 1e-9 for k in want),
+        (len(drawn), len(want)),
+    )
+    report.check(f"{where}: no two dots overlap", chart["dot_overlaps"] == 0, chart["dot_overlaps"])
+    report.check(
+        f"{where}: no two labels overlap", chart["texts_overlapping"] == 0, chart["texts_overlapping"]
+    )
+    groups_with_dots = sorted({d["group"] for d in dots})
+    fills = {g: {d["fill"] for d in dots if d["group"] == g} for g in groups_with_dots}
+    report.check(
+        f"{where}: each group has its own colour",
+        all(len(v) == 1 for v in fills.values())
+        and len({next(iter(v)) for v in fills.values()}) == len(fills),
+        fills,
+    )
+    centres = sorted((d["value"], (d["box"]["left"] + d["box"]["right"]) / 2) for d in dots)
+    report.check(
+        f"{where}: a larger value is never drawn to the left of a smaller one",
+        all(b[1] >= a[1] - 0.5 for a, b in zip(centres, centres[1:], strict=False)),
+        centres[:6],
+    )
+    if chart["scale"] == "linear" and len({c[0] for c in centres}) >= 2:
+        (v0, x0), (v1, x1) = centres[0], centres[-1]
+        slope = (x1 - x0) / (v1 - v0)
+        off = [
+            round(x - (x0 + slope * (v - v0)), 1)
+            for v, x in centres
+            if abs(x - (x0 + slope * (v - v0))) > 1.5
+        ]
+        report.check(
+            f"{where}: on the linear scale the distance from the start is proportional", not off, off[:4]
+        )
+    for box in chart["boxes"]:
+        median = next((m for m in chart["medians"] if m["group"] == box["group"]), None)
+        centre = (median["box"]["left"] + median["box"]["right"]) / 2 if median else None
+        report.check(
+            f"{where}: the median of {box['group']} lies inside its box",
+            median is not None
+            and centre is not None
+            and box["box"]["left"] - 1 <= centre <= box["box"]["right"] + 1,
+            (box["box"]["left"], centre, box["box"]["right"]),
+        )
+
+
+def values_by_group(runs: list[dict[str, Any]], field: str, group: str) -> dict[str, dict[str, float]]:
+    out: dict[str, dict[str, float]] = {}
+    for run in runs:
+        if run[field] is not None:
+            out.setdefault(run[group], {})[run["run_id"]] = float(run[field])
+    return out
+
+
+async def check_run_drawer(report: Report, page: Page, where: str, run: dict[str, Any]) -> None:
+    """The drawer of one run holds every field, the four intervals as bars and the derived sections."""
+    await page.wait_for("!!document.querySelector('[data-drawer-body=\"run\"]')")
+    await page.settle(0.5)
+    labels = await js(
+        page,
+        "[...document.querySelectorAll('[data-drawer-body=\"run\"] > dl.fields dt')].map(e => e.textContent)",
+    )
+    wanted = [
+        "Run",
+        "Rule",
+        "Severity",
+        "Resource",
+        "Action",
+        "Mode",
+        "Status",
+        "Status in file",
+        "Delivery",
+        "t0 event",
+        "t1 received",
+        "t2 alerted",
+        "t3 acted",
+        "t4 verified",
+        "MTTD (t2 - t0)",
+        "MTTR (t4 - t0)",
+        "Patch",
+        "Undo record",
+        "Detail",
+    ]
+    report.check(f"{where}: the drawer lists every field of the run", labels == wanted, labels)
+    values = await js(
+        page,
+        "Object.fromEntries([...document.querySelectorAll('[data-drawer-body=\"run\"] > dl.fields .field')]"
+        ".map(f => [f.querySelector('dt').textContent, f.querySelector('dd').textContent.trim()]))",
+    )
+    report.check(
+        f"{where}: the drawer shows the run id", values.get("Run") == run["run_id"], values.get("Run")
+    )
+    report.check(
+        f"{where}: the drawer shows the resource as written", values.get("Resource") == run["resource"]
+    )
+    report.check(
+        f"{where}: the drawer shows the MTTD", values.get("MTTD (t2 - t0)") == fmt_duration(run["mttd_s"])
+    )
+    report.check(
+        f"{where}: the drawer shows the MTTR", values.get("MTTR (t4 - t0)") == fmt_duration(run["mttr_s"])
+    )
+    report.check(
+        f"{where}: the drawer shows the status", values.get("Status") == run["status"], values.get("Status")
+    )
+    wf = await chart_labelled(page, "runwaterfall", f"Intervals of {run['run_id']}")
+    if report.check(f"{where}: the waterfall is drawn", wf is not None):
+        assert wf is not None
+        have = [i for i in run["intervals"] if i["seconds"] is not None]
+        report.check(
+            f"{where}: the waterfall has one bar for each interval that has an end time",
+            [s["name"] for s in wf["segments"]] == [i["name"] for i in have],
+            (len(wf["segments"]), len(have)),
+        )
+        report.check(
+            f"{where}: each bar carries the API's seconds",
+            all(abs(s["seconds"] - i["seconds"]) < 1e-6 for s, i in zip(wf["segments"], have, strict=False)),
+        )
+        report.check(
+            f"{where}: waterfall labels do not overlap", wf["texts_overlapping"] == 0, wf["texts_overlapping"]
+        )
+        if wf["segments"]:
+            waterfall_proportional(report, f"{where} waterfall", wf["segments"])
+    path = await attr_of(page, "[data-state-path]", "data-state-path")
+    if "state_path" in run:
+        report.check(
+            f"{where}: the state path is the API's and is called inferred",
+            path == ",".join(run["state_path"]),
+        )
+        body = await js(page, "document.querySelector('[data-drawer-body=\"run\"]').innerText")
+        report.check(f"{where}: the state path says it is inferred", "inferred" in body)
+        report.check(
+            f"{where}: eight safeguards with a configured value and an outcome",
+            await count_of(page, '[data-drawer-body="run"] [data-safeguard]') == len(run["safeguards"]) == 8,
+        )
+        report.check(
+            f"{where}: a technique chip for each technique of the rule",
+            await count_of(page, '[data-run-section="mitre"] [data-technique]') == len(run["technique"]),
+        )
+        report.check(
+            f"{where}: the drawer says what started the run",
+            await count_of(page, '[data-run-section="trigger"]') == 1,
+        )
+        report.check(
+            f"{where}: the drawer links to the other page",
+            await count_of(page, '[data-drawer-body="run"] [data-link]') >= 1,
+        )
+
+
+# ---------------------------------------------------------------- Response
+
+
+async def check_response(report: Report, page: Page, base: str, scan: str, server: Server) -> None:
+    api = server.get("/api/response")
+    runs = api["runs"]
+    await open_route(page, base, "/response", scan)
+    info = await table_info(page, "runs")
+    report.check(
+        "Response: the runs table has every run of the API",
+        info["total"] == len(runs),
+        (info["total"], len(runs)),
+    )
+    await show_all_rows(page, "runs")
+    await enable_all_columns(page, "runs")
+    info = await table_info(page, "runs")
+    shown = await rows(page, "runs")
+    report.check(
+        "Response: the table shows one row for each run", len(shown) == len(runs), (len(shown), len(runs))
+    )
+    report.fact(
+        "Response page",
+        {
+            "rows": len(shown),
+            "api_runs": len(runs),
+            "queue": len(api["queue"]),
+            "undoable": len(api["undoable"]),
+            "columns": len(info["headers"]),
+        },
+    )
+    report.check(
+        "Response: the run ids on the page are the API's",
+        {r["run_id"] for r in shown} == {r["run_id"] for r in runs},
+    )
+    columns = [
+        "run_id",
+        "rule_id",
+        "title",
+        "severity",
+        "resource",
+        "action",
+        "mode",
+        "status",
+        "file_status",
+        "delivery",
+        "t0",
+        "t1",
+        "t2",
+        "t3",
+        "t4",
+        "mttd_s",
+        "mttr_s",
+        "has_undo",
+        "has_patch",
+        "patch_id",
+        "undo_patch_id",
+        "detail",
+        "techniques",
+        "steps",
+    ]
+    missing = [c for c in columns if c not in info["headers"]]
+    report.check("Response: every field of a run has a column", not missing, missing)
+    by_id = {r["run_id"]: r for r in shown}
+    wrong: list[Any] = []
+    for run in runs:
+        row = by_id.get(run["run_id"], {})
+        if row.get("severity") != run["severity"] or row.get("rule_id") != run["rule_id"]:
+            wrong.append((run["run_id"], "severity or rule"))
+        if row.get("resource") != run["resource"] or row.get("action") != run["action"]:
+            wrong.append((run["run_id"], "resource or action"))
+        if row.get("detail", "") not in (run["detail"], "\u2014"):
+            wrong.append((run["run_id"], "detail"))
+        if row.get("mttd_s") != fmt_duration(run["mttd_s"]) or row.get("mttr_s") != fmt_duration(
+            run["mttr_s"]
+        ):
+            wrong.append((run["run_id"], "mttd or mttr", row.get("mttd_s"), row.get("mttr_s")))
+        if row.get("status", "").lower().replace(" ", "_") != run["status"]:
+            wrong.append((run["run_id"], "status", row.get("status")))
+        for t in ("t0", "t1", "t2", "t3", "t4"):
+            if bool(run[t]) != (row.get(t, "\u2014") != "\u2014"):
+                wrong.append((run["run_id"], t))
+    report.check("Response: every cell shows the API's value", not wrong, wrong[:4])
+    # tiles
+    for name, stats in (("mttd", api["mttd"]), ("mttr", api["mttr"])):
+        for key in ("median", "p95", "max"):
+            shown_text = await metric_text(page, f"{name}-{key}")
+            want = fmt_duration(stats[key]) if stats else "\u2014"
+            report.check(
+                f"Response: the {name.upper()} {key} tile is the API's",
+                shown_text == want,
+                (shown_text, want),
+            )
+        shown_n = await metric_text(page, f"{name}-n")
+        report.check(
+            f"Response: the {name.upper()} n tile is the API's",
+            shown_n == str(stats["n"] if stats else 0),
+            (shown_n, stats and stats["n"]),
+        )
+    # the tables by delivery and by mode
+    for table, groups in (("by-delivery", api["by_delivery"]), ("by-mode", api["by_mode"])):
+        cells = await js(
+            page,
+            f"Object.fromEntries([...document.querySelectorAll('[data-list=\"{table}\"] tbody tr')]"
+            ".map(tr => [tr.getAttribute('data-group'), [...tr.children].map(c => c.innerText.trim())]))",
+        )
+        report.check(
+            f"Response: the {table} table has one row for each group",
+            set(cells) == set(groups),
+            (set(cells), set(groups)),
+        )
+        for key, group in groups.items():
+            row = cells.get(key, [])
+            want_row = [str(group["runs"])]
+            for stat in (group["mttd"], group["mttr"]):
+                want_row += (
+                    [
+                        str(stat["n"]),
+                        fmt_duration(stat["median"]),
+                        fmt_duration(stat["p95"]),
+                        fmt_duration(stat["max"]),
+                    ]
+                    if stat
+                    else ["\u2014"] * 4
+                )
+            report.check(
+                f"Response: the {table} row {key} shows the API's numbers",
+                row[1:] == want_row,
+                (row[1:], want_row),
+            )
+    # charts
+    charts = await measure_charts(report, page, "Response")
+    status = chart_named(charts, "Runs by status")
+    wanted_status = [api["counts"][s] for s in api["statuses"] if api["counts"][s] > 0]
+    if report.check("Response: the status chart is drawn", status is not None):
+        assert status is not None
+        report.check(
+            "Response: one bar for each status that has runs, as long as its count",
+            len(status["bars"]) == len(wanted_status)
+            and numeric_close([float(v) for v in wanted_status], [b["w"] for b in status["bars"]]),
+            ([b["w"] for b in status["bars"]], wanted_status),
+        )
+    kinds = chart_named(charts, "Runs by delivery and by mode")
+    if report.check("Response: the delivery and mode chart is drawn", kinds is not None):
+        assert kinds is not None
+        values = [g["runs"] for g in api["by_delivery"].values()] + [
+            g["runs"] for g in api["by_mode"].values()
+        ]
+        report.check(
+            "Response: its bars are as long as the run counts",
+            len(kinds["bars"]) == len(values)
+            and numeric_close([float(v) for v in values], [b["w"] for b in kinds["bars"]]),
+            ([b["w"] for b in kinds["bars"]], values),
+        )
+    for label, field in (
+        ("MTTD distribution by delivery", "mttd_s"),
+        ("MTTR distribution by delivery", "mttr_s"),
+    ):
+        chart = chart_named(charts, label)
+        expected = values_by_group(runs, field, "delivery")
+        check_distribution(report, f"Response: {label}", chart, expected)
+        if chart and chart["scale"] != "linear" and expected:
+            await js(
+                page,
+                f"[...document.querySelectorAll('[aria-label={json.dumps(label)}] "
+                f"[data-scale-button=linear]')]"
+                ".forEach(b => b.click())",
+            )
+            await page.settle(0.4)
+            chart = chart_named(await charts_of(page, "distribution"), label)
+            check_distribution(report, f"Response: {label}, linear scale", chart, expected)
+    # a dot opens its run
+    dots = await js(
+        page, "[...document.querySelectorAll('.dist-dot')].map(d => d.getAttribute('data-point'))"
+    )
+    if report.check("Response: the distributions have dots to click", bool(dots)):
+        await page.click(f'.dist-dot[data-point="{dots[0]}"]')
+        await page.wait_for(f"new URLSearchParams(location.search).get('open') === {json.dumps(dots[0])}")
+        report.check(
+            "Response: a click on a dot opens that run", await count_of(page, '[data-drawer-body="run"]') == 1
+        )
+        await page.press("Escape")
+    # filters and search
+    await open_route(page, base, "/response", scan)
+    statuses = sorted({r["status"] for r in runs})
+    chosen = statuses[0]
+    await js(
+        page, f"document.querySelector('[data-table=\"runs\"] [data-chip={json.dumps(chosen)}]').click()"
+    )
+    await page.settle(0.4)
+    await show_all_rows(page, "runs")
+    filtered = await rows(page, "runs")
+    want = sum(r["status"] == chosen for r in runs)
+    report.check(
+        "Response: a status chip filters the table to the runs of that status",
+        len(filtered) == want and f"status={chosen}" in await js(page, "location.search"),
+        (len(filtered), want),
+    )
+    await js(
+        page, f"document.querySelector('[data-table=\"runs\"] [data-chip={json.dumps(chosen)}]').click()"
+    )
+    await open_route(page, base, "/response", scan)
+    rule = runs[0]["rule_id"]
+    await page.type('[data-table="runs"] input[type="search"]', rule)
+    await page.settle(0.4)
+    found = await rows(page, "runs")
+    report.check(
+        "Response: the search finds the runs of that rule",
+        bool(found) and all(r["rule_id"] == rule for r in found) and len(found) <= len(runs),
+        (rule, len(found)),
+    )
+    # CSV export
+    await open_route(page, base, "/response", scan)
+    await show_all_rows(page, "runs")
+    export = list(csv.reader(io.StringIO(await blob_text(page, menu_click("runs", "Export", "CSV")))))
+    report.check(
+        "Response: the CSV has a line for each run and a header", len(export) == len(runs) + 1, len(export)
+    )
+    # the drawer of a run that reached t4 (four bars) and of one that did not
+    full = next((r for r in runs if r["t4"]), runs[0])
+    detail = server.get(f"/api/response/runs/{quote(full['run_id'])}")
+    await open_route(page, base, "/response", scan, f"&open={quote(full['run_id'])}")
+    await check_run_drawer(report, page, "Response drawer", detail)
+    await page.press("Escape")
+    short = next((r for r in runs if not r["t4"]), None)
+    if short:
+        await open_route(page, base, "/response", scan, f"&open={quote(short['run_id'])}")
+        await check_run_drawer(
+            report,
+            page,
+            "Response drawer, a run that did not finish",
+            server.get(f"/api/response/runs/{quote(short['run_id'])}"),
+        )
+        await page.press("Escape")
+    # no executor: the form is off
+    await open_route(page, base, "/response", scan)
+    report.check(
+        "Response, no executor: the banner says why the buttons are off",
+        await attr_of(page, '[data-panel="executor"]', "data-enabled") == "false"
+        and "No executor is connected" in await text_of(page, "[data-why-disabled]"),
+        await text_of(page, '[data-panel="executor"]'),
+    )
+    buttons = await js(
+        page,
+        "[...document.querySelectorAll('[data-action=approve], [data-action=deny], [data-action=undo]')]"
+        ".map(b => [b.getAttribute('data-action'), b.disabled])",
+    )
+    inputs = await js(page, "[...document.querySelectorAll('input[data-confirm]')].map(i => i.disabled)")
+    report.check(
+        "Response, no executor: Approve, Deny and Undo are disabled and so are the confirmation fields",
+        bool(buttons) and all(b[1] for b in buttons) and all(inputs),
+        (buttons, inputs),
+    )
+    notes = await count_of(page, "[data-gate] [data-note=disabled]")
+    report.check(
+        "Response, no executor: each card says it is switched off and why",
+        notes == await count_of(page, "[data-gate]"),
+        notes,
+    )
+    token = server.get("/api/session")["token"]
+    target = (api["queue"] or api["undoable"] or [None])[0]
+    if target:
+        verb = "approve" if api["queue"] else "undo"
+        answer = await js(
+            page,
+            f"fetch('/api/response/runs/{quote(target['run_id'])}/{verb}', {{method: 'POST', headers: "
+            f"{{'Content-Type': 'application/json', 'X-PathTrace-Token': {json.dumps(token)}}}, "
+            f"body: JSON.stringify({{confirmation: 'x', scan: {json.dumps(scan)}}})}})"
+            ".then(async r => ({status: r.status, body: await r.json()}))",
+        )
+        report.check(
+            "Response, no executor: the server refuses a click it was sent anyway, with its own text",
+            answer["status"] == 422 and "No executor is connected" in answer["body"]["error"],
+            answer,
+        )
+        expect_refused(report, page, 422, "Response, no executor")
+        after = server.get("/api/response")
+        report.check(
+            "Response, no executor: nothing changed and nothing was logged",
+            after["log"] == []
+            and {r["run_id"]: r["status"] for r in after["runs"]} == {r["run_id"]: r["status"] for r in runs},
+        )
+    await executor_flows(report, page, server.workspace, scan)
+    await theme_probe(
+        report,
+        page,
+        base,
+        scan,
+        "Response",
+        "/response",
+        "",
+        '[data-table="runs"]',
+        {
+            "status chart bar": (".recharts-bar-rectangle path", "fill"),
+            "distribution box": (".dist-box", "fill"),
+            "distribution dot": (".dist-dot", "fill"),
+            "executor banner": ('[data-panel="executor"]', "backgroundColor"),
+            "run table row": (".table tbody td", "backgroundColor"),
+            "group table header": (".stat-table thead th", "backgroundColor"),
+        },
+    )
+
+
+async def run_flow_checks(
+    report: Report, page: Page, s: Server, scan: str, mode: str, api: dict[str, Any]
+) -> None:
+    """The approval form against a server that has an executor: refusals, one apply, one undo."""
+    where = f"Response, {mode} executor"
+    session = s.get("/api/session")
+    mfa = mode == "demo-mfa"
+    report.check(
+        f"{where}: the session reports the executor and how it confirms",
+        session["executor"]["enabled"] is True
+        and session["executor"]["mfa_required"] is mfa
+        and session["executor"]["confirmation"] == ("mfa" if mfa else "patch_id"),
+        session["executor"],
+    )
+    await open_route(page, s.base, "/response", scan)
+    report.check(
+        f"{where}: the banner says the executor is connected",
+        await attr_of(page, '[data-panel="executor"]', "data-enabled") == "true",
+    )
+    queue = api["queue"]
+    undoable = api["undoable"]
+    if mfa:
+        kind, run = ("approve", queue[0]) if queue else ("undo", undoable[0] if undoable else None)
+        if run is None:
+            report.fact(f"{where}: skipped", "the workspace has no run to approve or undo")
+            return
+        card = f'[data-gate="{kind}"][data-run="{run["run_id"]}"]'
+        box = f"{card} input[data-confirm]"
+        prompt = await text_of(page, f"{card} [data-confirm-label]")
+        report.check(f"{where}: the field asks for an MFA code", prompt.startswith("MFA code to"), prompt)
+        report.check(
+            f"{where}: the field is a password input for digits, six at most",
+            await attr_of(page, box, "type") == "password"
+            and await attr_of(page, box, "inputmode") == "numeric"
+            and await attr_of(page, box, "maxlength") == "6",
+        )
+        await page.type(box, "ab12cd")
+        report.check(
+            f"{where}: letters typed into the field do not stay in it",
+            await js(page, f"document.querySelector({json.dumps(box)}).value") == "12",
+        )
+        await page.type(box, "1234567890")
+        report.check(
+            f"{where}: the field keeps six digits",
+            await js(page, f"document.querySelector({json.dumps(box)}).value") == "123456",
+        )
+        await page.type(box, "12")
+        await page.click(f'{card} [data-action="{kind}"]')
+        await page.wait_for(f"!!document.querySelector('[data-gate-error=\"{run['run_id']}\"]')")
+        error = await text_of(page, f'[data-gate-error="{run["run_id"]}"]')
+        report.check(f"{where}: a short code is refused with the server's text", "six digits" in error, error)
+        expect_refused(report, page, 422, where)
+        after = s.get("/api/response")
+        report.check(
+            f"{where}: the refused click changed nothing",
+            after["log"] == []
+            and {r["run_id"]: r["status"] for r in after["runs"]}
+            == {r["run_id"]: r["status"] for r in api["runs"]},
+        )
+        return
+    # patch-id executor
+    if queue:
+        run = queue[0]
+        rid, patch_id = run["run_id"], run["patch_id"]
+        card = f'[data-gate="approve"][data-run="{rid}"]'
+        box = f"{card} input[data-confirm]"
+        report.check(
+            f"{where}: the approve field is labelled 'Type <patch id> to confirm'",
+            await text_of(page, f"{card} [data-confirm-label]") == f"Type {patch_id} to confirm",
+        )
+        report.check(f"{where}: it is a plain text field", await attr_of(page, box, "type") == "text")
+        report.check(
+            f"{where}: Approve and Deny are enabled",
+            await js(
+                page,
+                f"!document.querySelector('{card} [data-action=approve]').disabled && "
+                f"!document.querySelector('{card} [data-action=deny]').disabled",
+            ),
+        )
+        await page.click(f'{card} [data-action="verify"]')
+        await page.wait_for(f"!!document.querySelector('{card} [data-panel=\"verify-result\"]')")
+        shown_status = await attr_of(page, f"{card} [data-panel=verify-result]", "data-status")
+        verdict = s.get(f"/api/response/runs/{quote(rid)}/verify?scan={quote(scan)}")
+        report.check(
+            f"{where}: the verifier check shows the API's verdict",
+            shown_status == verdict["status"],
+            (shown_status, verdict["status"]),
+        )
+        report.check(
+            f"{where}: and every one of its checks",
+            await count_of(page, f"{card} [data-panel=verify-result] [data-check]")
+            == len(verdict.get("checks", [])),
+        )
+        report.check(f"{where}: the verifier check changed nothing", s.get("/api/response")["log"] == [])
+        await page.type(box, "pt-not-the-id")
+        await page.click(f'{card} [data-action="approve"]')
+        await page.wait_for(f"!!document.querySelector('[data-gate-error=\"{rid}\"]')")
+        error = await text_of(page, f'[data-gate-error="{rid}"]')
+        report.check(
+            f"{where}: a wrong patch id shows the server's error",
+            f"type the patch id {patch_id} to confirm" in error,
+            error,
+        )
+        expect_refused(report, page, 422, f"{where}, wrong id")
+        after = s.get("/api/response")
+        report.check(
+            f"{where}: the wrong id changed nothing",
+            after["log"] == []
+            and next(r for r in after["runs"] if r["run_id"] == rid)["status"] == run["status"]
+            and await count_of(page, card) == 1,
+        )
+        await page.type(box, patch_id)
+        await page.click(f'{card} [data-action="approve"]')
+        await page.wait_for("!!document.querySelector('[data-panel=\"gate-notice\"]')")
+        await page.wait_for(f"document.querySelectorAll('{card}').length === 0")
+        report.check(
+            f"{where}: a right id says the run was approved",
+            "Approved" in await text_of(page, '[data-panel="gate-notice"]'),
+        )
+        after = s.get("/api/response")
+        now = next(r for r in after["runs"] if r["run_id"] == rid)
+        report.check(
+            f"{where}: the server marks the run approved", now["status"] == "approved", now["status"]
+        )
+        report.check(
+            f"{where}: the audit log has one line for it",
+            len(after["log"]) == 1 and rid in after["log"][0] and patch_id in after["log"][0],
+            after["log"],
+        )
+        await page.wait_for("document.querySelectorAll('[data-list=\"audit-log\"] li').length === 1")
+        report.check(
+            f"{where}: the page shows that line in its audit log",
+            rid in await text_of(page, '[data-list="audit-log"] li'),
+        )
+        row = next((r for r in await rows(page, "runs") if r["run_id"] == rid), {})
+        report.check(
+            f"{where}: the run's row now says Approved", row.get("status") == "Approved", row.get("status")
+        )
+        report.check(
+            f"{where}: the run left the approval queue and the queue count fell",
+            await count_of(page, card) == 0
+            and f"Approval queue ({len(queue) - 1})" in await text_of(page, "#approval-queue h2"),
+        )
+        target = next(r for r in after["undoable"] if r["run_id"] == rid)
+    else:
+        if not undoable:
+            report.fact(f"{where}: skipped", "the workspace has no run to approve or undo")
+            return
+        target = undoable[0]
+    rid, undo_id = target["run_id"], target["undo_patch_id"]
+    card = f'[data-gate="undo"][data-run="{rid}"]'
+    box = f"{card} input[data-confirm]"
+    await page.wait_for(f"!!document.querySelector('{card}')")
+    report.check(
+        f"{where}: the undo field is labelled 'Type <patch id> to confirm'",
+        await text_of(page, f"{card} [data-confirm-label]") == f"Type {undo_id} to confirm",
+    )
+    before_log = len(s.get("/api/response")["log"])
+    await page.type(box, "pt-not-the-id")
+    await page.click(f'{card} [data-action="undo"]')
+    await page.wait_for(f"!!document.querySelector('[data-gate-error=\"{rid}\"]')")
+    error = await text_of(page, f'[data-gate-error="{rid}"]')
+    report.check(
+        f"{where}: a wrong patch id on Undo shows the server's error",
+        f"type the patch id {undo_id} to confirm" in error,
+        error,
+    )
+    expect_refused(report, page, 422, f"{where}, wrong undo id")
+    report.check(
+        f"{where}: the wrong undo id changed nothing",
+        len(s.get("/api/response")["log"]) == before_log and await count_of(page, card) == 1,
+    )
+    await page.type(box, undo_id)
+    await page.click(f'{card} [data-action="undo"]')
+    await page.wait_for(f"document.querySelectorAll('{card}').length === 0")
+    after = s.get("/api/response")
+    done = next(r for r in after["runs"] if r["run_id"] == rid)
+    report.check(f"{where}: Undo marks the run undone", done["status"] == "undone", done["status"])
+    report.check(
+        f"{where}: and logs it",
+        len(after["log"]) == before_log + 1 and "undid" in after["log"][-1] and rid in after["log"][-1],
+        after["log"][-1:],
+    )
+    report.check(f"{where}: the run left the undo list", await count_of(page, card) == 0)
+    token = s.get("/api/session")["token"]
+    again = await js(
+        page,
+        f"fetch('/api/response/runs/{quote(rid)}/undo', {{method: 'POST', headers: "
+        f"{{'Content-Type': 'application/json', 'X-PathTrace-Token': {json.dumps(token)}}}, "
+        f"body: JSON.stringify({{confirmation: {json.dumps(undo_id)}}})}})"
+        ".then(async r => ({status: r.status, body: await r.json()}))",
+    )
+    report.check(
+        f"{where}: Undo works once: a second undo is refused",
+        again["status"] == 422 and "nothing to undo" in again["body"]["error"],
+        again,
+    )
+    expect_refused(report, page, 422, f"{where}, second undo")
+    report.check(
+        f"{where}: the second undo logged nothing", len(s.get("/api/response")["log"]) == before_log + 1
+    )
+
+
+async def executor_flows(report: Report, page: Page, workspace: Path, scan: str) -> None:
+    """The forms against servers that have the demo executor and the demo executor with MFA. They change "
+    "nothing in AWS."""
+    for mode in ("demo", "demo-mfa"):
+        with Server(workspace, executor=mode) as s:
+            s.wait_warm()
+            api = s.get("/api/response")
+            page.clear()
+            await run_flow_checks(report, page, s, scan, mode, api)
+            stray = origin_problems(page, s.base)
+            report.check(f"Response, {mode} executor: no request left 127.0.0.1", not stray, stray[:3])
+            report.check(
+                f"Response, {mode} executor: no console error besides the refusals",
+                not page.problems(),
+                page.problems()[:3],
+            )
+            page.clear()
+
+
+# ---------------------------------------------------------------- Auto-response
+
+
+async def pipeline_faces(page: Page) -> dict[str, dict[str, Any]]:
+    found = await js(
+        page,
+        "[...document.querySelectorAll('.pl-node')].map(n => ({id: n.getAttribute('data-node'), "
+        "face: (n.querySelector('[data-face=timing]') || {}).textContent, timed: "
+        "n.getAttribute('data-timed') === 'true', "
+        "heat: n.getAttribute('data-heat'), mode: n.getAttribute('data-color-by'), runs: "
+        "Number(n.getAttribute('data-runs')), "
+        "type: n.getAttribute('data-step-type'), bg: getComputedStyle(n).backgroundColor, "
+        "border: getComputedStyle(n).borderTopStyle}))",
+    )
+    return {f["id"]: f for f in found}
+
+
+async def pipeline_graph(page: Page) -> dict[str, Any]:
+    await graph_ready(page, "pipeline")
+    return await graph_info(page, "pipeline")
+
+
+def pipeline_geometry(report: Report, where: str, g: dict[str, Any]) -> None:
+    report.check(f"{where}: no two nodes overlap", g["node_overlaps"] == 0, g["node_overlaps"])
+    report.check(f"{where}: no two edge labels overlap", g["label_overlaps"] == 0, g["label_overlaps"])
+    report.check(
+        f"{where}: no edge label sits on a node", g["label_node_overlaps"] == 0, g["label_node_overlaps"]
+    )
+    report.check(
+        f"{where}: no node text is cut off",
+        not any(n["clipped"] or n["meta_clipped"] for n in g["nodes"]),
+        [n["id"] for n in g["nodes"] if n["clipped"] or n["meta_clipped"]][:3],
+    )
+    report.check(
+        f"{where}: every edge has a drawn line and an arrow",
+        all(e["drawn"] and e["arrow"] for e in g["edges"]),
+        [e["id"] for e in g["edges"] if not (e["drawn"] and e["arrow"])][:4],
+    )
+
+
+async def check_pipeline(report: Report, page: Page, base: str, scan: str, api: dict[str, Any]) -> None:
+    pipe = api["pipeline"]
+    nodes, edges = pipe["nodes"], pipe["edges"]
+    await open_route(page, base, "/auto-response", scan)
+    g = await pipeline_graph(page)
+    report.check(
+        "Auto-response: one node for every ASL state plus the four entry nodes",
+        len(g["nodes"]) == len(nodes) == pipe["state_count"] + pipe["front_count"] == 30
+        and pipe["front_count"] == 4,
+        (len(g["nodes"]), len(nodes)),
+    )
+    report.check(
+        "Auto-response: the nodes drawn are the payload's, id for id",
+        {n["id"] for n in g["nodes"]} == {n["id"] for n in nodes},
+    )
+    shown_edges = [e for e in edges if e["kind"] != "catch"]
+    report.check(
+        "Auto-response: the edges drawn are the payload's (Catch edges are off at first)",
+        {e["id"] for e in g["edges"]} == {e["id"] for e in shown_edges},
+        (len(g["edges"]), len(shown_edges)),
+    )
+    labelled = {e["id"]: e["label"] for e in shown_edges if e["label"]}
+    report.check(
+        "Auto-response: Choice, Default and entry edges carry their label",
+        {x["id"]: x["text"] for x in g["labels"]} == labelled,
+        (len(g["labels"]), len(labelled)),
+    )
+    pipeline_geometry(report, "Auto-response pipeline", g)
+    report.fact(
+        "Auto-response pipeline counts",
+        {
+            "drawn_nodes": len(g["nodes"]),
+            "api_nodes": len(nodes),
+            "drawn_edges": len(g["edges"]),
+            "api_edges": len(edges),
+        },
+    )
+    report.check(
+        "Auto-response: node text is at least 11px (CSS size) and the second line too",
+        all((n["font_px"] or 0) >= 11 and (n["meta_font_px"] or 0) >= 11 for n in g["nodes"])
+        and all(x["font_px"] >= 11 for x in g["labels"]),
+        (min(n["font_px"] for n in g["nodes"]), min(n["meta_font_px"] for n in g["nodes"])),
+    )
+    report.fact(
+        "Auto-response pipeline at fit",
+        {
+            "zoom": round(g["zoom"], 3),
+            "label_px_on_screen": round(13 * g["zoom"], 1),
+            "nodes": len(g["nodes"]),
+            "edges": len(g["edges"]),
+        },
+    )
+    # the face of each node: timed nodes print median, p95 and n; the others say they are not timed
+    faces = await pipeline_faces(page)
+    wrong: list[Any] = []
+    for node in nodes:
+        face = faces[node["id"]]
+        if node["timed"]:
+            top = max(node["timing"], key=lambda t: t["stats"]["median"])
+            stats = top["stats"]
+            want = (
+                f"{top['interval']} median {fmt_duration(stats['median'])}, "
+                f"p95 {fmt_duration(stats['p95'])}, n {stats['n']}"
+            )
+            if face["face"] != want:
+                wrong.append((node["id"], face["face"], want))
+        elif face["face"] != "not timed separately":
+            wrong.append((node["id"], face["face"]))
+        if face["timed"] != node["timed"] or face["runs"] != node["runs"]:
+            wrong.append((node["id"], "timed or runs"))
+    timed = [n for n in nodes if n["timed"]]
+    report.check(
+        "Auto-response: timed nodes show median, p95 and n; the rest say 'not timed separately'",
+        not wrong,
+        wrong[:3],
+    )
+    report.check(
+        "Auto-response: the timed nodes are EventBridge, the two Lambdas that record the alert and "
+        "VerifyAction",
+        {n["id"] for n in timed} == {"EventBridge", "IngestFn", "PollFn", "VerifyAction"},
+        [n["id"] for n in timed],
+    )
+    # node details: a retry policy, the interval an untimed state lies in, and a timed node's table
+    enrich = next(n for n in nodes if n["id"] == "Enrich")
+    if await click_item(page, "pipeline", "node", "Enrich"):
+        await page.wait_for(
+            '!!document.querySelector(\'[data-panel="pipeline-detail"][data-selected-id="Enrich"]\')'
+        )
+        retry = await text_of(page, '[data-panel="pipeline-detail"] [data-section="retry"]')
+        r0 = enrich["retry"][0]
+        report.check(
+            "Auto-response: a node shows its retry policy",
+            f"{r0['max_attempts']} attempts" in retry
+            and r0["errors"][0] in retry
+            and f"{r0['interval_s']} s" in retry,
+            retry,
+        )
+        catch = await text_of(page, '[data-panel="pipeline-detail"] [data-section="catch"]')
+        report.check("Auto-response: and its Catch target", enrich["catch"][0]["next"] in catch, catch)
+        comment = await text_of(page, '[data-panel="pipeline-detail"] [data-field="comment"]')
+        report.check("Auto-response: and its comment", comment == enrich["comment"], comment)
+        untimed = await text_of(page, '[data-panel="pipeline-detail"] [data-field="untimed"]')
+        within = enrich["within"]
+        report.check(
+            "Auto-response: an untimed state says so and gives the interval it lies in",
+            "Not timed separately" in untimed
+            and (
+                within is None
+                or (within["interval"] in untimed and fmt_duration(within["stats"]["median"]) in untimed)
+            ),
+            untimed,
+        )
+        g2 = await pipeline_graph(page)
+        around = {e["src"] for e in shown_edges if "Enrich" in (e["src"], e["dst"])} | {
+            e["dst"] for e in shown_edges if "Enrich" in (e["src"], e["dst"])
+        }
+        marked = {n["id"] for n in g2["nodes"] if n["state"] == "highlight"}
+        report.check(
+            "Auto-response: selecting a node marks it and its neighbours and dims the rest",
+            marked == around and g2["dimmed"] == len(nodes) - len(around),
+            (sorted(marked), sorted(around)),
+        )
+    else:
+        report.check("Auto-response: the Enrich node can be reached with the pointer", False)
+    if timed:
+        top_node = next(n for n in nodes if n["id"] == "IngestFn")
+        if await click_item(page, "pipeline", "node", "IngestFn"):
+            await page.wait_for(
+                '!!document.querySelector(\'[data-panel="pipeline-detail"][data-selected-id="IngestFn"]\')'
+            )
+            table = await js(
+                page,
+                "[...document.querySelectorAll('[data-panel=\"pipeline-detail\"] [data-timing]')].map(r => "
+                "[...r.children].map(c => c.innerText.trim()))",
+            )
+            want_rows = [
+                [
+                    t["interval"],
+                    t["delivery"],
+                    str(t["stats"]["n"]),
+                    fmt_duration(t["stats"]["median"]),
+                    fmt_duration(t["stats"]["p95"]),
+                    fmt_duration(t["stats"]["mean"]),
+                    fmt_duration(t["stats"]["min"]),
+                    fmt_duration(t["stats"]["max"]),
+                ]
+                for t in top_node["timing"]
+            ]
+            report.check(
+                "Auto-response: a timed node lists median, p95, mean, min, max and n of its interval",
+                table == want_rows,
+                (table, want_rows),
+            )
+            text = await text_of(page, '[data-panel="pipeline-detail"]')
+            report.check(
+                "Auto-response: a node names its Lambda, handler, timeout and memory",
+                all(str(x) in text for x in (top_node["function"], top_node["handler"])),
+            )
+    choice = next(n for n in nodes if n["id"] == "RouteChoice")
+    if await click_item(page, "pipeline", "node", "RouteChoice"):
+        await page.wait_for(
+            '!!document.querySelector(\'[data-panel="pipeline-detail"][data-selected-id="RouteChoice"]\')'
+        )
+        report.check(
+            "Auto-response: a Choice node lists each condition and where it goes",
+            await count_of(page, '[data-panel="pipeline-detail"] [data-section="choices"] li')
+            == len(choice["choices"]),
+        )
+    # an edge
+    edge = next(e for e in shown_edges if e["kind"] == "choice")
+    if await click_item(page, "pipeline", "edge", edge["id"]):
+        await page.wait_for(
+            f'!!document.querySelector(\'[data-panel="pipeline-detail"][data-selected-kind="edge"][data-selected-id="{edge["id"]}"]\')'
+        )
+        report.check(
+            "Auto-response: a click on an edge opens it with its end points",
+            edge["src"] in await text_of(page, '[data-panel="pipeline-detail"]'),
+        )
+    await page.press("Escape")
+    # colour modes
+    for mode in ("median", "runs"):
+        await page.click(f'[data-color-by-button="{mode}"]')
+        await page.settle(0.4)
+        faces = await pipeline_faces(page)
+        if mode == "median":
+            heats = {i: f["heat"] for i, f in faces.items()}
+            report.check(
+                "Auto-response: coloured by median, the four timed nodes have a heat step and the others "
+                "none",
+                all((heats[n["id"]] not in (None, "0")) == bool(n["timed"]) for n in nodes),
+                heats,
+            )
+            report.check(
+                "Auto-response: the slowest timed node (the poll) has the darkest step",
+                heats["PollFn"] == "5" and heats["EventBridge"] != "5",
+                (heats["PollFn"], heats["EventBridge"]),
+            )
+            untimed_bg = {f["bg"] for f in faces.values() if not f["timed"]}
+            report.check(
+                "Auto-response: untimed nodes are drawn neutral with a dashed border",
+                len(untimed_bg) == 1
+                and all(f["border"] == "dashed" for f in faces.values() if not f["timed"]),
+                untimed_bg,
+            )
+        else:
+            top_runs = max(n["runs"] for n in nodes)
+            report.check(
+                "Auto-response: coloured by run count, a node with the most runs has the darkest step and "
+                "one with none is neutral",
+                all(faces[n["id"]]["heat"] == "5" for n in nodes if n["runs"] == top_runs)
+                and all(faces[n["id"]]["heat"] == "0" for n in nodes if n["runs"] == 0),
+            )
+        legend = await count_of(page, f'[data-legend-mode="{mode}"] li')
+        report.check(
+            f"Auto-response: the colour key has five steps and 'none' for {mode}", legend == 6, legend
+        )
+        gm = await pipeline_graph(page)
+        report.check(
+            f"Auto-response: text on the nodes is readable when coloured by {mode}",
+            all(
+                (n["contrast"] or 0) >= 4.5 and (n["badge_contrast"] is None or n["badge_contrast"] >= 4.5)
+                for n in gm["nodes"]
+            ),
+            min((n["contrast"] or 0) for n in gm["nodes"]),
+        )
+    await page.click('[data-color-by-button="type"]')
+    # a search marks the states that match
+    await page.type('[aria-label="Search states"]', "remediate")
+    await page.settle(0.4)
+    want = {
+        n["id"]
+        for n in nodes
+        if "remediate"
+        in f"{n['id']} {n['label']} {n['type']} {n.get('function') or ''} {n.get('comment') or ''}".lower()
+    }
+    g3 = await graph_info(page, "pipeline")
+    report.check(
+        "Auto-response: a search marks the states that match it",
+        {n["id"] for n in g3["nodes"] if n["state"] == "highlight"} == want,
+        (len(want), g3["highlighted"]),
+    )
+    await page.type('[aria-label="Search states"]', "")
+    # Catch edges
+    await js(page, "document.querySelector('[role=group][aria-label=Edges] [data-chip=catch]').click()")
+    await page.settle(0.6)
+    gc = await pipeline_graph(page)
+    report.check(
+        "Auto-response: with Catch switched on all the payload's edges are drawn",
+        {e["id"] for e in gc["edges"]} == {e["id"] for e in edges},
+        (len(gc["edges"]), len(edges)),
+    )
+    report.check(
+        "Auto-response: every Catch edge is labelled with its error",
+        {
+            x["id"]: x["text"]
+            for x in gc["labels"]
+            if x["id"] in {e["id"] for e in edges if e["kind"] == "catch"}
+        }
+        == {e["id"]: e["label"] for e in edges if e["kind"] == "catch"},
+    )
+    catch_edges = [e for e in gc["edges"] if e["type"] == "catch"]
+    plain = next(e for e in gc["edges"] if e["type"] == "next")
+    report.check(
+        "Auto-response: Catch edges are drawn red and dashed, unlike the normal ones",
+        bool(catch_edges)
+        and all(e["stroke"] != plain["stroke"] and e["dash"] not in ("none", "") for e in catch_edges),
+        (catch_edges[0]["stroke"], plain["stroke"]),
+    )
+    pipeline_geometry(report, "Auto-response pipeline with Catch edges", gc)
+    await js(page, "document.querySelector('[role=group][aria-label=Edges] [data-chip=catch]').click()")
+    # layout direction
+    await page.click('[data-action="direction"]')
+    await page.settle(0.5)
+    gl = await pipeline_graph(page)
+    report.check(
+        "Auto-response: left to right draws the same nodes with nothing overlapping",
+        {n["id"] for n in gl["nodes"]} == {n["id"] for n in nodes}
+        and gl["node_overlaps"] == 0
+        and gl["label_overlaps"] == 0,
+    )
+    await page.click('[data-action="direction"]')
+    await page.settle(0.4)
+    # 100% zoom on the first state: labels are 13px
+    await page.click('[data-action="zoom-100"]')
+    await page.settle(0.8)
+    view = await js(page, "window.__pt.viewport('pipeline')")
+    report.check(
+        "Auto-response: '100%' zooms to a scale of one, where node labels are 13px",
+        view is not None and abs(view["scale"] - 1) < 0.03,
+        view,
+    )
+    # a run from a node's list opens the run drawer
+    if await click_item(page, "pipeline", "node", "Done"):
+        await page.wait_for(
+            '!!document.querySelector(\'[data-panel="pipeline-detail"][data-selected-id="Done"]\')'
+        )
+        chip = await js(
+            page,
+            "(document.querySelector('[data-panel=\"pipeline-detail\"] [data-run-chip]') || {getAttribute: "
+            "() => null}).getAttribute('data-run-chip')",
+        )
+        if chip:
+            await page.click(f'[data-panel="pipeline-detail"] [data-run-chip="{chip}"]')
+            run = next(r for r in api["runs"] if r["run_id"] == chip)
+            await check_run_drawer(report, page, "Auto-response drawer from the pipeline", run)
+            await page.press("Escape")
+
+
+async def check_auto_tabs(report: Report, page: Page, base: str, scan: str, api: dict[str, Any]) -> None:
+    runs = api["runs"]
+    # Runs
+    await open_route(
+        page, base, "/auto-response", scan, "&tab=runs", '[data-table="auto-runs"], [data-empty]'
+    )
+    info = await table_info(page, "auto-runs")
+    report.check(
+        "Auto-response, Runs: a row for every run", info["total"] == len(runs), (info["total"], len(runs))
+    )
+    await enable_all_columns(page, "auto-runs")
+    info = await table_info(page, "auto-runs")
+    wanted = [
+        *("run_id", "rule_id", "title", "severity", "resource", "action", "mode", "status", "file_status"),
+        *("delivery", "t0", "t1", "t2", "t3", "t4", "mttd_s", "mttr_s", "has_undo", "has_patch", "patch_id"),
+        *("undo_patch_id", "detail", "techniques", "steps", "declared_mode", "effective_route", "lambda"),
+        *("operation", "state_path", "verified"),
+    ]
+    missing = [c for c in wanted if c not in info["headers"]]
+    report.check(
+        "Auto-response, Runs: every field of a run and every derived field has a column", not missing, missing
+    )
+    await show_all_rows(page, "auto-runs")
+    shown = await rows(page, "auto-runs")
+    report.check(
+        "Auto-response, Runs: the state path column is the API's inferred path",
+        all(
+            r["state_path"] == " > ".join(next(x for x in runs if x["run_id"] == r["run_id"])["state_path"])
+            for r in shown
+        ),
+    )
+    report.check(
+        "Auto-response, Runs: the route and Lambda columns are the API's",
+        all(
+            r["effective_route"].lower()
+            == next(x for x in runs if x["run_id"] == r["run_id"])["effective_route"]
+            for r in shown
+        ),
+    )
+    charts = await measure_charts(report, page, "Auto-response, Runs")
+    route_chart = chart_named(charts, "Runs by route taken")
+    counts: dict[str, int] = {}
+    for r in runs:
+        counts[r["effective_route"]] = counts.get(r["effective_route"], 0) + 1
+    if route_chart:
+        order = sorted(counts.items(), key=lambda kv: (-kv[1], kv[0]))
+        report.check(
+            "Auto-response, Runs: the route chart has a bar per route as high as its count",
+            len(route_chart["bars"]) == len(order)
+            and numeric_close([float(v) for _, v in order], [b["h"] for b in route_chart["bars"]]),
+            ([b["h"] for b in route_chart["bars"]], order),
+        )
+    first = next((r for r in runs if r["t4"]), runs[0])
+    await js(
+        page,
+        f'document.querySelector(\'[data-table="auto-runs"] '
+        f"tr[data-row={json.dumps(first['run_id'])}]').click()",
+    )
+    await check_run_drawer(report, page, "Auto-response, Runs drawer", first)
+    report.check(
+        "Auto-response, Runs: the drawer opens in the address",
+        f"run={first['run_id']}" in await js(page, "location.search"),
+    )
+    await page.press("Escape")
+    # Rules
+    await open_route(page, base, "/auto-response", scan, "&tab=rules", '[data-table="rules"]')
+    rules = api["rules"]
+    info = await table_info(page, "rules")
+    report.check("Auto-response, Rules: 20 rows", info["total"] == 20 == len(rules), info["total"])
+    await show_all_rows(page, "rules")
+    await enable_all_columns(page, "rules")
+    got = await rows(page, "rules")
+    report.check(
+        "Auto-response, Rules: every rule of the payload is listed",
+        {r["id"] for r in got} == {r["id"] for r in rules},
+        len(got),
+    )
+    info = await table_info(page, "rules")
+    report.check(
+        "Auto-response, Rules: severity, tactic, technique, action, declared and effective mode, delivery, "
+        "predicate, pattern and runs seen all have a column",
+        all(
+            c in info["headers"]
+            for c in [
+                "severity",
+                "tactic",
+                "technique",
+                "action",
+                "declared_mode",
+                "effective_mode",
+                "delivery",
+                "predicate",
+                "pattern",
+                "runs_seen",
+            ]
+        ),
+        info["headers"],
+    )
+    wrong = []
+    for rule in rules:
+        row = next((r for r in got if r["id"] == rule["id"]), {})
+        if (row.get("severity"), row.get("tactic"), row.get("action"), row.get("predicate")) != (
+            rule["severity"],
+            rule["tactic"],
+            rule["action"],
+            rule["predicate"],
+        ):
+            wrong.append((rule["id"], "text"))
+        if (
+            row.get("declared_mode", "").lower() != rule["declared_mode"]
+            or row.get("effective_mode", "").lower() != rule["effective_mode"]
+        ):
+            wrong.append((rule["id"], "mode", row.get("effective_mode")))
+        if row.get("technique") != rule["technique"] or row.get("runs_seen") != str(rule["runs_seen"]):
+            wrong.append((rule["id"], "technique or runs", row.get("technique"), row.get("runs_seen")))
+    report.check("Auto-response, Rules: every cell shows the API's value", not wrong, wrong[:4])
+    record = sum(r["effective_mode"] == "record" for r in rules)
+    report.check(
+        "Auto-response, Rules: the rules that only record are the ones with no Lambda",
+        record == api["counts"]["rules_record_only"] == sum(not r["has_lambda"] for r in rules),
+        record,
+    )
+    await js(
+        page,
+        f"document.querySelector('[data-table=\"rules\"] tr[data-row={json.dumps(rules[0]['id'])}]').click()",
+    )
+    await page.wait_for("!!document.querySelector('[data-drawer-body=\"rule\"]')")
+    drawer = await text_of(page, '[data-drawer-body="rule"]')
+    report.check(
+        "Auto-response, Rules: a rule's drawer shows its description, mapping basis and runs",
+        rules[0]["description"] in drawer
+        and rules[0]["title"] in await js(page, "document.querySelector('[role=dialog]').innerText"),
+    )
+    await page.press("Escape")
+    # Lambdas
+    await open_route(page, base, "/auto-response", scan, "&tab=lambdas", '[data-table="lambdas"]')
+    lambdas = api["lambdas"]
+    info = await table_info(page, "lambdas")
+    report.check("Auto-response, Lambdas: 10 rows", info["total"] == 10 == len(lambdas), info["total"])
+    got = await rows(page, "lambdas")
+    report.check(
+        "Auto-response, Lambdas: action, function, operation, summary, rules and runs are the API's",
+        all(
+            next(r for r in got if r["action"] == item["action"])["function"] == item["function"]
+            and next(r for r in got if r["action"] == item["action"])["runs"] == str(item["runs"])
+            and next(r for r in got if r["action"] == item["action"])["summary"] == item["summary"]
+            for item in lambdas
+        ),
+    )
+    lam_chart = await measure_charts(report, page, "Auto-response, Lambdas")
+    bars = next((c for c in lam_chart if c["label"] == "Runs per remediation Lambda"), None)
+    if bars:
+        report.check(
+            "Auto-response, Lambdas: one bar per Lambda",
+            len(bars["bars"]) == len([x for x in lambdas if x["runs"] > 0])
+            or len(bars["bars"]) == len(lambdas),
+            len(bars["bars"]),
+        )
+    # Timing
+    await open_route(page, base, "/auto-response", scan, "&tab=timing", '[data-chart="distribution"]')
+    timing = api["timing"]
+    charts = await measure_charts(report, page, "Auto-response, Timing")
+    for label, field, group, groups in (
+        ("MTTD by delivery", "mttd_s", "delivery", timing["by_delivery"]),
+        ("MTTR by delivery", "mttr_s", "delivery", timing["by_delivery"]),
+        ("MTTD by mode", "mttd_s", "mode", timing["by_mode"]),
+        ("MTTR by mode", "mttr_s", "mode", timing["by_mode"]),
+    ):
+        chart = chart_named(charts, label)
+        expected = values_by_group(runs, field, group)
+        check_distribution(report, f"Auto-response, Timing: {label}", chart, expected)
+        if chart:
+            report.check(
+                f"Auto-response, Timing: {label} has a lane for each of {sorted(groups)}",
+                sorted(chart["lanes_list"]) == sorted(groups),
+                chart["lanes_list"],
+            )
+    wf = chart_named(charts, "Median of the four intervals")
+    if report.check("Auto-response, Timing: the waterfall of the four medians is drawn", wf is not None):
+        assert wf is not None
+        want = timing["waterfall_median"]
+        report.check(
+            "Auto-response, Timing: it has the four intervals, in order, with the API's seconds",
+            [s["name"] for s in wf["segments"]] == [w["name"] for w in want]
+            and all(
+                abs(s["seconds"] - w["seconds"]) < 1e-6 for s, w in zip(wf["segments"], want, strict=False)
+            ),
+        )
+        waterfall_proportional(report, "Auto-response, Timing: median waterfall", wf["segments"])
+    lines = chart_named(charts, "MTTD and MTTR of each run over time")
+    if report.check("Auto-response, Timing: the runs-over-time chart is drawn", lines is not None):
+        assert lines is not None
+        report.check(
+            "Auto-response, Timing: it has an MTTD line and an MTTR line with a dot per run",
+            len(lines["lines"]) == 2
+            and lines["dots"]
+            == len([r for r in runs if r["mttd_s"] is not None])
+            + len([r for r in runs if r["mttr_s"] is not None]),
+            (len(lines["lines"]), lines["dots"]),
+        )
+    stats_rows = await count_of(page, '[data-list="interval-stats"] tbody tr')
+    want_rows = len(api["pipeline"]["intervals"]) + sum(
+        len(v) for v in timing["intervals_by_delivery"].values()
+    )
+    report.check(
+        "Auto-response, Timing: the interval table has a row per interval and delivery",
+        stats_rows == want_rows,
+        (stats_rows, want_rows),
+    )
+    report.check(
+        "Auto-response, Timing: the slowest interval tile is the API's",
+        (await metric_text(page, "t-slowest"))
+        == (timing["slowest_interval"]["name"] if timing["slowest_interval"] else "\u2014"),
+    )
+    # Safeguards
+    await open_route(page, base, "/auto-response", scan, "&tab=safeguards", '[data-list="safeguards"]')
+    items = api["safeguards"]["items"]
+    got = await js(
+        page,
+        "[...document.querySelectorAll('[data-list=safeguards] tbody tr')].map(r => "
+        "[r.getAttribute('data-safeguard'), r.children[1].innerText.trim()])",
+    )
+    report.check(
+        "Auto-response, Safeguards: every safeguard with its configured value",
+        [g[0] for g in got] == [i["id"] for i in items]
+        and [g[1] for g in got] == [i["value"] for i in items],
+        got[:2],
+    )
+    settings = api["safeguards"]["settings"]
+    attrs = await js(
+        page,
+        "[...document.querySelectorAll('[data-attr-table=\"Response plane settings\"] [data-attr]')].map(e "
+        "=> e.getAttribute('data-attr'))",
+    )
+    report.check("Auto-response, Safeguards: every setting is listed", attrs == list(settings), attrs)
+    # Queue and undo
+    await open_route(page, base, "/auto-response", scan, "&tab=queue", '[data-panel="read-only"]')
+    queue_rows = await rows(page, "auto-queue") if await count_of(page, '[data-table="auto-queue"]') else []
+    undo_rows = await rows(page, "auto-undo")
+    report.check(
+        "Auto-response, Queue and undo: the same runs as the Response page, read-only",
+        {r["run_id"] for r in queue_rows} == {r["run_id"] for r in api["queue"]}
+        and {r["run_id"] for r in undo_rows} == {r["run_id"] for r in api["undoable"]},
+    )
+    report.check(
+        "Auto-response, Queue and undo: no button changes anything, and each row links to Response",
+        await count_of(
+            page, "[data-action=approve], [data-action=deny], [data-action=undo], input[data-confirm]"
+        )
+        == 0
+        and await count_of(page, '[data-link="response"]') == len(api["queue"]) + len(api["undoable"]),
+    )
+
+
+async def check_auto_response(report: Report, page: Page, base: str, scan: str, server: Server) -> None:
+    api = server.get("/api/auto-response")
+    if not report.check("Auto-response: the payload has runs", api["available"]):
+        return
+    await check_pipeline(report, page, base, scan, api)
+    await check_auto_tabs(report, page, base, scan, api)
+    # theme: node fill in each colour mode, edge line, edge label, chart marks; contrast of the nodes
+    seen: dict[str, dict[str, Any]] = {}
+    for theme in ("light", "dark"):
+        await set_theme(page, theme)
+        await open_route(page, base, "/auto-response", scan)
+        values: dict[str, Any] = {}
+        for mode in ("type", "median", "runs"):
+            await page.click(f'[data-color-by-button="{mode}"]')
+            await page.settle(0.4)
+            g = await pipeline_graph(page)
+            faces = await pipeline_faces(page)
+            report.check(
+                f"Auto-response, {theme}, coloured by {mode}: node text has contrast >= 4.5 and nothing "
+                f"overlaps",
+                all((n["contrast"] or 0) >= 4.5 for n in g["nodes"]) and g["node_overlaps"] == 0,
+                min((n["contrast"] or 0) for n in g["nodes"]),
+            )
+            values[f"node fill, {mode}"] = (
+                faces["CheckKillSwitch"]["bg"] if mode == "type" else faces["PollFn"]["bg"]
+            )
+        edge = await js(
+            page,
+            "(() => { const e = document.querySelector('.pt-edge[data-type=next] .pt-edge-line'); return e "
+            "? getComputedStyle(e).stroke : null; })()",
+        )
+        label = await js(
+            page,
+            "(() => { const e = document.querySelector('.pt-edge-label'); return e ? "
+            "getComputedStyle(e).backgroundColor : null; })()",
+        )
+        values["edge line"], values["edge label"] = edge, label
+        seen[theme] = values
+        await page.click('[data-color-by-button="type"]')
+    for name in seen["light"]:
+        report.check(
+            f"theme: Auto-response: {name} changes between light and dark",
+            seen["light"][name] is not None and seen["light"][name] != seen["dark"][name],
+            (seen["light"][name], seen["dark"][name]),
+        )
+    report.fact("theme colours, Auto-response pipeline", seen)
+    await js(page, "window.localStorage.clear()")
+    await page.set_color_scheme("light")
+    await theme_probe(
+        report,
+        page,
+        base,
+        scan,
+        "Auto-response timing",
+        "/auto-response",
+        "&tab=timing",
+        '[data-chart="distribution"]',
+        {
+            "distribution box": (".dist-box", "fill"),
+            "distribution dot": (".dist-dot", "fill"),
+            "waterfall bar": (".runwf-bar", "fill"),
+            "line chart stroke": (".recharts-line-curve", "stroke"),
+            "interval table header": (".stat-table thead th", "backgroundColor"),
+        },
+    )
+
+
+# ---------------------------------------------------------------- MITRE ATT&CK
+
+SOURCE_ORDER = ["rules", "response", "planted", "checks", "graph", "runs", "alerts"]
+
+
+def matrix_expectation(
+    api: dict[str, Any],
+) -> tuple[dict[str, dict[str, Any]], list[dict[str, Any]], int, int]:
+    by_id = {t["id"]: t for t in api["techniques"]}
+    columns = [c for c in api["matrix"] if c["techniques"]]
+    parents = sum(len(c["techniques"]) for c in columns)
+    cells = parents + sum(len(t["children"]) for c in columns for t in c["techniques"])
+    return by_id, columns, parents, cells
+
+
+async def mitre_matrix(page: Page) -> dict[str, Any]:
+    await page.wait_for("!!document.querySelector('[data-matrix]')")
+    return dict(await js(page, "window.__pt.matrix()"))
+
+
+async def check_matrix_cells(report: Report, page: Page, api: dict[str, Any], server: Server) -> None:
+    by_id, columns, parents, cells = matrix_expectation(api)
+    m = await mitre_matrix(page)
+    report.check(
+        "MITRE: one column for each tactic that has IaaS techniques (12), and a note naming the empty ones",
+        m["columns_attr"] == len(columns) == 12
+        and len(m["columns"]) == 12
+        and all(t["name"] in (m["note"] or "") for t in api["empty_tactics"])
+        and len(api["empty_tactics"]) == 3,
+        (m["columns_attr"], m["note"]),
+    )
+    report.check(
+        "MITRE: sub-techniques are folded away at first, one cell per technique",
+        len(m["cells"]) == parents,
+        (len(m["cells"]), parents),
+    )
+    await page.click('[data-action="expand-all"]')
+    await page.settle(0.4)
+    m = await mitre_matrix(page)
+    report.check(
+        "MITRE: with every parent opened the matrix has a cell for each technique, as many as the payload "
+        "says",
+        len(m["cells"]) == cells and cells >= 104,
+        (len(m["cells"]), cells),
+    )
+    per_column = {c["tactic"]: c["cells"] for c in m["columns"]}
+    want_column = {
+        c["tactic"]: len(c["techniques"]) + sum(len(t["children"]) for t in c["techniques"]) for c in columns
+    }
+    report.check(
+        "MITRE: each column has the payload's cells for its tactic",
+        per_column == want_column,
+        (per_column, want_column),
+    )
+    wrong: list[Any] = []
+    for cell in m["cells"]:
+        t = by_id[cell["id"]]
+        if not t["in_iaas"]:
+            want_state = "parent"
+        elif t["covered"]:
+            want_state = "assumption" if t["assumption_only"] else "covered"
+        else:
+            want_state = "gap"
+        if cell["covered"] != t["covered"] or cell["sources"] != ",".join(t["sources"]):
+            wrong.append((cell["id"], "covered or sources"))
+        if cell["marks"] != [s for s in SOURCE_ORDER if s in t["sources"]]:
+            wrong.append((cell["id"], "markers", cell["marks"]))
+        if cell["assumption_only"] != t["assumption_only"] or cell["state"] != want_state:
+            wrong.append((cell["id"], "state", cell["state"], want_state))
+        if cell["child"] != ("." in cell["id"]):
+            wrong.append((cell["id"], "child"))
+    report.check(
+        "MITRE: every cell's colour class, evidence markers and sub-technique level are the payload's",
+        not wrong,
+        wrong[:4],
+    )
+    covered_ids = {c["id"] for c in m["cells"] if c["covered"]}
+    report.fact(
+        "MITRE matrix counts",
+        {
+            "cells": len(m["cells"]),
+            "expected_cells": cells,
+            "covered": len(covered_ids),
+            "gaps": len(api["gaps"]["no_source"]),
+            "columns": len(m["columns"]),
+        },
+    )
+    report.check(
+        "MITRE: the covered cells are the payload's covered techniques (20 for this scan)",
+        covered_ids == {t["id"] for t in api["techniques"] if t["covered"]}
+        and len(covered_ids) == api["totals"]["covered"] == 20,
+        len(covered_ids),
+    )
+    bg = {
+        s: {c["bg"] for c in m["cells"] if c["state"] == s}
+        for s in ("covered", "gap", "assumption", "parent")
+    }
+    distinct = len(bg["covered"]) == 1 and len(bg["gap"]) == 1 and bg["covered"] != bg["gap"]
+    if bg["assumption"]:
+        distinct = (
+            distinct
+            and len(bg["assumption"]) == 1
+            and bg["assumption"] != bg["covered"]
+            and bg["assumption"] != bg["gap"]
+        )
+    report.check(
+        "MITRE: covered cells are filled in one colour, different from gaps and from assumption-only cells",
+        distinct,
+        {k: sorted(v) for k, v in bg.items()},
+    )
+    # the techniques of the 20 detection rules are highlighted and carry the rule marker
+    rules = server.get("/api/auto-response")["rules"]
+    rule_ids = {r["technique"] for r in rules} | {a for r in rules for a in r["also"]}
+    cells_by_id = {c["id"]: c for c in m["cells"]}
+    missing = [
+        i
+        for i in rule_ids
+        if i not in cells_by_id or not cells_by_id[i]["covered"] or "rules" not in cells_by_id[i]["marks"]
+    ]
+    report.check(
+        f"MITRE: the techniques of the {len(rules)} detection rules ({len(rule_ids)} techniques) are all "
+        f"highlighted with the rule marker",
+        len(rules) == 20 and not missing and len(rule_ids) == api["totals"]["by_source"]["rules"],
+        (missing, len(rule_ids)),
+    )
+    # coverage bar of each tactic
+    tactics = {t["shortname"]: t for t in api["tactics"]}
+    off: list[Any] = []
+    for col in m["columns"]:
+        t = tactics[col["tactic"]]
+        if col["percent"] != t["percent"] or col["cover_text"] != f"{t['covered']} of {t['iaas']} covered":
+            off.append((col["tactic"], col["percent"], col["cover_text"]))
+        elif col["bar_width"] and abs(col["fill_width"] / col["bar_width"] * 100 - t["percent"]) > 1.0:
+            off.append((col["tactic"], "bar", col["fill_width"], col["bar_width"]))
+    report.check("MITRE: each tactic's coverage bar is as long as its percentage", not off, off[:3])
+
+
+async def check_mitre_filters(report: Report, page: Page, base: str, scan: str, api: dict[str, Any]) -> None:
+    by_id, columns, parents, cells = matrix_expectation(api)
+    matrix_ids = {e["id"] for c in columns for e in c["techniques"]} | {
+        i for c in columns for e in c["techniques"] for i in e["children"]
+    }
+    await open_route(page, base, "/mitre", scan)
+    await select_option(page, 'select[aria-label="Evidence"]', "rules")
+    m = await mitre_matrix(page)
+    shown = {c["id"] for c in m["cells"] if not c["dim"]}
+    want = {t["id"] for t in api["techniques"] if "rules" in t["sources"] and t["id"] in matrix_ids}
+    report.check(
+        "MITRE: filtering by detection rule keeps the techniques that have one",
+        shown == want,
+        (len(shown), len(want)),
+    )
+    await select_option(page, 'select[aria-label="Evidence"]', "none")
+    m = await mitre_matrix(page)
+    shown = {c["id"] for c in m["cells"] if not c["dim"]}
+    want = {t["id"] for t in api["techniques"] if not t["covered"] and t["in_iaas"] and t["id"] in matrix_ids}
+    report.check(
+        "MITRE: filtering by 'none' shows the gaps",
+        shown == want and not any(c["covered"] for c in m["cells"] if not c["dim"]),
+        (len(shown), len(want)),
+    )
+    await select_option(page, 'select[aria-label="Evidence"]', "")
+    await select_option(page, 'select[aria-label="Mapping"]', "assumption")
+    m = await mitre_matrix(page)
+    shown = {c["id"] for c in m["cells"] if not c["dim"]}
+    want = {t["id"] for t in api["techniques"] if t["assumption_only"] and t["id"] in matrix_ids}
+    report.check(
+        "MITRE: filtering by assumption-only shows those techniques",
+        shown == want and len(shown) == api["totals"]["assumption_only"],
+        (shown, want),
+    )
+    await select_option(page, 'select[aria-label="Mapping"]', "")
+    await select_option(page, 'select[aria-label="Tactic"]', "persistence")
+    m = await mitre_matrix(page)
+    report.check(
+        "MITRE: filtering by tactic leaves that column alone",
+        [c["tactic"] for c in m["columns"]] == ["persistence"] and m["columns_attr"] == 1,
+        [c["tactic"] for c in m["columns"]],
+    )
+    await select_option(page, 'select[aria-label="Tactic"]', "")
+    await page.type('[aria-label="Search techniques"]', "T1078")
+    await page.settle(0.4)
+    m = await mitre_matrix(page)
+    shown = {c["id"] for c in m["cells"] if not c["dim"]}
+    want = {
+        t["id"]
+        for t in api["techniques"]
+        if t["id"] in matrix_ids and "t1078" in f"{t['id']} {t['name']} {' '.join(t['tactics'])}".lower()
+    }
+    report.check(
+        "MITRE: a search for T1078 finds Valid Accounts and its sub-techniques",
+        shown == want and "T1078.004" in shown,
+        (len(shown), len(want)),
+    )
+    await page.click('[data-action="clear-filters"]')
+    await page.settle(0.3)
+    m = await mitre_matrix(page)
+    report.check(
+        "MITRE: clearing the filters brings every column back",
+        m["columns_attr"] == len(columns) and len(m["cells"]) == parents,
+    )
+
+
+async def check_technique_drawer(
+    report: Report, page: Page, base: str, scan: str, api: dict[str, Any], server: Server
+) -> None:
+    rule_techniques = [t for t in api["techniques"] if "rules" in t["sources"] and t["in_iaas"]]
+    # one with the most kinds of evidence, so every list has something in it
+    pick = max(rule_techniques, key=lambda t: len(t["sources"]))
+    await open_route(page, base, "/mitre", scan)
+    await js(page, "document.querySelector('[data-action=\"expand-all\"]').click()")
+    await page.settle(0.3)
+    await page.click(f'[data-technique-cell="{pick["id"]}"] .mx-main')
+    await page.wait_for(
+        f"location.pathname === '/mitre/{pick['id']}' && "
+        f'!!document.querySelector(\'[data-drawer-body="technique"][data-technique="{pick["id"]}"]\')'
+    )
+    report.check("MITRE: clicking a rule technique opens /mitre/<id> with its drawer", True, pick["id"])
+    detail = server.get(f"/api/mitre/techniques/{quote(pick['id'])}?scan={quote(scan)}")
+    body = '[data-drawer-body="technique"]'
+    rule_links = await js(
+        page,
+        f"[...document.querySelectorAll('{body} [data-section=rules] [data-link=rule]')].map(a => "
+        f"a.textContent)",
+    )
+    report.check(
+        "MITRE: the drawer lists the rules that name the technique",
+        rule_links == [r["id"] for r in detail["rules"]] and len(rule_links) >= 1,
+        (rule_links, [r["id"] for r in detail["rules"]]),
+    )
+    for section, key in (
+        ("planted", "planted"),
+        ("checks", "checks"),
+        ("graph", "graph"),
+        ("scan-paths", "scan_paths"),
+        ("runs", "runs"),
+        ("alerts", "alerts"),
+    ):
+        got = await count_of(page, f'{body} [data-section="{section}"] [data-evidence]')
+        report.check(
+            f"MITRE: the drawer's {section} list has the payload's {len(detail[key])} entries",
+            got == len(detail[key]),
+            (got, len(detail[key])),
+        )
+    marks = await count_of(page, f'{body} [data-assumption="true"]')
+    want_marks = sum(1 for k in ("planted", "checks", "graph") for e in detail[k] if e["assumption"])
+    report.check(
+        "MITRE: each assumption is marked in the drawer, with its reason",
+        marks == want_marks and await count_of(page, f'{body} [data-field="reason"]') == want_marks,
+        (marks, want_marks),
+    )
+    report.check(
+        "MITRE: the drawer shows MITRE's description as text and the page address as text",
+        await text_of(page, f'{body} [data-field="description"]') == detail["description"]
+        and detail["url"] in await text_of(page, body)
+        and await count_of(page, f'{body} a[href*="attack.mitre.org"]') == 0,
+    )
+    files = await js(
+        page,
+        f"[...document.querySelectorAll('{body} [data-list=evidence-files] li')].map(l => l.textContent)",
+    )
+    report.check(
+        "MITRE: the drawer says where the evidence lives, by file",
+        bool(files)
+        and any(f.startswith("rules/detections/") for f in files)
+        and all("." in f for f in files),
+        files,
+    )
+    links = await js(
+        page,
+        f"[...document.querySelectorAll('{body} a[data-link]')].map(a => [a.getAttribute('data-link'), "
+        f"a.getAttribute('href')])",
+    )
+    report.check(
+        "MITRE: the drawer links to Auto-response for rules, to Findings for checks and to Attack paths for "
+        "paths",
+        all(
+            (kind != "rule" or href.startswith("/auto-response?"))
+            and (kind != "check" or href.startswith("/findings?"))
+            and (kind != "path" or href.startswith("/paths/"))
+            and (kind != "run" or href.startswith("/response?"))
+            for kind, href in links
+        )
+        and {"rule"} <= {k for k, _ in links},
+        links[:4],
+    )
+    report.check(
+        "MITRE: the matrix cell of the open technique is marked",
+        await attr_of(page, f'[data-technique-cell="{pick["id"]}"]', "data-selected") == "true",
+    )
+    await page.press("Escape")
+    await page.wait_for("location.pathname === '/mitre'")
+    report.check("MITRE: Escape closes the drawer and returns to /mitre", await count_of(page, body) == 0)
+    # a rule link goes to the rule's drawer on the Auto-response page
+    await open_route(page, base, f"/mitre/{pick['id']}", scan, "", f"{body}")
+    await page.click(f"{body} [data-section=rules] [data-link=rule]")
+    await page.wait_for("location.pathname === '/auto-response'")
+    await page.wait_for("!!document.querySelector('[data-drawer-body=\"rule\"]')")
+    report.check(
+        "MITRE: a rule in the drawer opens that rule on the Auto-response page",
+        await attr_of(page, '[data-drawer-body="rule"]', "data-rule-id") == detail["rules"][0]["id"],
+    )
+    # a deep link to a sub-technique loads (the address has a dot)
+    sub = next(t for t in api["techniques"] if t["parent"] and t["in_iaas"])
+    await open_route(page, base, f"/mitre/{sub['id']}", scan, "", '[data-drawer-body="technique"]')
+    report.check(
+        "MITRE: the address of a sub-technique loads on its own, with its parent as a link",
+        await attr_of(page, '[data-drawer-body="technique"]', "data-technique") == sub["id"]
+        and await text_of(page, '[data-drawer-body="technique"] [data-link=parent]') == sub["parent"],
+    )
+    await open_route(page, base, "/mitre/T9999", scan, "", None)
+    report.check(
+        "MITRE: an unknown technique says so and breaks nothing",
+        await count_of(page, "[data-error]") >= 1 or await count_of(page, "[data-drawer-body]") == 0,
+    )
+    page.clear()  # the 404 for the unknown technique is the point of that check
+
+
+def heat_total(api: dict[str, Any]) -> int:
+    by_id = {t["id"]: t for t in api["techniques"]}
+    total = 0
+    for column in api["matrix"]:
+        for entry in column["techniques"]:
+            for tid in [entry["id"], *entry["children"]]:
+                if by_id[tid]["in_iaas"]:
+                    total += len(by_id[tid]["sources"])
+    return total
+
+
+async def check_mitre_tabs(
+    report: Report, page: Page, base: str, scan: str, api: dict[str, Any], server: Server
+) -> None:
+    gaps = api["gaps"]
+    await open_route(page, base, "/mitre", scan)
+    for name, want in (
+        ("iaas", api["totals"]["iaas"]),
+        ("covered", api["totals"]["covered"]),
+        ("gaps", len(gaps["no_source"])),
+        ("assumption-only", api["totals"]["assumption_only"]),
+    ):
+        report.check(
+            f"MITRE: the {name} tile is the payload's",
+            await metric_text(page, name) == str(want),
+            (await metric_text(page, name), want),
+        )
+    counts = await js(
+        page,
+        "Object.fromEntries([...document.querySelectorAll('[data-source-count]')].map(e => "
+        "[e.getAttribute('data-source-count'), Number(e.querySelector('strong').textContent)]))",
+    )
+    report.check(
+        "MITRE: the count of each kind of evidence is the payload's",
+        counts == {s: api["totals"]["by_source"][s] for s in SOURCE_ORDER},
+        counts,
+    )
+    # Coverage
+    await open_route(page, base, "/mitre", scan, "&tab=coverage", '[data-chart="coverage"]')
+    charts = await measure_charts(report, page, "MITRE coverage")
+    cov = chart_named(charts, "Covered and uncovered techniques per tactic")
+    active = [t for t in api["tactics"] if not t["empty"]]
+    want_values = [float(t["covered"]) for t in active if t["covered"] > 0] + [
+        float(t["iaas"] - t["covered"]) for t in active if t["iaas"] - t["covered"] > 0
+    ]
+    if report.check("MITRE: the coverage chart is drawn", cov is not None):
+        assert cov is not None
+        report.check(
+            "MITRE: its bars are as long as the counts of covered and uncovered techniques",
+            len(cov["bars"]) == len(want_values)
+            and numeric_close(want_values, [b["w"] for b in cov["bars"]]),
+            ([round(b["w"]) for b in cov["bars"]][:6], want_values[:6]),
+        )
+    src = chart_named(charts, "Techniques by kind of evidence")
+    want_src = [
+        float(api["totals"]["by_source"][s]) for s in SOURCE_ORDER if api["totals"]["by_source"][s] > 0
+    ]
+    if report.check("MITRE: the evidence chart is drawn", src is not None):
+        assert src is not None
+        report.check(
+            "MITRE: one bar for each kind of evidence that has techniques, as long as its count",
+            len(src["bars"]) == len(want_src) and numeric_close(want_src, [b["w"] for b in src["bars"]]),
+            ([round(b["w"]) for b in src["bars"]], want_src),
+        )
+    heat = await js(
+        page,
+        "[...document.querySelectorAll('[data-chart=heatmap] .heat-cell')].map(c => "
+        "Number(c.getAttribute('data-value')))",
+    )
+    report.check(
+        "MITRE: the tactic-by-evidence grid adds up to the payload's markers",
+        sum(heat) == heat_total(api),
+        (sum(heat), heat_total(api)),
+    )
+    report.check(
+        "MITRE: the coverage table has a row for each of the 15 tactics, 3 of them empty",
+        await count_of(page, "[data-tactic-row]") == len(api["tactics"]) == 15
+        and await count_of(page, '[data-tactic-row][data-empty="true"]') == 3,
+    )
+    # Gaps
+    await open_route(page, base, "/mitre", scan, "&tab=gaps", '[data-table="gaps"]')
+    info = await table_info(page, "gaps")
+    report.check(
+        "MITRE: the gap list has the payload's gap count",
+        info["total"] == len(gaps["no_source"]),
+        (info["total"], len(gaps["no_source"])),
+    )
+    await show_all_rows(page, "gaps")
+    export = list(csv.reader(io.StringIO(await blob_text(page, menu_click("gaps", "Export", "CSV")))))
+    report.check(
+        "MITRE: the gaps export as CSV, one line for each gap and a header",
+        len(export) == len(gaps["no_source"]) + 1
+        and {r[0] for r in export[1:]} == set(gaps["no_source"])
+        and export[0][0] == "ID",
+        (len(export), export[0][:3]),
+    )
+    report.check(
+        "MITRE: no technique in the gap list has evidence",
+        all(not next(t for t in api["techniques"] if t["id"] == r[0])["covered"] for r in export[1:]),
+    )
+    await open_route(page, base, "/mitre", scan, "&tab=gaps&gap=no_detection_rule", '[data-table="gaps"]')
+    info = await table_info(page, "gaps")
+    report.check(
+        "MITRE: the 'no detection rule' list has the payload's count",
+        info["total"] == len(gaps["no_detection_rule"]),
+        (info["total"], len(gaps["no_detection_rule"])),
+    )
+    # All techniques
+    await open_route(page, base, "/mitre", scan, "&tab=techniques", '[data-table="techniques"]')
+    info = await table_info(page, "techniques")
+    report.check(
+        "MITRE: the technique table lists all 107",
+        info["total"] == len(api["techniques"]) == 107,
+        info["total"],
+    )
+    await show_all_rows(page, "techniques")
+    got = await rows(page, "techniques")
+    report.check(
+        "MITRE: it has the 104 IaaS techniques and the 3 parents kept for their sub-techniques",
+        sum(r["in_iaas"] == "IaaS" for r in got) == api["totals"]["iaas"] == 104
+        and sum(r["in_iaas"] != "IaaS" for r in got) == 3,
+    )
+    report.check(
+        "MITRE: the evidence column is the payload's",
+        sum(r["covered"] in ("covered", "assumption only") for r in got) == api["totals"]["covered"]
+        and sum(r["covered"] == "assumption only" for r in got) == api["totals"]["assumption_only"],
+    )
+    # Sources
+    await open_route(page, base, "/mitre", scan, "&tab=sources", '[data-table="mapping-rows"]')
+    src = server.get("/api/mitre/sources")
+    report.check(
+        "MITRE: Sources shows the dataset version",
+        await text_of(page, "[data-field=version]") == api["source"]["version"] == "20.1",
+    )
+    body = await js(page, "document.body.innerText")
+    report.check(
+        "MITRE: and its sha256, URL and MITRE's copyright statement",
+        all(api["source"][k] in body for k in ("sha256", "url", "copyright")),
+    )
+    info = await table_info(page, "mapping-rows")
+    report.check(
+        "MITRE: every mapping row is listed",
+        info["total"] == len(src["rows"]) == src["counts"]["rows"],
+        (info["total"], len(src["rows"])),
+    )
+    await show_all_rows(page, "mapping-rows")
+    export = list(csv.reader(io.StringIO(await blob_text(page, menu_click("mapping-rows", "Export", "CSV")))))
+    head, body_rows = export[0], export[1:]
+    col = {name: i for i, name in enumerate(head)}
+    report.check(
+        "MITRE: the rows carry source, basis, assumption and reason columns",
+        all(c in col for c in ("Source", "Basis", "Assumption", "Reason (assumptions)")),
+        head,
+    )
+    assumed = [r for r in body_rows if r[col["Assumption"]] == "true"]
+    sourced = [r for r in body_rows if r[col["Assumption"]] == "false"]
+    report.check(
+        "MITRE: the assumptions are those of the payload",
+        len(assumed) == src["counts"]["assumptions"] and len(sourced) == src["counts"]["sourced"],
+        (len(assumed), len(sourced)),
+    )
+    report.check(
+        "MITRE: every assumption has a reason", all(r[col["Reason (assumptions)"]].strip() for r in assumed)
+    )
+    report.check(
+        "MITRE: every row that is not an assumption names a source, and every judgement call is an "
+        "assumption",
+        all(r[col["Source"]] in ("rule", "script", "attack-text") for r in sourced)
+        and all(r[col["Source"]] == "judgement" for r in assumed),
+    )
+    report.check("MITRE: every row has a basis", all(r[col["Basis"]].strip() for r in body_rows))
+    ids = {t["id"] for t in api["techniques"]}
+    report.check(
+        "MITRE: every technique id in the mapping rows is in the dataset",
+        all(r[col["Technique"]] in ids for r in body_rows),
+    )
+    report.check(
+        "MITRE: rows with no technique are listed with their reason",
+        await count_of(page, '[data-table="no-technique"] tbody tr[data-row]')
+        == len(src["no_technique"])
+        > 0,
+    )
+
+
+async def check_mitre_chips(report: Report, page: Page, base: str, scan: str) -> None:
+    """MITRE chips on the other pages link to /mitre/<id>."""
+    for route, query, sentinel in (
+        ("/findings", "", '[data-table="findings"]'),
+        ("/response", "", '[data-table="runs"]'),
+        ("/auto-response", "&tab=rules", '[data-table="rules"]'),
+        ("/alerts", "", '[data-table="alerts"], [data-empty]'),
+    ):
+        await open_route(page, base, route, scan, query, sentinel)
+        chips = await js(
+            page,
+            "[...document.querySelectorAll('a.chip-mitre')].map(a => [a.getAttribute('data-technique'), "
+            "a.getAttribute('href')])",
+        )
+        if not chips:
+            report.check(
+                f"MITRE chips: {route} has none to check (nothing to show on this scan)",
+                route == "/alerts",
+                route,
+            )
+            continue
+        report.check(
+            f"MITRE chips: every chip on {route} links to /mitre/<its id>",
+            all(
+                href.startswith(f"/mitre/{tid}")
+                and (href == f"/mitre/{tid}" or href.startswith(f"/mitre/{tid}?"))
+                for tid, href in chips
+            ),
+            chips[:2],
+        )
+    await open_route(page, base, "/response", scan, "", '[data-table="runs"]')
+    tid = await js(page, "document.querySelector('a.chip-mitre').getAttribute('data-technique')")
+    await page.click("a.chip-mitre")
+    await page.wait_for(f"location.pathname === '/mitre/{tid}'")
+    await page.wait_for(
+        f'!!document.querySelector(\'[data-drawer-body="technique"][data-technique="{tid}"]\')'
+    )
+    report.check("MITRE chips: a click on a chip on Response opens that technique", True, tid)
+
+
+async def check_mitre(report: Report, page: Page, base: str, scan: str, server: Server) -> None:
+    api = server.get(f"/api/mitre?scan={quote(scan)}")
+    await open_route(page, base, "/mitre", scan)
+    await check_matrix_cells(report, page, api, server)
+    await measure_charts(report, page, "MITRE matrix")
+    await check_mitre_filters(report, page, base, scan, api)
+    await check_technique_drawer(report, page, base, scan, api, server)
+    await check_mitre_tabs(report, page, base, scan, api, server)
+    await check_mitre_chips(report, page, base, scan)
+    await theme_probe(
+        report,
+        page,
+        base,
+        scan,
+        "MITRE matrix",
+        "/mitre",
+        "",
+        "[data-matrix]",
+        {
+            "covered cell fill": ('.mx-cell[data-state="covered"]', "backgroundColor"),
+            "covered cell border": ('.mx-cell[data-state="covered"]', "borderTopColor"),
+            "gap cell fill": ('.mx-cell[data-state="gap"]', "backgroundColor"),
+            "tactic header fill": (".mx-head", "backgroundColor"),
+            "coverage bar fill": (".mx-bar-fill", "backgroundColor"),
+            "evidence marker border": (".mx-mark", "borderTopColor"),
+        },
+    )
+    await theme_probe(
+        report,
+        page,
+        base,
+        scan,
+        "MITRE coverage chart",
+        "/mitre",
+        "&tab=coverage",
+        '[data-chart="coverage"]',
+        {
+            "coverage bar": (".recharts-bar-rectangle path", "fill"),
+            "heat cell": (".heat-cell", "backgroundColor"),
+        },
+    )
+
+
+async def check_hostile_stage5(report: Report, page: Page, base: str, server: Server, scan: str) -> None:
+    """Run detail and resource on Response, Auto-response and MITRE: text, in drawers and in the CSV."""
+    api = server.get("/api/response")
+    detail_run = next(r for r in api["runs"] if r["detail"] == HOSTILE)
+    resource_run = next(r for r in api["runs"] if r["resource"] == HOSTILE)
+    page.clear()
+    await open_route(page, base, "/response", scan, f"&open={quote(detail_run['run_id'])}")
+    await check_run_drawer_text(report, page, "Response drawer", HOSTILE)
+    await open_route(page, base, "/response", scan, f"&open={quote(resource_run['run_id'])}")
+    await check_run_drawer_text(report, page, "Response drawer (resource)", HOSTILE)
+    await open_route(page, base, "/response", scan)
+    await show_all_rows(page, "runs")
+    csv_text = await blob_text(page, menu_click("runs", "Export", "CSV"))
+    report.check("hostile: the runs CSV holds the text as a cell", HOSTILE in csv_text)
+    await open_route(
+        page,
+        base,
+        "/auto-response",
+        scan,
+        f"&tab=runs&run={quote(detail_run['run_id'])}",
+        '[data-table="auto-runs"]',
+    )
+    await check_run_drawer_text(report, page, "Auto-response drawer", HOSTILE)
+    for run, kind in ((detail_run, "detail"), (resource_run, "resource")):
+        for technique in run["techniques"][:1]:
+            await open_route(
+                page, base, f"/mitre/{technique['id']}", scan, "", '[data-drawer-body="technique"]'
+            )
+            await page.wait_for(
+                "document.querySelector('[data-drawer-body=\"technique\"] [data-section=runs]') !== null"
+            )
+            text = await js(page, "document.querySelector('[data-drawer-body=\"technique\"]').innerText")
+            facts = await js(page, "window.__pt.pageFacts()")
+            report.check(
+                f"hostile: the run {kind} is shown as text in the MITRE drawer of {technique['id']}",
+                HOSTILE in text,
+                technique["id"],
+            )
+            report.check(
+                f"hostile: the MITRE drawer creates no <img> and runs nothing ({kind})",
+                facts["images"] == 0 and facts["img_src_x"] == 0 and facts["pwn"] == "undefined",
+            )
+    report.check(
+        "hostile: no console error and no request to x on these pages",
+        not page.problems() and not any(u.endswith("/x") for u in page.requests),
+        page.problems()[:3],
+    )
+
+
+async def check_run_drawer_text(report: Report, page: Page, where: str, text: str) -> None:
+    await page.wait_for("!!document.querySelector('[data-drawer-body=\"run\"]')")
+    body = await js(page, "document.querySelector('[data-drawer-body=\"run\"]').innerText")
+    facts = await js(page, "window.__pt.pageFacts()")
+    report.check(f"hostile: the {where} shows the text as text", text in body)
+    report.check(
+        f"hostile: the {where} creates no <img> and runs nothing",
+        facts["images"] == 0 and facts["img_src_x"] == 0 and facts["pwn"] == "undefined",
+    )
+    await page.press("Escape")
+
+
 # ---------------------------------------------------------------- driver
 
 SCREENS = "/tmp/pathtrace-screens"  # noqa: S108 - screenshots for a person to look at; nothing secret
@@ -3027,6 +5192,9 @@ PAGE_CHECKS: list[tuple[str, PageCheck]] = [
     ("Attack paths", check_paths),
     ("Provenance", check_provenance),
     ("Verification", check_verification),
+    ("Response", check_response),
+    ("Auto-response", check_auto_response),
+    ("MITRE ATT&CK", check_mitre),
 ]
 
 
@@ -3102,7 +5270,8 @@ def main(argv: list[str] | None = None) -> int:
         action="append",
         metavar="PAGE",
         help="run only this page check (Overview, Findings, Alerts, 'Attack paths', Provenance, "
-        "Verification) and skip the route, theme and contrast sweeps. Repeat for several. "
+        "Verification, Response, Auto-response, 'MITRE ATT&CK') and skip the route, theme and contrast "
+        "sweeps. Repeat for several. "
         "For quick iteration, not for a gate.",
     )
     args = parser.parse_args(argv)

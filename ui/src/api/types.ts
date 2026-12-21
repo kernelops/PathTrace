@@ -548,3 +548,438 @@ export interface Verification {
   before: MergedGraph | null;
   after: MergedGraph | null;
 }
+
+// ---------------------------------------------------------------- Response, Auto-response, MITRE ATT&CK
+export interface Stats {
+  n: number;
+  mean?: number;
+  median: number;
+  p95: number;
+  min?: number;
+  max: number;
+}
+export interface DeliveryStats {
+  runs: number;
+  mttd: Stats | null;
+  mttr: Stats | null;
+}
+export interface UndoStep {
+  op?: string;
+  action?: string;
+  target?: unknown;
+  before?: unknown;
+  [key: string]: unknown;
+}
+export interface UndoRecordJson {
+  patch_id: string;
+  applied_at: string;
+  steps: UndoStep[];
+}
+export interface RunRow {
+  run_id: string;
+  rule_id: string;
+  title: string;
+  severity: string;
+  resource: string;
+  action: string;
+  mode: string;
+  status: string;
+  file_status: string;
+  delivery: string;
+  t0: string | null;
+  t1: string | null;
+  t2: string | null;
+  t3: string | null;
+  t4: string | null;
+  time: string | null;
+  mttd_s: number | null;
+  mttr_s: number | null;
+  steps: Record<string, number>;
+  detail: string;
+  patch: Patch | null;
+  patch_id: string;
+  patch_ops: PatchOp[];
+  has_patch: boolean;
+  undo: UndoRecordJson | null;
+  undo_patch_id: string;
+  has_undo: boolean;
+  can_approve: boolean;
+  can_deny: boolean;
+  undo_available: boolean;
+  approve_prompt: string | null;
+  undo_prompt: string | null;
+  techniques: Technique[];
+}
+export interface RunInterval {
+  name: string;
+  from: string;
+  to: string;
+  text: string;
+  start: string | null;
+  end: string | null;
+  offset_s: number | null;
+  seconds: number | null;
+}
+export interface RunSafeguard {
+  id: string;
+  name: string;
+  configured: string;
+  outcome: string;
+}
+export interface EventPattern {
+  "detail-type"?: string[];
+  source?: string[];
+  detail?: Record<string, unknown>;
+  [key: string]: unknown;
+}
+/** A run with what the Auto-response page derives from it. */
+export interface RunFull extends RunRow {
+  rule: {
+    title: string | null;
+    predicate: string | null;
+    pattern: EventPattern | null;
+    attack: { tactic: string; technique: string; also: string[] } | null;
+    delivery: string | null;
+  };
+  technique: Technique[];
+  declared_mode: string;
+  effective_route: string;
+  route_basis: string;
+  why_manual: string | null;
+  lambda: string | null;
+  operation: string | null;
+  state_path: string[];
+  state_path_basis: string;
+  intervals: RunInterval[];
+  safeguards: RunSafeguard[];
+  before_state: { op: string | null; target: unknown; before: unknown }[];
+  intended_after: string | null;
+  verification: { checked: boolean; evidence: string };
+}
+export interface ResponseAnswer {
+  available: boolean;
+  reason?: string;
+  runs: RunRow[];
+  queue: RunRow[];
+  undoable: RunRow[];
+  counts: Record<string, number>;
+  mttd: Stats | null;
+  mttr: Stats | null;
+  by_delivery: Record<string, DeliveryStats>;
+  by_mode: Record<string, DeliveryStats>;
+  slowest_step: { step: string; median_s: number } | null;
+  executor: ExecutorInfo;
+  log: string[];
+  statuses: string[];
+}
+export interface VerifyCheck {
+  id: string;
+  name: string;
+  status: string;
+  reason: string;
+}
+export interface RunVerify {
+  run_id: string;
+  scan: string;
+  status: "pass" | "fail" | "cannot_check";
+  passed: boolean;
+  patch_id?: string;
+  complete?: boolean;
+  feedback: string;
+  checks?: VerifyCheck[];
+  warnings?: string[];
+  replay_size?: number;
+  replay_applicable?: number;
+}
+export interface GateAnswer {
+  ok: boolean;
+  run_id: string;
+  status: string;
+  run: RunRow;
+  log: string[];
+  undo_record?: UndoRecordJson;
+}
+export interface PipelineTiming {
+  interval: string;
+  delivery: string;
+  text: string;
+  stats: Stats;
+}
+export interface PipelineRetry {
+  errors: string[];
+  interval_s: number | null;
+  max_attempts: number | null;
+  backoff_rate: number | null;
+}
+export interface PipelineNode {
+  id: string;
+  label: string;
+  group: "front" | "state";
+  type: string;
+  comment: string | null;
+  function?: string | null;
+  handler?: string | null;
+  timeout_s?: number | null;
+  memory_mb?: number | null;
+  wait_timeout_s?: number | null;
+  wait_for_callback?: boolean;
+  start: boolean;
+  end: boolean;
+  next: string | null;
+  default: string | null;
+  choices?: { condition: string; next: string }[];
+  retry?: PipelineRetry[];
+  catch?: { errors: string[]; next: string; result_path: string | null }[];
+  timing: PipelineTiming[];
+  within: { interval: string; text: string; stats: Stats } | null;
+  runs: number;
+  timed: boolean;
+}
+export interface PipelineEdge {
+  id: string;
+  src: string;
+  dst: string;
+  kind: "front" | "next" | "choice" | "default" | "catch";
+  label: string;
+}
+export interface IntervalDef {
+  name: string;
+  from: string;
+  to: string;
+  text: string;
+}
+export interface AutoRule {
+  id: string;
+  title: string;
+  description: string;
+  severity: string;
+  tactic: string;
+  technique: string;
+  also: string[];
+  techniques: Technique[];
+  action: string;
+  declared_mode: string;
+  effective_mode: string;
+  effective_reason: string;
+  has_lambda: boolean;
+  lambda: string | null;
+  delivery: string;
+  runs_in: string[];
+  predicate: string;
+  needs: string[];
+  window: unknown;
+  state: string;
+  pattern: EventPattern | null;
+  runs_seen: number;
+  file: string;
+}
+export interface AutoLambda {
+  action: string;
+  function: string;
+  state: string;
+  operation: string;
+  summary: string;
+  handler: string | null;
+  timeout_s: number | null;
+  memory_mb: number | null;
+  rules: string[];
+  runs: number;
+  runs_done: number;
+}
+export interface SafeguardItem {
+  id: string;
+  name: string;
+  value: string;
+  text: string;
+}
+export interface TimingGroup {
+  runs: number;
+  mttd: Stats | null;
+  mttr: Stats | null;
+}
+export interface AutoResponse {
+  available: boolean;
+  reason: string | null;
+  pipeline: {
+    start_at: string;
+    comment: string | null;
+    nodes: PipelineNode[];
+    edges: PipelineEdge[];
+    state_count: number;
+    front_count: number;
+    intervals: IntervalDef[];
+    untimed_note: string;
+  };
+  runs: RunFull[];
+  rules: AutoRule[];
+  lambdas: AutoLambda[];
+  safeguards: { items: SafeguardItem[]; settings: Record<string, unknown>; source: string };
+  timing: {
+    intervals: Record<string, Stats | null>;
+    intervals_by_delivery: Record<string, Record<string, Stats>>;
+    waterfall_median: { name: string; text: string; offset_s: number; seconds: number }[];
+    slowest_interval: { name: string; median_s: number } | null;
+    mttd: Stats | null;
+    mttr: Stats | null;
+    by_delivery: Record<string, TimingGroup>;
+    by_mode: Record<string, TimingGroup>;
+    over_time: {
+      run_id: string;
+      time: string | null;
+      mttd_s: number | null;
+      mttr_s: number | null;
+      status: string;
+      delivery: string;
+      mode: string;
+    }[];
+    aim_s: number;
+  };
+  queue: RunFull[];
+  undoable: RunFull[];
+  counts: { runs: number; rules: number; lambdas: number; manual_actions: number; rules_record_only: number };
+  executor_note: string;
+}
+export interface AttackSource {
+  name: string;
+  version: string;
+  spec_version: string;
+  modified: string;
+  url: string;
+  sha256: string;
+  generated_at: string;
+  copyright: string;
+}
+export interface MitreTactic {
+  id: string;
+  name: string;
+  shortname: string;
+  url: string;
+  techniques: number;
+  sub_techniques: number;
+  total: number;
+  iaas: number;
+  covered: number;
+  percent: number;
+  empty: boolean;
+}
+export type MitreSource = "rules" | "response" | "planted" | "checks" | "graph" | "runs" | "alerts";
+export interface MitreTechniqueRow {
+  id: string;
+  name: string;
+  tactics: string[];
+  parent: string | null;
+  platforms: string[];
+  in_iaas: boolean;
+  url: string;
+  description: string;
+  sources: MitreSource[];
+  covered: boolean;
+  assumption_only: boolean;
+  counts: Record<string, number>;
+  coverage: {
+    rules: string[];
+    response: string[];
+    planted: string[];
+    checks: string[];
+    graph: string[];
+    runs: string[];
+    alerts: { rule_id: string; time: string | null }[];
+    scan_paths: { scan: string; path_id: string }[];
+  };
+}
+export interface MitreAnswer {
+  scan: string | null;
+  source: AttackSource;
+  tactics: MitreTactic[];
+  empty_tactics: MitreTactic[];
+  matrix: { tactic: string; techniques: { id: string; children: string[] }[] }[];
+  techniques: MitreTechniqueRow[];
+  gaps: {
+    no_detection_rule: string[];
+    no_posture_check: string[];
+    not_referenced: string[];
+    checks_without_technique: string[];
+    planted_without_technique: string[];
+    no_source: string[];
+  };
+  totals: {
+    techniques: number;
+    iaas: number;
+    top_level: number;
+    sub_techniques: number;
+    covered: number;
+    assumption_only: number;
+    by_source: Record<string, number>;
+    detection_rules: number;
+    mapping_rows: number;
+    mapping_entries: number;
+    assumption_entries: number;
+  };
+  sources: MitreSource[];
+}
+export interface MitreEvidence {
+  source: string;
+  table: string;
+  id: string;
+  title: string;
+  technique: string;
+  evidence_kind: string;
+  basis: string;
+  assumption: boolean;
+  reason: string | null;
+  file: string;
+  script?: string | null;
+  severity?: string | null;
+  service?: string | null;
+  check_title?: string | null;
+}
+export interface MitreRuleItem {
+  id: string;
+  title: string;
+  severity: string;
+  tactic: string;
+  role: string;
+  action: string;
+  mode: string;
+  effective_mode: string;
+  delivery: string;
+  basis: string;
+  file: string;
+}
+export interface MitreDetail {
+  scan: string | null;
+  id: string;
+  name: string;
+  tactics: { shortname: string; name: string }[];
+  parent: string | null;
+  children: string[];
+  platforms: string[];
+  in_iaas: boolean;
+  url: string;
+  description: string;
+  sources: MitreSource[];
+  rules: MitreRuleItem[];
+  response_rules: string[];
+  planted: MitreEvidence[];
+  checks: MitreEvidence[];
+  graph: MitreEvidence[];
+  runs: { run_id: string; rule_id: string; status: string | null; action: string | null; time: string | null }[];
+  alerts: { rule_id: string; time: string | null }[];
+  scan_paths: {
+    scan: string;
+    path_id: string;
+    score: number | null;
+    band: string | null;
+    route: string | null;
+  }[];
+}
+export interface MitreMappingRow extends MitreEvidence {
+  technique_name: string;
+}
+export interface MitreSources {
+  source: AttackSource;
+  files: { dataset: string; tables: string[]; detections: string };
+  rows: MitreMappingRow[];
+  no_technique: { table: string; id: string; title: string; reason: string }[];
+  counts: { rows: number; assumptions: number; sourced: number };
+}

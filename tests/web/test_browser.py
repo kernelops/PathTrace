@@ -36,7 +36,7 @@ def run(tmp_path, *flags):
 def test_every_page_draws_and_measures_up_in_both_themes(tmp_path):
     status, report = run(tmp_path, "--no-hostile")
     assert status == 0, report.get("failures")
-    assert report["checks_run"] > 600  # the checks really ran: this is not an empty pass
+    assert report["checks_run"] > 1000  # the checks really ran: this is not an empty pass
     facts = report["facts"]
     assert facts["scan"] == "vuln" and facts["ui_built"] is True
     # the charts drew shapes: bars, lines and markers were counted in the DOM
@@ -63,6 +63,27 @@ def test_every_page_draws_and_measures_up_in_both_themes(tmp_path):
     summary = facts["Verification, top path summary"]
     assert summary["removed"] >= 1 and summary["solid_before"] - summary["solid_after"] == summary["removed"]
     assert summary["before_edges"] == summary["after_edges"]  # removed edges stay in the picture, dashed
+    # Response: a row for every run, and the form drove the unchanged gate with both demo executors
+    response = facts["Response page"]
+    assert (
+        response["rows"] == response["api_runs"] == 7 and response["queue"] == 1 and response["undoable"] == 1
+    )
+    names = [c for c in report["checks"] if c["name"].startswith("Response, demo")]
+    assert len(names) > 20 and all(c["ok"] for c in names)
+    assert any(c["name"].endswith("Undo works once: a second undo is refused") and c["ok"] for c in names)
+    # Auto-response: one node per state plus the four entry nodes, 20 rules and 10 Lambdas
+    pipeline = facts["Auto-response pipeline counts"]
+    assert pipeline["drawn_nodes"] == pipeline["api_nodes"] == 30 and pipeline["drawn_edges"] > 30
+    assert any(c["name"].startswith("Auto-response, Rules: 20 rows") and c["ok"] for c in report["checks"])
+    assert any(c["name"].startswith("Auto-response, Lambdas: 10 rows") and c["ok"] for c in report["checks"])
+    # MITRE: a cell for every technique, 20 covered techniques, the gap count of the payload
+    matrix = facts["MITRE matrix counts"]
+    assert matrix["cells"] == matrix["expected_cells"] >= 104 and matrix["columns"] == 12
+    assert matrix["covered"] == 20 and matrix["gaps"] == 84
+    matrix_colours = facts["theme colours, MITRE matrix"]
+    assert matrix_colours["light"]["covered cell fill"] != matrix_colours["dark"]["covered cell fill"]
+    pipeline_colours = facts["theme colours, Auto-response pipeline"]
+    assert pipeline_colours["light"]["node fill, type"] != pipeline_colours["dark"]["node fill, type"]
 
 
 def test_hostile_text_stays_text_in_the_browser(tmp_path):

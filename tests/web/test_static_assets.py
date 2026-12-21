@@ -91,11 +91,12 @@ def test_hashed_assets_are_cached_for_good_with_the_right_type(served):
 
 
 def test_an_app_route_gets_index_html_and_a_missing_file_does_not(served):
-    for url in ("/paths", "/paths/path-1", "/mitre/T1190", "/response"):
+    for url in ("/paths", "/paths/path-1", "/mitre/T1190", "/mitre/T1078.004", "/response"):
         response = served.get(url)
         assert response.status_code == 200 and "<title>PathTrace</title>" in response.text, url
     assert served.get("/assets/missing.js").status_code == 404
     assert served.get("/missing.png").status_code == 404
+    assert served.get("/mitre/notes.png").status_code == 404  # only a technique id passes as a page
 
 
 def test_an_api_path_is_never_answered_with_the_page(served):

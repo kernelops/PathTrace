@@ -1,15 +1,21 @@
 import { useCallback, useEffect, useState } from "react";
-import { getJson, scanUrl } from "./client";
+import { apiUrl, getJson, scanUrl } from "./client";
 import type {
   AccountGraph,
   Alerts,
+  AutoResponse,
   Findings,
   Hygiene,
   MergedGraph,
+  MitreAnswer,
+  MitreDetail,
+  MitreSources,
   Overview,
   PathDetail,
   PathsAnswer,
   Provenance,
+  ResponseAnswer,
+  RunFull,
   Session,
   Verification,
 } from "./types";
@@ -89,3 +95,11 @@ export const useProvenance = (scan: string | null, id: string | null) =>
   useApi<Provenance>(pathUrl(scan, id, "/provenance"));
 export const useVerification = (scan: string | null, id: string | null) =>
   useApi<Verification>(pathUrl(scan, id, "/verification"));
+export const useResponse = () => useApi<ResponseAnswer>("/api/response");
+export const useRunDetail = (runId: string | null) =>
+  useApi<RunFull>(runId ? `/api/response/runs/${encodeURIComponent(runId)}` : null);
+export const useAutoResponse = () => useApi<AutoResponse>("/api/auto-response");
+export const useMitre = (scan: string | null) => useApi<MitreAnswer>(apiUrl("/api/mitre", scan ? { scan } : {}));
+export const useMitreTechnique = (id: string | null, scan: string | null) =>
+  useApi<MitreDetail>(id ? apiUrl(`/api/mitre/techniques/${encodeURIComponent(id)}`, scan ? { scan } : {}) : null);
+export const useMitreSources = () => useApi<MitreSources>("/api/mitre/sources");

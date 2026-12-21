@@ -24,6 +24,8 @@ export interface LayoutNodeInput {
   metaWidth?: number;
   /** Whether there is a third line with the path and ATT&CK counts. */
   counts?: boolean;
+  /** The label already broken into lines (by words): its line count and the longest line, in characters. */
+  wrap?: { lines: number; chars: number };
 }
 export interface LayoutEdgeInput {
   id: string;
@@ -60,10 +62,10 @@ const META_PX = 18;
 const COUNTS_PX = 16;
 const NODE_PAD_Y = 14;
 
-export function nodeSize(label: string, metaWidth = 0, counts = false): Size {
+export function nodeSize(label: string, metaWidth = 0, counts = false, wrap?: { lines: number; chars: number }): Size {
   const chars = Math.max(1, label.length);
-  const lines = Math.ceil(chars / MAX_LABEL_CHARS);
-  const textWidth = Math.min(chars, MAX_LABEL_CHARS) * LABEL_CHAR_PX;
+  const lines = wrap ? Math.max(1, wrap.lines) : Math.ceil(chars / MAX_LABEL_CHARS);
+  const textWidth = (wrap ? Math.max(1, wrap.chars) : Math.min(chars, MAX_LABEL_CHARS)) * LABEL_CHAR_PX;
   const width = Math.min(340, Math.max(112, Math.ceil(Math.max(textWidth, metaWidth) + NODE_PAD_X)));
   return { width, height: NODE_PAD_Y + lines * LINE_PX + META_PX + (counts ? COUNTS_PX : 0) };
 }
@@ -103,7 +105,7 @@ export function layoutGraph(
     acyclicer: "greedy",
   });
   graph.setDefaultEdgeLabel(() => ({}));
-  for (const node of connected) graph.setNode(node.id, nodeSize(node.label, node.metaWidth, node.counts));
+  for (const node of connected) graph.setNode(node.id, nodeSize(node.label, node.metaWidth, node.counts, node.wrap));
   for (const edge of used) {
     graph.setEdge(
       edge.src,
@@ -148,7 +150,7 @@ export function layoutGraph(
     let rowHeight = 0;
     const sorted = [...isolated].sort((a, b) => a.label.localeCompare(b.label) || a.id.localeCompare(b.id));
     for (const node of sorted) {
-      const size = nodeSize(node.label, node.metaWidth, node.counts);
+      const size = nodeSize(node.label, node.metaWidth, node.counts, node.wrap);
       if (x > GRID_MARGIN && x + size.width > target) {
         x = GRID_MARGIN;
         y += rowHeight + GRID_GAP;
