@@ -5,6 +5,10 @@
 > `pathtrace dashboard --legacy`, plus the code the web API reuses: `views.py`, `workspace.py`,
 > `approvals.py` (the Approve and Undo gate, unchanged) and `precompute.py`. The rest of this page describes
 > the Streamlit version.
+>
+> To build the React app: `make ui-install` (npm packages, Node 22), `make ui-build` (writes
+> `src/pathtrace/web/static/`, which is committed) and `make ui-check` (lint, type check, tests, build). `make ui-dev`
+> runs the hot-reload dev server. Running the app needs no Node, only `pip install -e ".[dashboard]"`.
 
 A Streamlit dashboard with six pages, and an HTML and PDF report generator. Both work offline from a
 folder of saved scans (a *workspace*). Neither calls AWS. The one action that can change an account is

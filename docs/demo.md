@@ -111,8 +111,8 @@ Undo form there reverses a run; it asks for your MFA code.
 
 ## 8. Auto-response page (2 minutes): the second mechanism
 Open **Auto-response** and say: "This is what just happened, drawn as the pipeline: EventBridge, the Step Functions
-workflow, the remediation Lambda." Pick the N6 run you just made: each step of the diagram shows the seconds it took
-(t0 the change, t1 the plane received it, t2 the alert was recorded, t3 the action returned, t4 the check passed). Then show the tabs:
+workflow, the remediation Lambda." The diagram shows the median and p95 seconds of each timed step over all saved runs. Then open the **Runs** tab and click the N6 run you just made: its drawer
+shows that run's own four intervals as a waterfall (t0 the change, t1 the plane received it, t2 the alert was recorded, t3 the action returned, t4 the check passed). Then show the other tabs:
 the 20 detection rules, the 10 remediation Lambdas, and the safeguards (kill switch, 10-minute cooldown, 10 fixes an
 hour, minimum severity, 15-minute approval timeout). Say: "Nine actions are only recorded, never done on their own."
 The page reads saved runs and cannot change AWS; the only buttons that do are Approve and Undo on **Response**.

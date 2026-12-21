@@ -177,8 +177,8 @@ The verifier's checks:
 
 Nine pages, in a React app with a light and a dark theme. Open it with `make live-dashboard` (your results) or
 `make dashboard` (demo data), then **http://127.0.0.1:8501**. It listens on 127.0.0.1 only and loads nothing from
-the internet. The sidebar has the page list; the top bar has the **Scan** selector and the theme switch (light,
-dark, or follow the system). The Attack paths, Provenance and Verification pages also have an **Attack path**
+the internet. The sidebar has the page list; the top bar has the **Scan** selector and the theme switch (one button that
+flips between light and dark; the first visit follows the system). The Attack paths, Provenance and Verification pages also have an **Attack path**
 picker, named by route ("62 internet → s3:pt-customer-data (4 hops)": risk score, start, target, length). Clicking a
 row in any path table or a node in the big graph opens it too. The old Streamlit dashboard is still available as
 `pathtrace dashboard --legacy`.

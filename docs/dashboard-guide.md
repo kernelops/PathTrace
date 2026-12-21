@@ -10,7 +10,8 @@ attacker actually get from the outside to my data, and what is the one change th
 
 `make dashboard` opens the demo data and `make live-dashboard` your own results. Both serve
 **http://127.0.0.1:8501**, on this computer only. The page list is in the sidebar. The top bar has the scan
-selector and the **theme switch**: light, dark, or follow the computer's setting (your choice is remembered).
+selector and the **theme switch**, one button that flips between light and dark. The first visit follows the
+computer's setting; after you click it, your choice is remembered.
 Everything can be clicked: table headers sort, charts show the exact numbers when you hover, and rows, boxes and
 bars open a detail panel. `Esc` closes a panel. If the page says the UI is not built, run `make ui-build`.
 The old Streamlit version is `pathtrace dashboard --legacy`.
@@ -96,8 +97,8 @@ lane per rule. Each alert is joined to the attack paths it touches, with the pat
 ## 7. Auto-response: "how does the system fix things by itself?"
 
 The second mechanism. Inside AWS, EventBridge sees a dangerous change, a Step Functions workflow checks the
-safeguards, and a Lambda function undoes the change. The page draws that pipeline and shows how many seconds each
-step took in each run. Other tabs list the runs, the 20 detection rules, the 10 remediation Lambdas, the
+safeguards, and a Lambda function undoes the change. The page draws that pipeline and prints, on each timed step, the median and p95 seconds over all saved runs.
+The **Runs** tab opens one run and draws its own four intervals. Other tabs list the runs, the 20 detection rules, the 10 remediation Lambdas, the
 safeguards (kill switch, a cooldown per resource, an hourly cap, a minimum severity, an approval timeout) and the
 actions that are only recorded, never done automatically. This page only reads saved runs and settings. It cannot
 change AWS.
