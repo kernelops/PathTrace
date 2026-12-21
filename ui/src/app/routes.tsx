@@ -1,9 +1,12 @@
 import type { ReactNode } from "react";
 import type { IconName } from "../components/Icon";
 import { Alerts } from "../pages/Alerts";
+import { PathsRoute } from "../pages/AttackPaths";
 import { Findings } from "../pages/Findings";
 import { Overview } from "../pages/Overview";
 import { Placeholder } from "../pages/Placeholder";
+import { Provenance } from "../pages/Provenance";
+import { Verification } from "../pages/Verification";
 
 export interface RouteSpec {
   /** The sidebar label. */
@@ -24,10 +27,10 @@ export const ROUTES: RouteSpec[] = [
     path: "/paths",
     icon: "paths",
     extra: ["/paths/:pathId"],
-    element: <Placeholder title="Attack paths" />,
+    element: <PathsRoute />,
   },
-  { label: "Provenance", path: "/provenance", icon: "provenance", element: <Placeholder title="Provenance" /> },
-  { label: "Verification", path: "/verification", icon: "verification", element: <Placeholder title="Verification" /> },
+  { label: "Provenance", path: "/provenance", icon: "provenance", element: <Provenance /> },
+  { label: "Verification", path: "/verification", icon: "verification", element: <Verification /> },
   { label: "Alerts", path: "/alerts", icon: "alerts", element: <Alerts /> },
   { label: "Response", path: "/response", icon: "response", element: <Placeholder title="Response" /> },
   {

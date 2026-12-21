@@ -3,13 +3,20 @@ import { MemoryRouter } from "react-router";
 import { vi } from "vitest";
 import { Shell } from "../app/Shell";
 import { ThemeProvider } from "../theme/ThemeProvider";
+import accountGraph from "../api/fixtures/account-graph.json";
 import alerts from "../api/fixtures/alerts.json";
 import findings from "../api/fixtures/findings.json";
+import graph from "../api/fixtures/graph.json";
 import overview from "../api/fixtures/overview.json";
+import pathDetail from "../api/fixtures/path-detail.json";
 import paths from "../api/fixtures/paths.json";
+import provenance from "../api/fixtures/provenance.json";
 import session from "../api/fixtures/session.json";
+import verification from "../api/fixtures/verification.json";
 
-export const fixtures = { alerts, findings, overview, paths, session };
+export const fixtures = { accountGraph, alerts, findings, graph, overview, pathDetail, paths, provenance, session, verification };
+/** The path the detail, provenance and verification fixtures are for. */
+export const FIXTURE_PATH = pathDetail.path_id;
 
 type Answers = Record<string, unknown>;
 
@@ -21,6 +28,11 @@ export function stubApi(overrides: Answers = {}): void {
     "/api/scans/vuln/findings": findings,
     "/api/scans/vuln/alerts": alerts,
     "/api/scans/vuln/paths": paths,
+    "/api/scans/vuln/graph": graph,
+    "/api/scans/vuln/account-graph": accountGraph,
+    [`/api/scans/vuln/paths/${pathDetail.path_id}`]: pathDetail,
+    [`/api/scans/vuln/paths/${pathDetail.path_id}/provenance`]: provenance,
+    [`/api/scans/vuln/paths/${pathDetail.path_id}/verification`]: verification,
     ...overrides,
   };
   vi.stubGlobal(

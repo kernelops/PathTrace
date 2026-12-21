@@ -25,6 +25,8 @@ interface BarsChartProps {
   onSelect?: (key: string) => void;
   /** Rotate the category labels (columns only), for many bars. */
   slantLabels?: boolean;
+  /** A fixed range for the value axis, for example [0, 1] for a factor between 0 and 1. */
+  domain?: [number, number];
 }
 
 function labelWidth(data: BarDatum[]): number {
@@ -42,7 +44,9 @@ export function BarsChart({
   selected,
   onSelect,
   slantLabels = false,
+  domain,
 }: BarsChartProps) {
+  const decimals = domain !== undefined && domain[1] - domain[0] <= 2;
   const rows = orientation === "rows";
   const chartHeight = height ?? (rows ? Math.max(180, data.length * 30 + 50) : 260);
   const anySelected = (selected?.size ?? 0) > 0;
@@ -58,7 +62,7 @@ export function BarsChart({
           <CartesianGrid stroke={GRID} strokeDasharray="3 3" vertical={rows} horizontal={!rows} />
           {rows ? (
             <>
-              <XAxis type="number" allowDecimals={false} tick={AXIS} stroke={GRID} />
+              <XAxis type="number" allowDecimals={decimals} domain={domain} tick={AXIS} stroke={GRID} />
               <YAxis type="category" dataKey="label" width={labelWidth(data)} tick={AXIS} stroke={GRID} interval={0} />
             </>
           ) : (
@@ -72,7 +76,7 @@ export function BarsChart({
                 textAnchor={slantLabels ? "end" : "middle"}
                 height={slantLabels ? 56 : 30}
               />
-              <YAxis allowDecimals={false} tick={AXIS} stroke={GRID} width={40} />
+              <YAxis allowDecimals={decimals} domain={domain} tick={AXIS} stroke={GRID} width={decimals ? 48 : 40} />
             </>
           )}
           <Tooltip

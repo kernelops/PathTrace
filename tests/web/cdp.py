@@ -218,6 +218,50 @@ class Page:
         await self._mouse("mouseReleased", x, y, button="left", clickCount=1)
         await asyncio.sleep(0.15)
 
+    async def hover_at(self, x: float, y: float) -> None:
+        await self._mouse("mouseMoved", x, y)
+        await asyncio.sleep(0.15)
+
+    async def click_at(self, x: float, y: float) -> None:
+        await self._mouse("mouseMoved", x, y)
+        await self._mouse("mousePressed", x, y, button="left", buttons=1, clickCount=1)
+        await self._mouse("mouseReleased", x, y, button="left", buttons=0, clickCount=1)
+        await asyncio.sleep(0.2)
+
+    async def drag(self, x: float, y: float, dx: float, dy: float, steps: int = 6) -> None:
+        """Press at (x, y), move by (dx, dy) in small steps and release: how a person pans a graph."""
+        await self._mouse("mouseMoved", x, y)
+        await self._mouse("mousePressed", x, y, button="left", buttons=1, clickCount=1)
+        for i in range(1, steps + 1):
+            await self._mouse("mouseMoved", x + dx * i / steps, y + dy * i / steps, button="left", buttons=1)
+        await self._mouse("mouseReleased", x + dx, y + dy, button="left", buttons=0, clickCount=1)
+        await asyncio.sleep(0.25)
+
+    async def wheel(self, x: float, y: float, delta_y: float, ctrl: bool = False) -> None:
+        """Scroll the wheel at (x, y); with `ctrl` the Control key is held down around it."""
+        await self._mouse("mouseMoved", x, y)
+        if ctrl:
+            await self.call(
+                "Input.dispatchKeyEvent",
+                {"type": "rawKeyDown", "key": "Control", "code": "ControlLeft", "modifiers": 2},
+            )
+        await self.call(
+            "Input.dispatchMouseEvent",
+            {
+                "type": "mouseWheel",
+                "x": x,
+                "y": y,
+                "deltaX": 0,
+                "deltaY": delta_y,
+                "modifiers": 2 if ctrl else 0,
+            },
+        )
+        await asyncio.sleep(0.3)
+        if ctrl:
+            await self.call(
+                "Input.dispatchKeyEvent", {"type": "keyUp", "key": "Control", "code": "ControlLeft"}
+            )
+
     async def type(self, selector: str, text: str, index: int = 0, clear: bool = True) -> None:
         """Focus an input and type as the user would (key events, so React's onChange runs)."""
         await self.eval(

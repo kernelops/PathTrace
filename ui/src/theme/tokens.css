@@ -63,6 +63,11 @@
   --kind-other: #667085;
   --edge: #5b6678;
   --edge-cut: #d02020;
+  --edge-conditional: #b87d00;
+  --edge-removed: #667085;
+  /* text on a node's kind colour, and the pill behind a badge on it (both clear 4.5:1) */
+  --node-text: #ffffff;
+  --node-badge-bg: rgba(0, 0, 0, 0.24);
 
   /* chart series 1 to 8 */
   --chart-1: #2563eb;
@@ -154,6 +159,10 @@
   --kind-other: #8d99ae;
   --edge: #8d99ae;
   --edge-cut: #ff6b6b;
+  --edge-conditional: #f2c230;
+  --edge-removed: #8d99ae;
+  --node-text: #0d121e;
+  --node-badge-bg: rgba(255, 255, 255, 0.3);
 
   --chart-1: #6ea0ff;
   --chart-2: #ffb347;

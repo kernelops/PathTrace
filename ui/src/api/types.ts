@@ -260,7 +260,21 @@ export interface Alerts {
   otx_mode?: string;
 }
 
-export interface PathRow {
+export interface PathFactors {
+  E: number;
+  I: number;
+  A: number;
+  T: number;
+  O: number;
+}
+export interface CutEdge {
+  src: string;
+  dst: string;
+  type: string;
+  key: string;
+}
+/** One row of the ranked path list (/api/scans/{scan}/paths). */
+export interface PathRow extends PathFactors {
   path_id: string;
   rank: number;
   score: number;
@@ -270,4 +284,267 @@ export interface PathRow {
   conditional: boolean;
   entry: string;
   target: string;
+  cheapest_fix?: string;
+  entry_type?: string;
+  target_type?: string;
+  entry_kind?: string;
+  target_kind?: string;
+  planted?: string[];
+  techniques?: Technique[];
+  cheapest_fix_edges?: CutEdge[];
+  birth_time?: string | null;
+}
+export interface PathsAnswer {
+  scan: string;
+  rows: PathRow[];
+  warnings: string[];
+  by_band: Counts;
+  histogram: { from: number; to: number; count: number }[];
+}
+export type EdgeStatus = "normal" | "cut" | "conditional" | "removed";
+/** A node of any graph answer (merged, account, one path, before and after a fix). */
+export interface GraphNodeItem {
+  id: string;
+  label: string;
+  type: string;
+  kind: string;
+  /** entry, target or empty: the part this node plays in the paths drawn. */
+  role?: string;
+  arn: string | null;
+  sensitivity: string | null;
+  attrs: Record<string, unknown>;
+  evidence: unknown;
+  evidence_bytes: number;
+  evidence_truncated: boolean;
+  evidence_preview?: string;
+  planted: string | null;
+  planted_tags: string[];
+  path_ids: string[];
+  paths?: number;
+  level?: number;
+  in_degree?: number;
+  out_degree?: number;
+}
+export interface GraphEdgeItem {
+  id: number | string;
+  src: string;
+  dst: string;
+  type: string;
+  key: string;
+  label: string;
+  status: EdgeStatus;
+  paths?: number;
+  fix: string;
+  fix_cost: number | null;
+  conditional: boolean;
+  attrs: Record<string, unknown>;
+  evidence: unknown;
+  evidence_bytes: number;
+  evidence_truncated: boolean;
+  evidence_preview?: string;
+  planted: string | null;
+  planted_tags: string[];
+  techniques: Technique[];
+  provenance: Record<string, unknown> | null;
+  path_ids: string[];
+}
+export interface PathSummary {
+  id: string;
+  label: string;
+  score: number;
+  band: string;
+  nodes: string[];
+  edges: (number | string)[];
+  cut: string[];
+}
+export interface MergedGraph {
+  merged: boolean;
+  scan?: string;
+  nodes: GraphNodeItem[];
+  edges: GraphEdgeItem[];
+  paths: PathSummary[];
+  counts?: {
+    nodes: number;
+    edges: number;
+    paths: number;
+    cut_edges: number;
+    edge_types: Counts;
+    node_kinds: Counts;
+  };
+}
+export interface AccountGraph {
+  scan: string;
+  nodes: GraphNodeItem[];
+  edges: GraphEdgeItem[];
+  counts: {
+    nodes: number;
+    edges: number;
+    edges_in_paths: number;
+    nodes_in_paths: number;
+    edge_types: Counts;
+    node_types: Counts;
+    node_kinds: Counts;
+  };
+}
+export interface PathEdgeRow {
+  index: number;
+  src: string;
+  dst: string;
+  type: string;
+  key: string;
+  label: string;
+  conditional: boolean;
+  attrs: Record<string, unknown>;
+  fix: string;
+  fix_cost: number | null;
+  evidence: unknown;
+  evidence_bytes: number;
+  evidence_truncated: boolean;
+  evidence_preview?: string;
+  planted: string | null;
+  planted_tags: string[];
+  techniques: Technique[];
+  provenance: Record<string, unknown> | null;
+  in_cheapest_cut: boolean;
+}
+export interface PathDetail {
+  scan: string;
+  path_id: string;
+  score: number;
+  band: string;
+  route: string;
+  entry: string;
+  target: string;
+  entry_label: string;
+  target_label: string;
+  entry_type: string;
+  target_type: string;
+  conditional: boolean;
+  hops: number;
+  factors: PathFactors;
+  breakdown: { factor: string; value: number; meaning: string }[];
+  formula: string;
+  cheapest_cut: string[];
+  nodes: GraphNodeItem[];
+  edges: PathEdgeRow[];
+  best_cut: { src: string; dst: string; type: string; key: string; label: string }[];
+  birth_time: string | null;
+  completing_event: Record<string, unknown> | null;
+  planted: string[];
+  techniques: Technique[];
+  score_steps: { label: string; value: number; running: number }[];
+  chain: MergedGraph | null;
+}
+export interface ProvenanceRow {
+  index: number;
+  edge: string;
+  src: string;
+  dst: string;
+  type: string;
+  key: string;
+  known: boolean;
+  confidence: string;
+  evidence_source: string | null;
+  validated: boolean;
+  event_id: string | null;
+  event_name: string | null;
+  time: string | null;
+  actor: string | null;
+  source_ip: string | null;
+  user_agent: string | null;
+  origin: string | null;
+  drift: boolean;
+  reason: string;
+}
+export interface ProvenanceTimelineItem {
+  index: number;
+  edge: string;
+  time: string;
+  confidence: string;
+  event_name: string | null;
+  actor: string | null;
+  origin: string | null;
+  drift: boolean;
+}
+export interface Provenance {
+  scan: string;
+  path_id: string;
+  available: boolean;
+  reason: string | null;
+  rows: ProvenanceRow[];
+  timeline: ProvenanceTimelineItem[];
+  birth_time: string | null;
+  completing_edge: string | null;
+  drift: boolean;
+  confidence: Counts;
+  origins: Counts;
+  evidence_sources: Counts;
+  validated: number;
+  path_birth_time: string | null;
+  path_completing_event: Record<string, unknown> | null;
+}
+export interface VerificationCheck {
+  id: string;
+  name: string;
+  status: string;
+  reason: string;
+  required: boolean;
+}
+export interface PatchOp {
+  op: string;
+  [key: string]: unknown;
+}
+export interface Patch {
+  patch_id: string;
+  target_path: string;
+  ops: PatchOp[];
+  rationale: string;
+  generator: string;
+}
+export interface BundleSummary {
+  folder: string;
+  manifest: Record<string, unknown> | null;
+  patch: Record<string, unknown> | null;
+  verdict: Record<string, unknown> | null;
+  diff: Record<string, unknown> | null;
+  transcript: unknown;
+}
+export interface Verification {
+  scan: string;
+  path_id: string;
+  route: string;
+  path_score: number;
+  verified: boolean;
+  patch: Patch | null;
+  checks: VerificationCheck[];
+  warnings: string[];
+  replay_size: number;
+  replay_applicable: number;
+  complete: boolean;
+  tried: { patch_id: string; passed: boolean; feedback: string }[];
+  diff: {
+    paths_removed: string[];
+    paths_added: string[];
+    paths_changed: string[];
+    edges_removed: string[];
+    edges_added: string[];
+  } | null;
+  removed_edges: string[];
+  removed: string[][];
+  bundles: BundleSummary[];
+  summary: {
+    checks_passed: number;
+    checks_failed: number;
+    checks_total: number;
+    replay_allowed: string;
+    candidates_tried: number;
+    complete: boolean;
+    verified: boolean;
+    edges_removed: number;
+  };
+  patch_ops: PatchOp[];
+  not_run_offline: string[];
+  offline_note: string | null;
+  before: MergedGraph | null;
+  after: MergedGraph | null;
 }

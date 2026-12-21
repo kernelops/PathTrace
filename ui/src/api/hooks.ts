@@ -1,6 +1,18 @@
 import { useCallback, useEffect, useState } from "react";
 import { getJson, scanUrl } from "./client";
-import type { Alerts, Findings, Hygiene, Overview, PathRow, Session } from "./types";
+import type {
+  AccountGraph,
+  Alerts,
+  Findings,
+  Hygiene,
+  MergedGraph,
+  Overview,
+  PathDetail,
+  PathsAnswer,
+  Provenance,
+  Session,
+  Verification,
+} from "./types";
 
 export interface Loaded<T> {
   data: T | null;
@@ -65,5 +77,15 @@ export const useOverview = (scan: string | null) => useApi<Overview>(scan ? scan
 export const useFindings = (scan: string | null) => useApi<Findings>(scan ? scanUrl(scan, "findings") : null);
 export const useAlerts = (scan: string | null) => useApi<Alerts>(scan ? scanUrl(scan, "alerts") : null);
 export const useHygiene = () => useApi<Hygiene>("/api/hygiene");
-export const usePaths = (scan: string | null) =>
-  useApi<{ scan: string; rows: PathRow[] }>(scan ? scanUrl(scan, "paths") : null);
+export const usePaths = (scan: string | null) => useApi<PathsAnswer>(scan ? scanUrl(scan, "paths") : null);
+export const useMergedGraph = (scan: string | null) => useApi<MergedGraph>(scan ? scanUrl(scan, "graph") : null);
+export const useAccountGraph = (scan: string | null) =>
+  useApi<AccountGraph>(scan ? scanUrl(scan, "account-graph") : null);
+const pathUrl = (scan: string | null, id: string | null, page = ""): string | null =>
+  scan && id ? scanUrl(scan, `paths/${encodeURIComponent(id)}${page}`) : null;
+export const usePathDetail = (scan: string | null, id: string | null) =>
+  useApi<PathDetail>(pathUrl(scan, id));
+export const useProvenance = (scan: string | null, id: string | null) =>
+  useApi<Provenance>(pathUrl(scan, id, "/provenance"));
+export const useVerification = (scan: string | null, id: string | null) =>
+  useApi<Verification>(pathUrl(scan, id, "/verification"));

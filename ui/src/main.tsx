@@ -6,6 +6,7 @@ import { ThemeProvider } from "./theme/ThemeProvider";
 import "./theme/tokens.css";
 import "./styles/base.css";
 import "./styles/components.css";
+import "./styles/graph.css";
 import "./styles/pages.css";
 
 const root = document.getElementById("root");

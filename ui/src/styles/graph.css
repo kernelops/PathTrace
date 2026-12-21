@@ -1,0 +1,608 @@
+/* The graph views: toolbar, canvas, nodes, edges, legend, detail panel. Every colour is a variable from
+   tokens.css, so the light and dark themes recolour the nodes, edges and labels with no re-render. */
+
+.graph-view {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  min-width: 0;
+}
+
+.graph-view-full {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  background: var(--bg);
+  padding: 1rem;
+  overflow: auto;
+}
+
+.graph-toolbar {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.graph-toolbar-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+}
+
+.graph-focus {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.graph-readout {
+  font-size: 0.8125rem;
+  color: var(--text-muted);
+}
+
+.graph-readout strong {
+  color: var(--text);
+}
+
+.graph-help {
+  margin: 0;
+  font-size: 0.8125rem;
+  color: var(--text-muted);
+}
+
+.graph-main {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.75rem;
+  align-items: start;
+}
+
+/* the detail panel opens beside the graph only while something is selected */
+.graph-main-split {
+  grid-template-columns: minmax(0, 1fr) 22rem;
+}
+
+.graph-stage {
+  position: relative;
+  min-width: 0;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  overflow: hidden;
+}
+
+.pt-flow {
+  width: 100%;
+}
+
+.pt-flow .react-flow {
+  --xy-background-color: var(--surface);
+  --xy-background-pattern-color: var(--chart-grid);
+  --xy-controls-button-background-color: var(--surface-2);
+  --xy-controls-button-background-color-hover: var(--surface-3);
+  --xy-controls-button-color: var(--text);
+  --xy-controls-button-color-hover: var(--text);
+  --xy-controls-button-border-color: var(--border-strong);
+  --xy-controls-box-shadow: var(--shadow);
+  --xy-minimap-background-color: var(--surface-2);
+  --xy-minimap-mask-background-color: color-mix(in srgb, var(--bg) 72%, transparent);
+  --xy-minimap-mask-stroke-color: var(--accent);
+  --xy-minimap-mask-stroke-width: 2;
+  --xy-attribution-background-color: var(--surface);
+  --xy-edge-stroke: var(--edge);
+  font-family: inherit;
+}
+
+.pt-flow .react-flow__attribution {
+  font-size: 11px;
+  padding: 2px 6px;
+  border-radius: 4px 0 0 0;
+}
+
+.pt-flow .react-flow__attribution a {
+  color: var(--text-muted);
+}
+
+.pt-flow .react-flow__controls-button {
+  width: 28px;
+  height: 28px;
+}
+
+.pt-flow .react-flow__minimap {
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
+}
+
+.pt-flow .react-flow__node:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 3px;
+  border-radius: 12px;
+}
+
+.pt-flow .react-flow__edge:focus-visible {
+  outline: none;
+}
+
+.pt-flow .react-flow__edge:focus-visible .pt-edge-line {
+  stroke-width: 4.5;
+}
+
+.pt-markers {
+  position: absolute;
+  width: 0;
+  height: 0;
+}
+
+/* ---------- nodes ---------- */
+
+.pt-node {
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+  padding: 6px 12px;
+  border-radius: 10px;
+  border: 2px solid transparent;
+  background: var(--kind-other);
+  color: var(--node-text);
+  box-shadow: var(--shadow);
+  overflow: hidden;
+  cursor: pointer;
+}
+
+.pt-node[data-kind="entry"] {
+  background: var(--kind-entry);
+}
+.pt-node[data-kind="identity"] {
+  background: var(--kind-identity);
+}
+.pt-node[data-kind="role"] {
+  background: var(--kind-role);
+}
+.pt-node[data-kind="network"] {
+  background: var(--kind-network);
+}
+.pt-node[data-kind="compute"] {
+  background: var(--kind-compute);
+}
+.pt-node[data-kind="data"] {
+  background: var(--kind-data);
+}
+
+.pt-node[data-role="target"] {
+  border-color: var(--node-text);
+}
+
+.pt-node[data-role="entry"] {
+  border-style: dashed;
+  border-color: var(--node-text);
+}
+
+.pt-node-label {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 18px;
+  word-break: break-all;
+  overflow-wrap: anywhere;
+}
+
+.pt-node-meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  line-height: 18px;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.pt-node-counts {
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 16px;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.pt-node-type {
+  font-weight: 500;
+}
+
+.pt-badge {
+  padding: 0 8px;
+  border-radius: 999px;
+  background: var(--node-badge-bg);
+  font-weight: 700;
+  line-height: 15px;
+}
+
+.pt-node[data-state="dim"] {
+  opacity: 0.22;
+}
+
+.pt-node[data-state="highlight"] {
+  outline: 3px solid var(--text);
+  outline-offset: 2px;
+}
+
+.pt-node[data-selected="true"] {
+  outline: 4px solid var(--focus);
+  outline-offset: 3px;
+}
+
+.pt-handle {
+  width: 1px;
+  height: 1px;
+  min-width: 0;
+  min-height: 0;
+  opacity: 0;
+  border: 0;
+  pointer-events: none;
+}
+
+/* ---------- edges ---------- */
+
+.pt-edge-line {
+  fill: none;
+  stroke: var(--edge);
+  stroke-width: 1.8;
+}
+
+.pt-edge-hit {
+  fill: none;
+  stroke: transparent;
+  stroke-width: 16;
+  pointer-events: stroke;
+  cursor: pointer;
+}
+
+.pt-edge[data-status="cut"] .pt-edge-line {
+  stroke: var(--edge-cut);
+  stroke-width: 2.8;
+}
+
+.pt-edge[data-status="conditional"] .pt-edge-line {
+  stroke: var(--edge-conditional);
+  stroke-dasharray: 8 5;
+}
+
+.pt-edge[data-status="removed"] .pt-edge-line {
+  stroke: var(--edge-removed);
+  stroke-dasharray: 2 6;
+  stroke-width: 2.2;
+}
+
+.pt-edge[data-state="highlight"] .pt-edge-line {
+  stroke-width: 3.6;
+}
+
+.pt-edge[data-state="dim"] {
+  opacity: 0.12;
+}
+
+.pt-edge[data-selected="true"] .pt-edge-line {
+  stroke-width: 4.5;
+}
+
+.pt-edge:hover .pt-edge-line {
+  stroke-width: 3.8;
+}
+
+.pt-marker {
+  stroke: none;
+}
+.pt-marker-normal {
+  fill: var(--edge);
+}
+.pt-marker-cut {
+  fill: var(--edge-cut);
+}
+.pt-marker-conditional {
+  fill: var(--edge-conditional);
+}
+.pt-marker-removed {
+  fill: var(--edge-removed);
+}
+
+.pt-edge-label {
+  position: absolute;
+  top: 0;
+  left: 0;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 6px;
+  border: 1px solid var(--border-strong);
+  border-radius: 5px;
+  background: var(--surface);
+  color: var(--text);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+  font-size: 11px;
+  line-height: 1;
+  white-space: nowrap;
+  pointer-events: all;
+  cursor: pointer;
+}
+
+.pt-edge-label[data-status="cut"] {
+  border-color: var(--edge-cut);
+  border-width: 2px;
+}
+
+.pt-edge-label[data-status="conditional"] {
+  border-style: dashed;
+  border-color: var(--edge-conditional);
+}
+
+.pt-edge-label[data-status="removed"] {
+  border-style: dotted;
+  color: var(--text-muted);
+  text-decoration: line-through;
+}
+
+.pt-edge-label[data-state="dim"] {
+  opacity: 0.18;
+}
+
+.pt-edge-label[data-selected="true"],
+.pt-edge-label:hover {
+  border-color: var(--focus);
+  border-width: 2px;
+}
+
+/* ---------- overlays ---------- */
+
+.graph-tip {
+  position: absolute;
+  z-index: 20;
+  max-width: 270px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 0.5rem 0.65rem;
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--shadow);
+  font-size: 0.75rem;
+  pointer-events: none;
+}
+
+.graph-tip-title {
+  font-size: 0.8125rem;
+  overflow-wrap: anywhere;
+}
+
+.graph-tip-line {
+  overflow-wrap: anywhere;
+}
+
+.graph-tip-hint {
+  color: var(--text-muted);
+}
+
+.graph-highlight-note {
+  position: absolute;
+  top: 10px;
+  left: 50%;
+  z-index: 10;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  max-width: 80%;
+  padding: 0.3rem 0.6rem;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--shadow);
+  font-size: 0.8125rem;
+  overflow-wrap: anywhere;
+}
+
+.graph-empty {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 2rem;
+  color: var(--text);
+  background: color-mix(in srgb, var(--surface) 80%, transparent);
+  pointer-events: none;
+}
+
+/* ---------- legend ---------- */
+
+.graph-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 1.5rem;
+  font-size: 0.8125rem;
+}
+
+.graph-legend-note {
+  margin: 0;
+  color: var(--text-muted);
+}
+
+.pt-legend-line {
+  stroke: var(--edge);
+  stroke-width: 2.4;
+}
+.pt-legend-cut {
+  stroke: var(--edge-cut);
+  stroke-width: 3;
+}
+.pt-legend-conditional {
+  stroke: var(--edge-conditional);
+  stroke-dasharray: 6 4;
+}
+.pt-legend-removed {
+  stroke: var(--edge-removed);
+  stroke-dasharray: 2 5;
+}
+
+/* ---------- detail panel ---------- */
+
+.graph-detail {
+  min-width: 0;
+  max-height: var(--graph-height, 640px);
+  overflow: auto;
+  padding: 0.85rem;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+}
+
+.graph-detail .fields {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.4rem;
+}
+
+.graph-detail-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 0.5rem;
+}
+
+.graph-detail-head h3,
+.graph-detail section > h3 {
+  margin: 0;
+  font-size: 0.9375rem;
+}
+
+.graph-detail section > h3 {
+  margin-bottom: 0.35rem;
+  padding-bottom: 0.2rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.attr-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.8125rem;
+}
+
+.attr-table th,
+.attr-table td {
+  padding: 0.25rem 0.4rem;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+
+.attr-table th {
+  width: 36%;
+  color: var(--text-muted);
+  font-weight: 600;
+}
+
+.link-button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  text-align: left;
+  text-decoration: underline;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+
+.evidence-preview {
+  margin: 0;
+  max-height: 14rem;
+  overflow: auto;
+  white-space: pre-wrap;
+  font-size: 0.75rem;
+}
+
+@media (max-width: 1100px) {
+  .graph-main-split {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .graph-detail {
+    max-height: none;
+  }
+}
+
+/* ---------- timeline (Provenance) ---------- */
+
+.timeline {
+  position: relative;
+}
+
+.timeline-scroll {
+  overflow-x: auto;
+}
+
+.timeline-lane {
+  fill: var(--surface);
+  stroke: var(--border);
+}
+
+.timeline-lane-alt {
+  fill: var(--surface-2);
+}
+
+.timeline-label {
+  fill: var(--text);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.timeline-none {
+  fill: var(--text-muted);
+  font-size: 12px;
+}
+
+.timeline-tick {
+  fill: var(--chart-axis);
+  font-size: 12px;
+}
+
+.timeline-grid {
+  stroke: var(--chart-grid);
+  stroke-dasharray: 3 3;
+}
+
+.timeline-axis {
+  stroke: var(--border-strong);
+}
+
+.timeline-marker {
+  cursor: pointer;
+}
+
+.timeline-marker[data-selected="true"] circle,
+.timeline-marker[data-selected="true"] path {
+  stroke: var(--text);
+  stroke-width: 3;
+}
+
+.timeline-marker:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.timeline-tip {
+  position: fixed;
+  z-index: 40;
+  pointer-events: none;
+}

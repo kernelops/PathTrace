@@ -10,6 +10,11 @@ class FakeResizeObserver {
   disconnect(): void {}
 }
 globalThis.ResizeObserver = FakeResizeObserver as unknown as typeof ResizeObserver;
+// React Flow reads the viewport's transform with DOMMatrixReadOnly.
+class FakeDOMMatrix {
+  m22 = 1;
+}
+globalThis.DOMMatrixReadOnly = FakeDOMMatrix as unknown as typeof DOMMatrixReadOnly;
 
 beforeEach(() => {
   window.matchMedia = ((query: string) => ({

@@ -36,13 +36,33 @@ def run(tmp_path, *flags):
 def test_every_page_draws_and_measures_up_in_both_themes(tmp_path):
     status, report = run(tmp_path, "--no-hostile")
     assert status == 0, report.get("failures")
-    assert report["checks_run"] > 150  # the checks really ran: this is not an empty pass
+    assert report["checks_run"] > 600  # the checks really ran: this is not an empty pass
     facts = report["facts"]
     assert facts["scan"] == "vuln" and facts["ui_built"] is True
     # the charts drew shapes: bars, lines and markers were counted in the DOM
     overview = {c["label"]: c for c in facts["charts Overview"]}
     assert overview["Findings by severity"]["bars"] == 4
     assert [c for c in facts["charts Overview"] if c["kind"] == "lines"][0]["lines"] == 4
+    # the merged graph drew the API's nodes and edges, readable, with nothing on top of anything
+    counts = facts["merged graph counts"]
+    assert counts["drawn_nodes"] == counts["api"]["nodes"] and counts["drawn_edges"] == counts["api"]["edges"]
+    assert counts["drawn_nodes"] > 20 and counts["drawn_edges"] > 30
+    for theme in ("light", "dark"):
+        merged = facts[f"graph merged graph, {theme}"]
+        assert merged["node_overlaps"] == 0 and merged["label_overlaps"] == 0 and merged["label_on_node"] == 0
+        assert merged["min_label_font_css_px"] >= 11 and merged["min_node_contrast"] >= 4.5
+    colours = facts["graph merged theme colours"]
+    assert (
+        colours["light"] != colours["dark"] and colours["light"]["node_fill"] != colours["dark"]["node_fill"]
+    )
+    assert facts["merged graph at 100%"]["label_px_on_screen"] >= 11
+    # the account graph, the score chart, the provenance time axis and the before and after graphs
+    assert facts["account graph counts"]["drawn_nodes"] == facts["account graph counts"]["api"]["nodes"]
+    assert facts["Attack paths scatter"]["overlaps"] == 0 and facts["Attack paths scatter"]["dots"] > 10
+    assert facts["Provenance timeline"]["lanes"] >= 3
+    summary = facts["Verification, top path summary"]
+    assert summary["removed"] >= 1 and summary["solid_before"] - summary["solid_after"] == summary["removed"]
+    assert summary["before_edges"] == summary["after_edges"]  # removed edges stay in the picture, dashed
 
 
 def test_hostile_text_stays_text_in_the_browser(tmp_path):

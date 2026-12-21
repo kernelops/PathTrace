@@ -742,6 +742,14 @@ button.legend-btn {
   color: var(--warn-fg);
   border: 1px solid var(--sev-medium);
 }
+.banner-info {
+  background: var(--note-bg);
+  color: var(--note-fg);
+  border: 1px solid var(--accent);
+}
+.banner p {
+  margin: 0.15rem 0 0;
+}
 
 /* ---------- drawer ---------- */
 

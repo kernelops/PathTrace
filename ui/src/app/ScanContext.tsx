@@ -10,7 +10,7 @@ export interface ScanValue {
   /** The path chosen for the Provenance and Verification pages (?path=), or null. */
   path: string | null;
   setScan: (name: string) => void;
-  setPath: (id: string | null) => void;
+  setPath: (id: string | null, replace?: boolean) => void;
   /** A link to another page that keeps the scan (and, for path pages, the path) in the address. */
   link: (to: string, params?: Record<string, string | undefined>) => string;
 }
@@ -42,13 +42,16 @@ export function ScanProvider({ session, children }: { session: Session; children
     [setParams],
   );
   const setPath = useCallback(
-    (id: string | null) => {
-      setParams((previous) => {
-        const next = new URLSearchParams(previous);
-        if (id) next.set("path", id);
-        else next.delete("path");
-        return next;
-      });
+    (id: string | null, replace = false) => {
+      setParams(
+        (previous) => {
+          const next = new URLSearchParams(previous);
+          if (id) next.set("path", id);
+          else next.delete("path");
+          return next;
+        },
+        { replace },
+      );
     },
     [setParams],
   );

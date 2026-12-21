@@ -163,6 +163,156 @@ window.__pt = (() => {
     return { left: r.left, right: r.right, top: r.top, bottom: r.bottom, width: r.width, height: r.height };
   };
 
+
+  // Real intersections between boxes (more than half a pixel each way), in screen pixels.
+  const intersections = (rects) => {
+    let n = 0;
+    for (let i = 0; i < rects.length; i += 1) {
+      for (let j = i + 1; j < rects.length; j += 1) {
+        const a = rects[i];
+        const b = rects[j];
+        const w = Math.min(a.right, b.right) - Math.max(a.left, b.left);
+        const h = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
+        if (w > 0.5 && h > 0.5) n += 1;
+      }
+    }
+    return n;
+  };
+  const crossing = (as, bs) => {
+    let n = 0;
+    for (const a of as) {
+      for (const b of bs) {
+        const w = Math.min(a.right, b.right) - Math.max(a.left, b.left);
+        const h = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
+        if (w > 0.5 && h > 0.5) n += 1;
+      }
+    }
+    return n;
+  };
+  const viewportScale = (stage) => {
+    const vp = stage.querySelector(".react-flow__viewport");
+    if (!vp) return 1;
+    const m = /matrix\(([^)]+)\)/.exec(getComputedStyle(vp).transform || "");
+    return m ? Number(m[1].split(",")[0]) : 1;
+  };
+  // What a graph drew: node and edge elements, their boxes, label font and contrast on the node fill,
+  // clipped text, overlaps, edge strokes, and the colours the theme gave them.
+  const graphInfo = (stage) => {
+    const nodeEls = [...stage.querySelectorAll(".react-flow__node")];
+    const edgeEls = [...stage.querySelectorAll(".react-flow__edge")];
+    const scale = viewportScale(stage);
+    const nodes = nodeEls.map((wrap) => {
+      const node = wrap.querySelector(".pt-node");
+      const label = wrap.querySelector(".pt-node-label");
+      const meta = wrap.querySelector(".pt-node-meta");
+      const cs = node ? getComputedStyle(node) : null;
+      const lcs = label ? getComputedStyle(label) : null;
+      const fill = cs ? parseColor(cs.backgroundColor) : null;
+      const fg = lcs ? parseColor(lcs.color) : null;
+      const box = rectOf(wrap);
+      const css = node ? node.offsetWidth : 0;
+      const badge = wrap.querySelector(".pt-badge");
+      let badgeRatio = null;
+      if (badge && fill) {
+        const bs = getComputedStyle(badge);
+        const bbg = parseColor(bs.backgroundColor);
+        const base = bbg ? over(bbg, [fill[0], fill[1], fill[2], 1]) : fill;
+        const bfg = parseColor(bs.color);
+        if (bfg) badgeRatio = ratio(bfg, base);
+      }
+      return {
+        id: node ? node.getAttribute("data-node") : wrap.getAttribute("data-id"),
+        kind: node ? node.getAttribute("data-kind") : null,
+        role: node ? node.getAttribute("data-role") : null,
+        state: node ? node.getAttribute("data-state") : null,
+        selected: node ? node.getAttribute("data-selected") === "true" : false,
+        box,
+        font_px: lcs ? parseFloat(lcs.fontSize) : null,
+        meta_font_px: meta ? parseFloat(getComputedStyle(meta).fontSize) : null,
+        scale: css > 0 ? box.width / css : null,
+        fill: cs ? cs.backgroundColor : null,
+        color: lcs ? lcs.color : null,
+        contrast: fill && fg ? ratio(over(fg, [fill[0], fill[1], fill[2], 1]), fill) : null,
+        badge_contrast: badgeRatio,
+        clipped: node ? node.scrollWidth > node.clientWidth + 1 || node.scrollHeight > node.clientHeight + 1 : false,
+        meta_clipped: meta ? meta.scrollWidth > meta.clientWidth + 1 : false,
+        label_text: label ? label.textContent : "",
+        badges: [...wrap.querySelectorAll(".pt-badge")].map((b) => b.getAttribute("data-badge")),
+        paths: node ? Number(node.getAttribute("data-paths")) : null,
+      };
+    });
+    const edges = edgeEls.map((wrap) => {
+      const group = wrap.querySelector(".pt-edge");
+      const line = wrap.querySelector(".pt-edge-line");
+      const cs = line ? getComputedStyle(line) : null;
+      const box = line ? line.getBoundingClientRect() : null;
+      const marker = line ? line.getAttribute("marker-end") : null;
+      return {
+        id: wrap.getAttribute("data-id"),
+        status: group ? group.getAttribute("data-status") : null,
+        type: group ? group.getAttribute("data-type") : null,
+        state: group ? group.getAttribute("data-state") : null,
+        stroke: cs ? cs.stroke : null,
+        dash: cs ? cs.strokeDasharray : null,
+        width: cs ? parseFloat(cs.strokeWidth) : null,
+        drawn: !!box && (box.width > 1 || box.height > 1) && (line.getAttribute("d") || "").length > 4,
+        arrow: !!marker && marker.includes("url(#"),
+      };
+    });
+    const labelEls = [...stage.querySelectorAll(".pt-edge-label")];
+    const labels = labelEls.map((el) => ({
+      id: el.getAttribute("data-edge-label"),
+      text: el.textContent,
+      status: el.getAttribute("data-status"),
+      box: rectOf(el),
+      font_px: parseFloat(getComputedStyle(el).fontSize),
+      bg: getComputedStyle(el).backgroundColor,
+      color: getComputedStyle(el).color,
+      clipped: el.scrollWidth > el.clientWidth + 1,
+    }));
+    const nodeBoxes = nodes.map((n) => n.box);
+    const labelBoxes = labels.map((l) => l.box);
+    const stageBox = rectOf(stage);
+    const readout = stage.parentElement ? stage.parentElement.parentElement : null;
+    const toolbar = readout ? readout.querySelector("[data-graph-readout]") : null;
+    return {
+      id: stage.getAttribute("data-graph-id"),
+      stage_box: stageBox,
+      data_nodes: Number(stage.getAttribute("data-nodes")),
+      data_edges: Number(stage.getAttribute("data-edges")),
+      total_nodes: Number(stage.getAttribute("data-total-nodes")),
+      total_edges: Number(stage.getAttribute("data-total-edges")),
+      zoom: scale,
+      readout: toolbar ? toolbar.textContent : null,
+      nodes,
+      edges,
+      labels,
+      node_overlaps: intersections(nodeBoxes),
+      label_overlaps: intersections(labelBoxes),
+      label_node_overlaps: crossing(labelBoxes, nodeBoxes),
+      highlighted: nodes.filter((n) => n.state === "highlight").length,
+      dimmed: nodes.filter((n) => n.state === "dim").length,
+      highlighted_edges: edges.filter((e) => e.state === "highlight").length,
+      note: (stage.querySelector("[data-graph-note]") || {}).textContent || null,
+      minimap: !!stage.querySelector(".react-flow__minimap"),
+      controls: stage.querySelectorAll(".react-flow__controls-button").length,
+      tip: (() => {
+        const tip = stage.querySelector("[data-graph-tip]");
+        return tip ? { kind: tip.getAttribute("data-graph-tip"), text: tip.textContent } : null;
+      })(),
+      detail: (() => {
+        const panel = stage.parentElement.querySelector('[data-panel="graph-detail"]');
+        if (!panel) return null;
+        return {
+          kind: panel.getAttribute("data-selected-kind"),
+          id: panel.getAttribute("data-selected-id"),
+          text: panel.innerText,
+          attrs: [...panel.querySelectorAll("[data-attr]")].map((e) => e.getAttribute("data-attr")),
+          techniques: panel.querySelectorAll("[data-technique]").length,
+        };
+      })(),
+    };
+  };
   const charts = () =>
     [...document.querySelectorAll("[data-chart]")].map((el) => {
       const kind = el.getAttribute("data-chart");
@@ -194,6 +344,44 @@ window.__pt = (() => {
           const l = svg.querySelector(".recharts-cartesian-grid line");
           return l ? getComputedStyle(l).stroke : null;
         })();
+      }
+      if (kind === "graph") {
+        info.graph = graphInfo(el);
+      }
+      if (kind === "scatter") {
+        const dots = [...el.querySelectorAll("circle[data-point]")];
+        info.dots_list = dots.map((c) => ({
+          key: c.getAttribute("data-point"),
+          band: c.getAttribute("data-band"),
+          x: Number(c.getAttribute("data-x")),
+          y: Number(c.getAttribute("data-y")),
+          fill: getComputedStyle(c).fill,
+          box: rectOf(c),
+        }));
+        info.dot_overlaps = intersections(info.dots_list.map((d) => d.box));
+        info.texts_overlapping = Math.max(info.texts_overlapping, 0);
+      }
+      if (kind === "timeline") {
+        const markers = [...el.querySelectorAll(".timeline-marker")];
+        info.markers = markers.map((m) => ({
+          index: Number(m.getAttribute("data-index")),
+          group: m.getAttribute("data-group"),
+          flagged: m.getAttribute("data-flagged") === "true",
+          fill: getComputedStyle(m.querySelector("circle, path")).fill,
+          box: rectOf(m),
+        }));
+        info.lanes = el.querySelectorAll("[data-lane]").length;
+        info.marker_overlaps = intersections(info.markers.map((m) => m.box));
+        const labels = [...el.querySelectorAll(".timeline-label")].map(rectOf);
+        info.label_marker_overlaps = crossing(labels, info.markers.map((m) => m.box));
+        info.texts_overlapping = intersections([...el.querySelectorAll("svg text")].map(rectOf));
+      }
+      if (kind === "waterfall") {
+        info.bars_list = [...el.querySelectorAll(".recharts-bar-rectangle")].map((g) => {
+          const shape = g.querySelector("path, rect") || g;
+          const r = shape.getBoundingClientRect();
+          return { h: r.height, top: r.top, fill: getComputedStyle(shape).fill };
+        });
       }
       if (kind === "swimlane") {
         const steps = [...el.querySelectorAll(".swimlane-step")];
@@ -271,5 +459,61 @@ window.__pt = (() => {
     pwn: typeof window.__pwn,
   });
 
-  return { text, charts, colors, rowsOf, tableInfo, pageFacts, parseColor, ratio };
+
+  // A screen point where a click lands on the given node or edge: found by hit-testing, so what is covered by the
+  // minimap, the controls or another element is not offered. The stage is scrolled into view first.
+  const pointOf = (graphId, kind, id) => {
+    const stage = document.querySelector(`[data-graph-id="${graphId}"]`);
+    if (!stage) return null;
+    stage.scrollIntoView({ block: "center" });
+    const sr = stage.getBoundingClientRect();
+    const inside = (x, y) => x > sr.left + 4 && x < sr.right - 4 && y > sr.top + 4 && y < sr.bottom - 4;
+    if (kind === "node") {
+      const el = [...stage.querySelectorAll(".react-flow__node")].find((n) => n.getAttribute("data-id") === id);
+      if (!el) return null;
+      const r = el.getBoundingClientRect();
+      const x = r.left + r.width / 2;
+      const y = r.top + r.height / 2;
+      const hit = document.elementFromPoint(x, y);
+      return inside(x, y) && hit && hit.closest(".react-flow__node") === el ? { x, y } : null;
+    }
+    const wrap = [...stage.querySelectorAll(".react-flow__edge")].find((n) => n.getAttribute("data-id") === id);
+    const path = wrap && wrap.querySelector(".pt-edge-hit");
+    if (!path) return null;
+    const ctm = path.getScreenCTM();
+    const total = path.getTotalLength();
+    for (const t of [0.5, 0.3, 0.7, 0.15, 0.85, 0.4, 0.6, 0.25, 0.75]) {
+      const p = path.getPointAtLength(total * t);
+      const x = ctm.a * p.x + ctm.c * p.y + ctm.e;
+      const y = ctm.b * p.x + ctm.d * p.y + ctm.f;
+      const hit = document.elementFromPoint(x, y);
+      if (inside(x, y) && hit && hit.closest(".react-flow__edge") === wrap) return { x, y };
+    }
+    return null;
+  };
+  // An empty spot on the pane (no node, edge, label, control or minimap), to drag from.
+  const panePoint = (graphId) => {
+    const stage = document.querySelector(`[data-graph-id="${graphId}"]`);
+    stage.scrollIntoView({ block: "center" });
+    const sr = stage.getBoundingClientRect();
+    for (let fy = 0.2; fy < 0.85; fy += 0.08) {
+      for (let fx = 0.15; fx < 0.9; fx += 0.07) {
+        const x = sr.left + sr.width * fx;
+        const y = sr.top + sr.height * fy;
+        const hit = document.elementFromPoint(x, y);
+        if (hit && hit.classList.contains("react-flow__pane")) return { x, y };
+      }
+    }
+    return null;
+  };
+  const viewport = (graphId) => {
+    const stage = document.querySelector(`[data-graph-id="${graphId}"]`);
+    const vp = stage && stage.querySelector(".react-flow__viewport");
+    const m = vp ? /matrix\(([^)]+)\)/.exec(getComputedStyle(vp).transform || "") : null;
+    if (!m) return null;
+    const p = m[1].split(",").map(Number);
+    return { scale: p[0], x: p[4], y: p[5] };
+  };
+  const graphs = () => [...document.querySelectorAll('[data-chart="graph"]')].map(graphInfo);
+  return { text, charts, colors, rowsOf, tableInfo, pageFacts, parseColor, ratio, graphs, graphInfo, pointOf, panePoint, viewport };
 })();
