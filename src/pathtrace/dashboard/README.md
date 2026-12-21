@@ -1,4 +1,10 @@
 # Dashboard and reports (phase S9)
+> **The default dashboard is now the React app** (`pathtrace dashboard`, `make dashboard`, `make live-dashboard`;
+> source in `ui/`, server in `src/pathtrace/web/`, built files in `src/pathtrace/web/static/`, see `ui/README.md`).
+> It listens on `127.0.0.1:8501` only. This folder is the **Streamlit legacy dashboard**, kept working behind
+> `pathtrace dashboard --legacy`, plus the code the web API reuses: `views.py`, `workspace.py`,
+> `approvals.py` (the Approve and Undo gate, unchanged) and `precompute.py`. The rest of this page describes
+> the Streamlit version.
 
 A Streamlit dashboard with six pages, and an HTML and PDF report generator. Both work offline from a
 folder of saved scans (a *workspace*). Neither calls AWS. The one action that can change an account is
@@ -8,21 +14,21 @@ Approve (and Undo) on the Response page, and it is off unless an executor is con
 
 ```
 pip install -e ".[dashboard]"
-pathtrace dashboard                              # the demo workspace, data/fixtures/demo
-pathtrace dashboard --workspace my-scans --port 8600
+pathtrace dashboard --legacy                     # the demo workspace, data/fixtures/demo
+pathtrace dashboard --legacy --workspace my-scans --port 8600
 pathtrace report --workspace my-scans --out reports      # HTML and PDF for every scan
 pathtrace report --from snapshot.json --out reports --formats html
 ```
 
 For your own lab results, `make live-dashboard` gathers them into `data/live`, runs `pathtrace precompute` and
-starts the dashboard with the live executor. Precompute builds each scan's attack graph and verifies a fix for
+starts the React dashboard with the live executor. Precompute builds each scan's attack graph and verifies a fix for
 every path once (about 2 to 3 minutes per scan on 8 processes) and saves them in `<workspace>/cache/`, so every
 page and every path opens instantly, even after a restart. A saved result is checked against a fingerprint of
 the snapshot, the assumed-breach list and the replay set, and is ignored when they change. Without a `cache/`
 folder nothing is written and pages compute on first view, as before.
 
 The look (dark theme) comes from `.streamlit/config.toml`, which Streamlit reads when started from the
-repository root; `pathtrace dashboard` and the make targets do that.
+repository root; `pathtrace dashboard --legacy` does that.
 
 The attack-path graphs are block diagrams drawn by vis-network (installed with `pyvis`, so nothing is fetched
 from the internet): boxes coloured by kind joined by labelled arrows. Drag a box, scroll to zoom, drag the

@@ -6,11 +6,20 @@ For explaining PathTrace to someone who has not seen it. Each page answers one q
 **The one idea:** a normal scanner gives you a list of problems. PathTrace asks a different question: *can an
 attacker actually get from the outside to my data, and what is the one change that stops them?*
 
-## The two boxes in the sidebar
+## How to open it, and the controls
 
-- **Scan:** a snapshot of the AWS account taken at one moment. Pick the newest. Older ones are earlier photos,
+`make dashboard` opens the demo data and `make live-dashboard` your own results. Both serve
+**http://127.0.0.1:8501**, on this computer only. The page list is in the sidebar. The top bar has the scan
+selector and the **theme switch**: light, dark, or follow the computer's setting (your choice is remembered).
+Everything can be clicked: table headers sort, charts show the exact numbers when you hover, and rows, boxes and
+bars open a detail panel. `Esc` closes a panel. If the page says the UI is not built, run `make ui-build`.
+The old Streamlit version is `pathtrace dashboard --legacy`.
+
+## The two selectors
+
+- **Scan** (top bar): a snapshot of the AWS account taken at one moment. Pick the newest. Older ones are earlier photos,
   so you can compare "before" and "after".
-- **Attack path** (on three pages): the list of routes found in that snapshot. Each line reads
+- **Attack path** (on the Attack paths, Provenance and Verification pages): the list of routes found in that snapshot. Each line reads
   `62  internet → s3:pt-customer-data  (4 hops)`: the **risk score** out of 100, where the attacker **starts**,
   what they **reach**, and how many **steps** it takes. Pick one and the page shows that route.
 
@@ -38,7 +47,7 @@ This is the main page.
   (a server, a role, a bucket), coloured by kind. Each **arrow** is "this lets the attacker move on".
   Arrows run left to right, from where the attacker starts to the data they reach.
   **Red arrows are the cheapest fix.**
-- **What you can do:** drag a box, scroll to zoom, hover for details. **Click a box** to see every path through
+- **What you can do:** drag to pan, Ctrl+scroll or the + button to zoom, hover for details. **Click a box** to see every path through
   it. Pick one path from the dropdown to light up just that route. Use the search box to find a resource.
 - **Ranked list:** the same paths as a table. Click a row to open it.
 - **One path in detail:** the chain, why it got its score (how exposed, how damaging, how easy), and the fix.
@@ -76,7 +85,37 @@ human.
 > "Someone opened SSH to the world. About a minute later the system had removed the rule, checked it was gone,
 > and emailed me. Every step is logged, and I can undo it."
 
-## 6. Verification: "is the fix safe?"
+## 6. Alerts: "what dangerous changes happened?"
+
+Each alert is one detection rule firing on a CloudTrail event (for example "a security group was opened to the
+world"). The page needs the scan's events file; without it the page says so and why. Alerts sit on a timeline, one
+lane per rule. Each alert is joined to the attack paths it touches, with the path's score before and after.
+
+> "Not every change matters. These do, because each one opens or widens a route to data."
+
+## 7. Auto-response: "how does the system fix things by itself?"
+
+The second mechanism. Inside AWS, EventBridge sees a dangerous change, a Step Functions workflow checks the
+safeguards, and a Lambda function undoes the change. The page draws that pipeline and shows how many seconds each
+step took in each run. Other tabs list the runs, the 20 detection rules, the 10 remediation Lambdas, the
+safeguards (kill switch, a cooldown per resource, an hourly cap, a minimum severity, an approval timeout) and the
+actions that are only recorded, never done automatically. This page only reads saved runs and settings. It cannot
+change AWS.
+
+> "Fixing in a minute is good. Fixing the wrong thing is worse, so these are the limits."
+
+## 8. MITRE ATT&CK: "how does this map to the standard attacker playbook?"
+
+MITRE ATT&CK is a public catalogue of attacker techniques (for example T1078.004, valid cloud accounts). The page
+shows the cloud (IaaS) matrix with every technique coloured by what PathTrace has for it: a detection rule, a
+posture check, an attack-path edge, a planted lab path. Below it are coverage by tactic and the **gaps**
+(techniques with no rule or no check, which are listed honestly). Click a technique for its drawer: the rules,
+checks, runs and alerts that use it, and where each mapping comes from. A mapping we judged ourselves is marked
+as an assumption with the reason.
+
+> "Every finding and alert points to a technique, and we can say what we do not cover."
+
+## 9. Verification: "is the fix safe?"
 
 Before any fix is applied, it is tried on a **copy** of the account. This page shows the results of seven
 checks, with a green or red badge each:
@@ -105,4 +144,5 @@ data. That route is its own path with its own fix.
 3. **Attack paths:** we go further, and show the routes an attacker would really take.
 4. **Provenance:** we can say who created each weakness, and when.
 5. **Verification:** we find the cheapest fix and prove it is safe before touching anything.
-6. **Response:** and if someone does open a hole, the system closes it within about a minute.
+6. **Response and Auto-response:** and if someone does open a hole, the system closes it within about a minute.
+7. **MITRE ATT&CK:** all of it mapped to the standard attacker playbook, with the gaps stated.

@@ -29,6 +29,7 @@ Rules for the day:
   two live SSH demos, or show N6 first and N7 second.
 - Credentials last about an hour. Load them just before the live parts.
 - If AWS or the network fails, run `make dashboard`. It opens the built-in demo data and needs no AWS.
+- The dashboard is the React web app at **http://127.0.0.1:8501** (this computer only). Use the theme switch in the top bar: dark reads better on a projector, light on paper. If it says the UI is not built, run `make ui-build` (needs Node 22). `pathtrace dashboard --legacy` is the old Streamlit version.
 
 ## 1. Overview page (1 minute)
 
@@ -50,6 +51,9 @@ Pick the top path (internet to the customer-data bucket). Show:
 Say: "PathTrace builds a graph of the account and evaluates IAM policies the way AWS does, so it reports
 routes, not just settings. Of all the edges on the path, it picks the one that is cheapest to cut."
 
+Also show the **MITRE** chips on the path's edges and the technique list in the details panel: each edge says
+which ATT&CK technique it is.
+
 ## 4. Provenance page (1 minute)
 
 Say: "For each link in the chain, PathTrace searches CloudTrail for who created it and when." Show an edge
@@ -66,6 +70,9 @@ Show the six checks on the SSH fix:
 - V5 and V6: AWS's own policy checks (V6 is skipped for network-only fixes, by design).
 
 Say: "A fix is only offered when all of these pass, so the tool can't break the app or open something else."
+
+After the checks, open the **Alerts** page (1 minute) and say: "Each alert is a dangerous change CloudTrail saw, joined
+to the attack path it opens, with the path score before and after." It needs the scan's events file; the demo data has it.
 
 ## 6. Live: apply the fix with N7 (2 minutes, terminal)
 
@@ -99,8 +106,21 @@ Then refresh the data and open the **Response** page:
 pathtrace respond export --out data/bundles/responses.json && scripts/make_live_workspace.sh
 ```
 
-Reload the browser. Show the new run, and MTTD (time to detect) and MTTR (time to fix). The Undo button
-there reverses a run; it asks for your MFA code.
+Reload the browser. On the **Response** page show the new run, and MTTD (time to detect) and MTTR (time to fix). The
+Undo form there reverses a run; it asks for your MFA code.
+
+## 8. Auto-response page (2 minutes): the second mechanism
+Open **Auto-response** and say: "This is what just happened, drawn as the pipeline: EventBridge, the Step Functions
+workflow, the remediation Lambda." Pick the N6 run you just made: each step of the diagram shows the seconds it took
+(t0 the change, t1 the plane received it, t2 the alert was recorded, t3 the action returned, t4 the check passed). Then show the tabs:
+the 20 detection rules, the 10 remediation Lambdas, and the safeguards (kill switch, 10-minute cooldown, 10 fixes an
+hour, minimum severity, 15-minute approval timeout). Say: "Nine actions are only recorded, never done on their own."
+The page reads saved runs and cannot change AWS; the only buttons that do are Approve and Undo on **Response**.
+
+## 9. MITRE ATT&CK page (1 minute)
+Open **MITRE ATT&CK**. Say: "Every rule, check and path is mapped to the standard attacker playbook." Show the matrix
+(coloured by what we detect, check and find), click a technique the run you just made maps to (the SSH rule is T1686.001 with T1190), and show
+the gaps list: "this is what we do not cover."
 
 ## Questions to expect
 

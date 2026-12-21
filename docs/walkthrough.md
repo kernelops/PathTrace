@@ -23,7 +23,7 @@ dangerous changes within a minute.
    scan / paths / fix / verify   (offline)           3. Telemetry  : CloudTrail, logs, Athena      (always on, ~free)
    provenance ── queries Athena / CloudTrail ─────▶  4. Response  : EventBridge + Step Functions  (always on, ~free)
    apply / undo ── as pt-apply ───────────────────▶        └── watches the lab and fixes it on its own
-   dashboard (127.0.0.1:8501)
+   dashboard (web UI, 127.0.0.1:8501)
  Terraform / SAM  ── as pt-deployer ──────────────▶  builds and destroys stacks 1-4
 ```
 
@@ -157,7 +157,9 @@ The 20 detection rules (mapped to MITRE ATT&CK) and what each does:
 | `pathtrace respond export / summary` | Bring the response plane's runs to the laptop; MTTD and MTTR |
 | `make sweep SPEND=1` | List anything still billing and this month's spend |
 | `pathtrace report` | HTML and PDF report per scan |
-| `make live-dashboard` | The dashboard on your real results |
+| `make dashboard` | The web dashboard on the built-in demo data (`http://127.0.0.1:8501`) |
+| `make live-dashboard` | The web dashboard on your real results, with Approve and Undo on live AWS |
+| `make ui-build` | Rebuild the dashboard UI after changing `ui/` (needs Node 22; not needed to run it) |
 
 The verifier's checks:
 
@@ -173,21 +175,25 @@ The verifier's checks:
 
 ## 6. The dashboard, page by page
 
-Six pages. Alerts and cost hygiene are in the report (`pathtrace report`) rather than the dashboard.
-
-Open with `make live-dashboard`, then **http://127.0.0.1:8501**. Choose the scan and the page in the left sidebar.
-The Attack paths, Provenance and Verification pages also show an **Attack path** selector there, named by route
-("62 internet → s3:pt-customer-data (4 hops)": risk score, start, target, length). Clicking a row in any path
-table or a node in the big graph opens it too.
+Nine pages, in a React app with a light and a dark theme. Open it with `make live-dashboard` (your results) or
+`make dashboard` (demo data), then **http://127.0.0.1:8501**. It listens on 127.0.0.1 only and loads nothing from
+the internet. The sidebar has the page list; the top bar has the **Scan** selector and the theme switch (light,
+dark, or follow the system). The Attack paths, Provenance and Verification pages also have an **Attack path**
+picker, named by route ("62 internet → s3:pt-customer-data (4 hops)": risk score, start, target, length). Clicking a
+row in any path table or a node in the big graph opens it too. The old Streamlit dashboard is still available as
+`pathtrace dashboard --legacy`.
 
 | Page | What's on it | What to say |
 |---|---|---|
-| **Overview** | Findings by severity, definite attack paths by severity, the highest-risk paths, the trend across scans, cost this month (after `make sweep SPEND=1`) | "One scan of the lab: this many misconfigurations, and these are the ones that actually form a route to data." |
-| **Findings** | Every posture finding with filters, the evidence for one finding, findings by CIS area, the full catalogue of checks, checks skipped for missing data | "This is what a normal scanner gives you. It's a list without context." |
-| **Attack paths** | Tab 1: **every path merged into one interactive block diagram**, left to right from the entry points, boxes coloured by kind (entry, identity, role, network, server, data), red arrows are the cheapest fixes. Drag boxes, zoom, hover; click a box or arrow to highlight and list the paths through it; pick one path from the list; search for a resource. Tab 2: the ranked list. Below: the selected path with its chain, the score breakdown and the fix (**Propose a fix** button) | The main idea. Show the big graph first ("this is the whole attack surface"), click the customer-data node, open the top path, follow its chain and point at the red edge. |
+| **Overview** | Findings by severity, definite attack paths by severity, score and CIS charts, the highest-risk paths, the trend across scans, cost this month (after `make sweep SPEND=1`) | "One scan of the lab: this many misconfigurations, and these are the ones that actually form a route to data." |
+| **Findings** | Every posture finding in a sortable, filterable table (show or hide any column), the evidence for one finding, a CIS-area and severity heat map, the full catalogue of 25 checks, checks skipped for missing data, CSV and JSON export, MITRE technique chips | "This is what a normal scanner gives you. It's a list without context." |
+| **Attack paths** | **Every path merged into one interactive block diagram**, left to right from the entry points, boxes coloured by kind (entry, identity, role, network, server, data), red arrows are the cheapest fixes. Drag to pan, Ctrl+scroll or the buttons to zoom, hover for details, click a box or arrow to highlight and list the paths through it, search, filter by kind and edge type, focus 1 to 3 hops, full screen. Below: the ranked list, and the selected path with its chain, the score breakdown and the fix | The main idea. Show the big graph first ("this is the whole attack surface"), click the customer-data node, open the top path, follow its chain and point at the red edge. |
 | **Provenance** | For each edge of the selected path: who created it, the CloudTrail event, the time, confidence (confirmed, likely, unknown) | "This tells you who to talk to, and whether the change came from our Terraform or from somewhere else." |
-| **Response** | The response plane's runs: rule, severity, resource, action, mode, status; MTTD and MTTR split by regional and polled delivery; runs waiting for approval with Approve/Deny; Undo for runs that changed something (asks for your MFA code) | "N6 did this on its own: detected, fixed and verified." |
-| **Verification** | A green or red badge per check V0 to V6, the checks table, then tabs: the chain before and after (removed edge dashed), the patch, what changed, candidates tried, the evidence bundle download | "The tool proves a fix is safe before offering it." Switch between paths: each opens instantly. |
+| **Verification** | A badge per check V0 to V6, the checks table, then the chain before and after (removed edge dashed), the patch, what changed, candidates tried, the evidence bundle download | "The tool proves a fix is safe before offering it." Switch between paths: each opens instantly. |
+| **Alerts** | The detection alerts of a scan (needs the scan's events file) on a timeline, each joined to the attack paths it touches, with the path score before and after | "These are the dangerous changes someone made, and which attack routes each one opened." |
+| **Response** | The response plane's runs: rule, severity, resource, action, mode, status; MTTD and MTTR distributions split by delivery and mode; a waterfall of one run's steps; runs waiting for approval with Approve and Deny; Undo for runs that changed something (asks for your MFA code) | "N6 did this on its own: detected, fixed and verified." |
+| **Auto-response** | The second mechanism, the one that patches AWS without a person: a diagram of EventBridge, the Step Functions workflow and the 10 remediation Lambdas, the seconds spent between each step, the 20 detection rules, the safeguards (kill switch, cooldown, hourly cap, minimum severity, approval timeout), the 9 record-only actions and the approval queue. It reads saved runs and settings. It cannot call AWS | "Here is what happens in the minute after someone opens SSH, and the limits that stop it going wrong." |
+| **MITRE ATT&CK** | The ATT&CK for IaaS matrix (v20.1) with every technique coloured by what PathTrace has for it (detection rule, posture check, graph edge, attack path), coverage by tactic, the gaps, and a drawer per technique with the rules, checks, runs and alerts that use it and where each mapping comes from. Technique chips also appear on Findings, Alerts, Auto-response and the path and run details | "Every finding and alert is mapped to the standard attacker playbook, and here is what we do not cover." |
 
 `make live-dashboard` saves every path's graph and fix first (about 5 minutes the first time after a new
 collect, a few seconds when nothing changed). After that every page and path opens in under a second.

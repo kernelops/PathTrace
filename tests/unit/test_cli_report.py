@@ -69,7 +69,7 @@ def test_dashboard_says_what_to_install_when_streamlit_is_missing(monkeypatch, c
     monkeypatch.setattr(importlib.util, "find_spec", lambda name: None)
     called = []
     monkeypatch.setattr(subprocess, "call", lambda *a, **k: called.append(a) or 0)
-    assert main(["dashboard"]) == 2
+    assert main(["dashboard", "--legacy"]) == 2
     assert "pathtrace[dashboard]" in capsys.readouterr().err and called == []
 
 
@@ -82,7 +82,7 @@ def test_dashboard_starts_streamlit_on_localhost_with_the_workspace(monkeypatch,
         return 0
 
     monkeypatch.setattr(subprocess, "call", fake_call)
-    assert main(["dashboard", "--workspace", str(tmp_path), "--port", "8765"]) == 0
+    assert main(["dashboard", "--legacy", "--workspace", str(tmp_path), "--port", "8765"]) == 0
     command = seen["command"]
     assert command[:4] == [sys.executable, "-m", "streamlit", "run"]
     assert command[4].replace("\\", "/").endswith("pathtrace/dashboard/app.py")
@@ -99,5 +99,5 @@ def test_dashboard_without_options_leaves_the_workspace_and_port_alone(monkeypat
     monkeypatch.setattr(
         subprocess, "call", lambda command, env=None, cwd=None: seen.update(command=command, env=env) or 0
     )
-    assert main(["dashboard"]) == 0
+    assert main(["dashboard", "--legacy"]) == 0
     assert "--server.port" not in seen["command"] and "PATHTRACE_WORKSPACE" not in seen["env"]

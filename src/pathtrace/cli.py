@@ -1039,6 +1039,43 @@ def _report(args: argparse.Namespace) -> int:
 
 
 def _dashboard(args: argparse.Namespace) -> int:
+    """Start the dashboard on this machine only: the React UI, or Streamlit with --legacy."""
+    if args.legacy:
+        return _dashboard_legacy(args)
+    import importlib.util
+
+    if any(importlib.util.find_spec(name) is None for name in ("starlette", "uvicorn")):
+        print(
+            "pathtrace: error: the dashboard needs Starlette and uvicorn: pip install 'pathtrace[dashboard]'",
+            file=sys.stderr,
+        )
+        return 2
+    from pathtrace.dashboard.workspace import REPO
+    from pathtrace.web import serve
+
+    if not serve.ui_built():
+        print(
+            "pathtrace: error: the web UI is not built. Run `make ui-build` (needs Node 22), "
+            "or use `pathtrace dashboard --legacy` for the Streamlit dashboard.",
+            file=sys.stderr,
+        )
+        return 2
+    workspace = Path(args.workspace) if args.workspace else REPO / "data" / "fixtures" / "demo"
+    if not workspace.is_dir():
+        print(f"pathtrace: error: workspace folder not found: {_printable(str(workspace))}", file=sys.stderr)
+        return 2
+    # In this process, so PATHTRACE_EXECUTOR (set by `make live-dashboard`) reaches the server.
+    try:
+        serve.run(workspace.resolve(), args.port or serve.DEFAULT_PORT)
+    except serve.ServeError as exc:
+        print(f"pathtrace: error: {_printable(str(exc))}", file=sys.stderr)
+        return 2
+    except KeyboardInterrupt:
+        pass
+    return 0
+
+
+def _dashboard_legacy(args: argparse.Namespace) -> int:
     """Start the Streamlit dashboard on this machine only. Needs `pip install 'pathtrace[dashboard]'`."""
     import importlib.util
     import os
@@ -1396,12 +1433,17 @@ def build_parser() -> argparse.ArgumentParser:
     report.set_defaults(handler=_report)
 
     dashboard = commands.add_parser(
-        "dashboard", help="run the dashboard on this machine (needs the dashboard extra)"
+        "dashboard", help="run the dashboard on 127.0.0.1 (needs the dashboard extra)"
     )
     dashboard.add_argument(
         "--workspace", metavar="DIR", help="a workspace folder (default: data/fixtures/demo)"
     )
-    dashboard.add_argument("--port", type=int, help="port to listen on (default: Streamlit's)")
+    dashboard.add_argument(
+        "--port", type=int, help="port to listen on (default: 8501 for the web UI, Streamlit's for --legacy)"
+    )
+    dashboard.add_argument(
+        "--legacy", action="store_true", help="run the old Streamlit dashboard instead of the web UI"
+    )
     dashboard.set_defaults(handler=_dashboard)
 
     pre = commands.add_parser(

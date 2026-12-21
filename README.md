@@ -46,7 +46,7 @@ git clone https://github.com/kernelops/PathTrace.git && cd PathTrace
 python3 -m venv .venv && source .venv/bin/activate
 pip install -e ".[dev,dashboard]"
 make test                  # about 2,400 tests, no AWS, no credentials
-make dashboard             # the dashboard on built-in demo data: http://127.0.0.1:8501
+make dashboard             # the web dashboard on built-in demo data: http://127.0.0.1:8501 (needs no Node)
 ```
 
 Python 3.12 or newer. CI runs on 3.12 and 3.13 with no AWS credentials.
@@ -79,20 +79,20 @@ make live-dashboard                       # your results in the dashboard: http:
 Run `make help` for every target. The lab is torn down after each session and rebuilt in about five minutes.
 
 ## The dashboard
-
-Six pages (`make dashboard` for demo data, `make live-dashboard` for your own results):
-
+A React web app with nine pages and a light and a dark theme (the switch is at the top right; it follows your system until you pick one). `make dashboard` opens the demo data, `make live-dashboard` your own results. Both serve **http://127.0.0.1:8501**.
 | Page | Shows |
 |---|---|
-| Overview | counts by severity, the riskiest paths, trend across scans |
-| Findings | 25 posture checks (15 map to specific CIS AWS Foundations controls), filterable, with evidence |
-| Attack paths | every path merged into one interactive block diagram (drag, zoom, click to trace), the ranked list, one path's chain, score and fix |
-| Provenance | who made each link of a path possible, and how sure we are |
-| Response | what the response plane did on its own, MTTD and MTTR, Approve and Undo |
+| Overview | counts by severity, score and CIS charts, the riskiest paths, trend across scans, spend |
+| Findings | 25 posture checks (15 map to specific CIS AWS Foundations controls), sortable and filterable table with every field, evidence, CSV and JSON export |
+| Attack paths | every path merged into one interactive block diagram (drag, zoom, search, filter, click to trace), the ranked list, one path's chain, score and fix |
+| Provenance | who made each link of a path possible, the CloudTrail event, and how sure we are |
 | Verification | the V0 to V6 checks for a fix, the patch, the path before and after, the evidence bundle |
-
-It listens on `127.0.0.1` only. Approve and Undo are the only buttons that change AWS: each asks for a fresh MFA code and works only as the scoped fix role.
-
+| Alerts | detection alerts on a timeline, joined to the attack paths they touch, with the before and after path score |
+| Response | what the response plane did on its own, MTTD and MTTR distributions, Approve, Deny and Undo |
+| Auto-response | the second mechanism drawn as a pipeline: EventBridge, Step Functions and the remediation Lambdas that patch the account on their own, with the timing of each step, the rules, the safeguards and the approval queue |
+| MITRE ATT&CK | the IaaS matrix (ATT&CK v20.1) coloured by what PathTrace detects, checks and finds, coverage, gaps and a drawer per technique with its sources |
+The page and the API listen on `127.0.0.1` only. Nothing is loaded from the internet. Account text is always shown as plain text. Approve and Undo are the only buttons that change AWS: each asks for a fresh MFA code and works only as the scoped fix role.
+The built app is committed in `src/pathtrace/web/static/`, so `pip install -e ".[dashboard]"` is enough to run it. Node 22 is only needed to change the UI: `make ui-install`, `make ui-dev`, `make ui-build`, `make ui-check` (see `ui/README.md`). The old Streamlit dashboard is still there as `pathtrace dashboard --legacy`.
 ## Repository layout
 
 ```
@@ -113,8 +113,10 @@ src/pathtrace/     Python package
   enrich/ correlate/            threat-intelligence enrichment, alert-to-path joining
   patch/ verify/                patch language (14 operations), executor, verifier
   agent/                        LLM agent (Ollama, free APIs, Bedrock); the verifier still decides
-  dashboard/ report/            dashboard, HTML and PDF reports
-rules/             detection rules (YAML) and posture check metadata
+  dashboard/ report/            Streamlit dashboard (--legacy), the views the API reuses, HTML and PDF reports
+  web/ mitre/                   web API and the built React UI; ATT&CK data, mappings and coverage
+ui/                React, Vite and TypeScript source of the dashboard (built into src/pathtrace/web/static/)
+rules/             detection rules (YAML), posture check metadata, rules/mitre (ATT&CK data and mappings)
 attacks/           attack scripts for the 12 planted paths (run only against your own lab)
 labs/              answer key, replay set, assumed-breach list
 data/fixtures/     sanitised AWS data used by tests (raw snapshots are never committed)

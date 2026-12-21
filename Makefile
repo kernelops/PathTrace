@@ -1,5 +1,5 @@
 # PathTrace Makefile
-# Local targets (anyone): install, test, lint, fmt, dashboard
+# Local targets (anyone): install, test, lint, fmt, dashboard, ui-install, ui-build, ui-dev, ui-check
 # AWS targets (Nishant only): up, down, seed, telemetry-up, config-on/off, response-up, collect, scan, attack, fix, verify, apply, undo, sweep
 # Most AWS targets start working as their phase is built. See docs/build.md, Appendix.
 
@@ -21,7 +21,7 @@ SPEND_ARG = $(if $(SPEND),--spend,)
 TFARGS ?=          # extra Terraform flags, e.g. make up ENV=clean TFARGS="-var enable_rds=true"
 PY  ?= python3
 
-.PHONY: help install test lint fmt typecheck dashboard live-dashboard \
+.PHONY: help install test lint fmt typecheck dashboard live-dashboard ui-install ui-build ui-dev ui-check \
         plan up down seed telemetry-up telemetry-plan telemetry-down config-on config-off validate-logs response-up check-patterns \
         collect scan provenance attack fix verify apply undo sweep
 
@@ -46,14 +46,22 @@ fmt:           ## auto-format
 typecheck:     ## mypy
 	mypy
 
-dashboard:     ## run the Streamlit dashboard on the demo data (phase S9)
-	streamlit run src/pathtrace/dashboard/app.py --server.address 127.0.0.1 --client.showSidebarNavigation false
+dashboard:     ## run the web dashboard on the demo data at http://127.0.0.1:8501 (--legacy for Streamlit)
+	pathtrace dashboard
 
 live-dashboard: ## dashboard on YOUR lab results (data/live), with Approve/Undo on live AWS via pt-apply + MFA
 	scripts/make_live_workspace.sh
 	pathtrace precompute --workspace data/live
 	PATHTRACE_EXECUTOR=pathtrace.patch.live_bundle:live_bundle pathtrace dashboard --workspace data/live
 
+ui-install:    ## install the web UI's npm packages (needs Node 22)
+	cd ui && npm ci
+ui-build:      ## build the web UI into src/pathtrace/web/static (committed)
+	cd ui && npm run build
+ui-dev:        ## web UI dev server with hot reload (start the API too: python -m pathtrace.web)
+	cd ui && npm run dev
+ui-check:      ## web UI lint, type check, tests and build
+	cd ui && npm run check
 # ---------- AWS (Nishant) ----------
 plan:          ## preview the lab: make plan ENV=clean|vuln|nearmiss   (needs: . scripts/deployer_env.sh)
 	scripts/tf_backend.sh infra/lab lab/$(ENV).tfstate
