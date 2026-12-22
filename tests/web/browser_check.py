@@ -2867,7 +2867,7 @@ async def check_theme(report: Report, page: Page, base: str, scan: str) -> None:
         first["theme_attr"],
     )
     light = first
-    await page.click('[data-testid="theme-toggle"]')
+    await page.click('[data-theme-choice="dark"]')
     await page.wait_for("document.documentElement.getAttribute('data-theme') === 'dark'")
     await page.settle(0.3)
     dark = await js(page, "window.__pt.colors()")
@@ -2891,7 +2891,7 @@ async def check_theme(report: Report, page: Page, base: str, scan: str) -> None:
             light[key] is not None and light[key] != dark[key],
             (light[key], dark[key]),
         )
-    report.check("theme: the toggle stores the choice", dark["stored"] == "dark", dark["stored"])
+    report.check("theme: the switch stores the choice", dark["stored"] == "dark", dark["stored"])
     await page.reload()
     await route_ready(page, "/findings")
     again = await js(page, "window.__pt.colors()")
@@ -2903,11 +2903,11 @@ async def check_theme(report: Report, page: Page, base: str, scan: str) -> None:
     bg_before_paint = await js(page, "getComputedStyle(document.documentElement).colorScheme")
     report.check("theme: the page declares its colour scheme", bg_before_paint == "dark", bg_before_paint)
     await page.screenshot(Path(SCREENS) / "theme-dark.png")
-    await page.click('[data-testid="theme-toggle"]')
+    await page.click('[data-theme-choice="light"]')
     await page.wait_for("document.documentElement.getAttribute('data-theme') === 'light'")
     back = await js(page, "window.__pt.colors()")
     report.check(
-        "theme: toggling back restores the light colours",
+        "theme: choosing Light again restores the light colours",
         back["body_bg"] == light["body_bg"] and back["bar_fill"] == light["bar_fill"],
     )
     # with nothing stored the page follows the system, both ways
@@ -2925,6 +2925,142 @@ async def check_theme(report: Report, page: Page, base: str, scan: str) -> None:
         (follow_dark, follow_light) == ("dark", "light"),
         (follow_dark, follow_light),
     )
+
+
+async def theme_state(page: Page) -> dict[str, Any]:
+    return dict(
+        await js(
+            page,
+            "({attr: document.documentElement.getAttribute('data-theme'),"
+            " scheme: getComputedStyle(document.documentElement).colorScheme,"
+            " pref: document.querySelector('[data-testid=theme-toggle]')"
+            ".getAttribute('data-theme-preference'),"
+            " stored: window.localStorage.getItem('pathtrace.theme'),"
+            " checked: [...document.querySelectorAll('[data-theme-choice]')]"
+            ".filter(e => e.checked).map(e => e.getAttribute('data-theme-choice'))})",
+        )
+    )
+
+
+async def wait_theme(page: Page, theme: str) -> None:
+    await page.wait_for(f"document.documentElement.getAttribute('data-theme') === {json.dumps(theme)}")
+    await page.settle(0.3)
+
+
+async def check_theme_system(report: Report, page: Page, base: str, scan: str) -> None:
+    """Light, Dark, System: System follows the OS live, the choice persists, graphs and charts follow."""
+    await page.set_color_scheme("light")
+    await page.goto(f"{base}/findings?scan={quote(scan)}")
+    await js(page, "window.localStorage.clear()")
+    await page.reload()
+    await route_ready(page, "/findings")
+    options = await js(
+        page,
+        "[...document.querySelectorAll('[data-theme-choice]')].map(e => e.getAttribute('data-theme-choice'))",
+    )
+    report.check(
+        "theme: the switch offers Light, Dark and System", options == ["light", "dark", "system"], options
+    )
+    first = await theme_state(page)
+    report.check(
+        "theme: a first visit is on System, with nothing stored",
+        first["pref"] == "system" and first["checked"] == ["system"] and first["stored"] is None,
+        first,
+    )
+    # System follows the operating system while the page stays open, both ways, on charts
+    await page.click('[data-theme-choice="light"]')
+    await page.click('[data-theme-choice="system"]')
+    await page.settle(0.3)
+    chosen = await theme_state(page)
+    report.check(
+        "theme: choosing System stores 'system'",
+        chosen["stored"] == "system" and chosen["checked"] == ["system"],
+        chosen,
+    )
+    as_light = await js(page, "window.__pt.colors()")
+    await page.set_color_scheme("dark")
+    await wait_theme(page, "dark")
+    as_dark = await js(page, "window.__pt.colors()")
+    report.check(
+        "theme: System turns dark when the OS goes dark, without a reload",
+        (await theme_state(page))["scheme"] == "dark" and as_dark["theme_attr"] == "dark",
+        as_dark["theme_attr"],
+    )
+    for key in ("body_bg", "body_color", "card_bg", "bar_fill", "axis_text", "grid_line", "table_header_bg"):
+        report.check(
+            f"theme: chart and page colour {key} changes when System follows the OS to dark",
+            as_light[key] is not None and as_light[key] != as_dark[key],
+            (as_light[key], as_dark[key]),
+        )
+    await page.set_color_scheme("light")
+    await wait_theme(page, "light")
+    back = await js(page, "window.__pt.colors()")
+    report.check(
+        "theme: System returns to the light colours when the OS goes light",
+        back["body_bg"] == as_light["body_bg"] and back["bar_fill"] == as_light["bar_fill"],
+        (back["body_bg"], as_light["body_bg"]),
+    )
+    # the choice survives a reload, and System still follows the OS afterwards
+    await page.set_color_scheme("dark")
+    await page.reload()
+    await route_ready(page, "/findings")
+    again = await theme_state(page)
+    report.check(
+        "theme: System survives a reload and follows the OS at once (dark)",
+        again["attr"] == "dark" and again["pref"] == "system" and again["stored"] == "system",
+        again,
+    )
+    await page.set_color_scheme("light")
+    await wait_theme(page, "light")
+    report.check(
+        "theme: after the reload System still follows the OS live (light)",
+        (await theme_state(page))["attr"] == "light",
+    )
+    # Light and Dark ignore the OS
+    for choice, other in (("light", "dark"), ("dark", "light")):
+        await page.click(f'[data-theme-choice="{choice}"]')
+        await wait_theme(page, choice)
+        await page.set_color_scheme(other)
+        await page.settle(0.4)
+        held = await theme_state(page)
+        report.check(
+            f"theme: {choice.title()} stays {choice} when the OS goes {other}",
+            held["attr"] == choice and held["stored"] == choice,
+            held,
+        )
+        await page.reload()
+        await route_ready(page, "/findings")
+        held = await theme_state(page)
+        report.check(
+            f"theme: {choice.title()} survives a reload while the OS is {other}",
+            held["attr"] == choice and held["pref"] == choice,
+            held,
+        )
+        await page.set_color_scheme("light")
+    # the graph re-themes on a System change too
+    await page.set_color_scheme("light")
+    await js(page, "window.localStorage.setItem('pathtrace.theme', 'system')")
+    await open_route(page, base, "/paths", scan, "", sentinel='[data-graph-id="merged"] .react-flow__node')
+    await graph_ready(page, "merged")
+    graph_light = await graph_info(page, "merged")
+    await page.set_color_scheme("dark")
+    await wait_theme(page, "dark")
+    graph_dark = await graph_info(page, "merged")
+    report.check(
+        "theme: graph node fill and label colour change when System follows the OS to dark",
+        graph_light["nodes"][0]["fill"] != graph_dark["nodes"][0]["fill"]
+        and graph_light["nodes"][0]["color"] != graph_dark["nodes"][0]["color"],
+        (graph_light["nodes"][0]["fill"], graph_dark["nodes"][0]["fill"]),
+    )
+    report.check(
+        "theme: the graph in System keeps its nodes and edges across the change",
+        len(graph_light["nodes"]) == len(graph_dark["nodes"])
+        and len(graph_light["edges"]) == len(graph_dark["edges"]),
+        (len(graph_light["nodes"]), len(graph_dark["nodes"])),
+    )
+    await page.set_color_scheme("light")
+    await wait_theme(page, "light")
+    await js(page, "window.localStorage.clear()")
 
 
 async def stage5_sweep_targets(base: str, scan: str) -> list[tuple[str, str, str | None]]:
@@ -5527,6 +5663,7 @@ async def run_workspace(
                     report.check(f"{_name}: no request left 127.0.0.1", not stray, stray[:4])
                 if not only:
                     await check_theme(report, page, server.base, scan)
+                    await check_theme_system(report, page, server.base, scan)
                     await check_contrast_both_themes(report, page, server.base, scan)
             report.fact("chrome", await page.eval("navigator.userAgent"))
     return report

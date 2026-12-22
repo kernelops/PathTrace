@@ -62,7 +62,7 @@ src/charts/    the SVG charts (bars, lines, scatter, heat map, waterfall, swim l
 src/graph/     the attack-path diagram: model, dagre layout, canvas, toolbar, details panel, first view (`viewport.ts`: a graph opens at zoom 0.7 or more, so node names are at least 9 px on screen)
 src/pipeline/  the Auto-response pipeline diagram; `runMode.ts` and `RunStrip.tsx` are "show this run" (a run's own times, route and faces on the diagram)
 src/mitre/     the matrix, coverage chart, technique drawer, sources
-src/theme/     light and dark colours as CSS variables, and the switch
+src/theme/     light and dark colours as CSS variables, and the Light, Dark and System switch (`pathtrace.theme` in localStorage holds light, dark or system; `public/theme-init.js` applies it before the first paint)
 ```
 
 `src/api/fixtures/*.json` is real API output for the demo workspace, written by

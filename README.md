@@ -79,7 +79,7 @@ make live-dashboard                       # your results in the dashboard: http:
 Run `make help` for every target. The lab is torn down after each session and rebuilt in about five minutes.
 
 ## The dashboard
-A React web app with nine pages and a light and a dark theme (the switch is at the top right; it follows your system until you pick one). `make dashboard` opens the demo data, `make live-dashboard` your own results. Both serve **http://127.0.0.1:8501**.
+A React web app with nine pages and a light and a dark theme (the Light, Dark and System switch is at the top right; System, the default, follows your operating system's colour scheme and changes with it while the page is open; your choice is remembered). `make dashboard` opens the demo data, `make live-dashboard` your own results. Both serve **http://127.0.0.1:8501**.
 | Page | Shows |
 |---|---|
 | Overview | counts by severity, score and CIS charts, the riskiest paths, trend across scans, spend |

@@ -10,8 +10,8 @@ attacker actually get from the outside to my data, and what is the one change th
 
 `make dashboard` opens the demo data and `make live-dashboard` your own results. Both serve
 **http://127.0.0.1:8501**, on this computer only. The page list is in the sidebar. The top bar has the scan
-selector and the **theme switch**, one button that flips between light and dark. The first visit follows the
-computer's setting; after you click it, your choice is remembered.
+selector and the **theme switch** with three choices: **Light**, **Dark** and **System**. System, the first-visit default, follows the
+computer's colour scheme and changes with it while the page is open; Light and Dark stay as they are. Your choice is remembered.
 Everything can be clicked: table headers sort, charts show the exact numbers when you hover, and rows, boxes and
 bars open a detail panel. `Esc` closes a panel. If the page says the UI is not built, run `make ui-build`.
 The old Streamlit version is `pathtrace dashboard --legacy`.
