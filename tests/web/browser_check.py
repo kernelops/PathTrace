@@ -1041,6 +1041,8 @@ async def check_alerts(report: Report, page: Page, base: str, scan: str, server:
 # ---------------------------------------------------------------- graphs and the Attack paths page
 
 MIN_EFFECTIVE_PX = 11
+# A graph opens at a zoom where its node names are at least this many pixels tall on screen.
+MIN_FIRST_VIEW_PX = 9
 
 
 def node_matches(node: dict[str, Any], query: str) -> bool:
@@ -1137,6 +1139,48 @@ def edge_counts(g: dict[str, Any]) -> dict[str, int]:
     return counts
 
 
+def first_view_px(g: dict[str, Any]) -> float | None:
+    """The smallest node-name size on screen at the graph's current zoom: CSS font size times the zoom."""
+    sizes = [n["font_px"] * g["zoom"] for n in g["nodes"] if n["font_px"]]
+    return min(sizes) if sizes else None
+
+
+def check_first_view_readable(report: Report, name: str, g: dict[str, Any]) -> None:
+    """A graph that opens too small to read passes every CSS check, so measure the size on screen."""
+    px = first_view_px(g)
+    report.check(
+        f"{name}: at first view node names are at least {MIN_FIRST_VIEW_PX}px on screen (font size x zoom)",
+        px is not None and px >= MIN_FIRST_VIEW_PX,
+        (None if px is None else round(px, 2), round(g["zoom"], 3)),
+    )
+    edge_px = min((x["font_px"] * g["zoom"] for x in g["labels"]), default=None)
+    report.fact(
+        f"first view {name}",
+        {
+            "zoom": round(g["zoom"], 3),
+            "node_name_px_on_screen": None if px is None else round(px, 1),
+            "edge_label_px_on_screen": None if edge_px is None else round(edge_px, 1),
+        },
+    )
+
+
+def inside_stage(g: dict[str, Any], slack: float = 0.5) -> list[str]:
+    """Ids of nodes and edge labels whose box sticks out of the graph's stage."""
+    stage = g["stage_box"]
+    out = []
+    for kind, items in (("node", g["nodes"]), ("label", g["labels"])):
+        for item in items:
+            b = item["box"]
+            if (
+                b["left"] < stage["left"] - slack
+                or b["top"] < stage["top"] - slack
+                or b["right"] > stage["right"] + slack
+                or b["bottom"] > stage["bottom"] + slack
+            ):
+                out.append(f"{kind}:{item['id']}")
+    return out
+
+
 def check_graph_drawn(
     report: Report,
     where: str,
@@ -1178,6 +1222,7 @@ def check_graph_drawn(
         bool(fonts) and min(fonts) >= 11,
         min(fonts) if fonts else None,
     )
+    check_first_view_readable(report, name, g)
     contrast = [n["contrast"] for n in g["nodes"] if n["contrast"] is not None]
     report.check(
         f"{name}: every node label has contrast >= 4.5 with its fill",
@@ -1615,6 +1660,18 @@ async def check_merged_interactions(report: Report, page: Page, graph: dict[str,
     await js(page, "document.querySelector('[data-graph-action=\"fit\"]').click()")
     await asyncio.sleep(0.6)
     fitted = await js(page, "window.__pt.viewport('merged')")
+    whole = await graph_info(page, "merged")
+    report.check(
+        "merged graph: Fit all puts every node and every edge label inside the graph's frame",
+        not inside_stage(whole),
+        inside_stage(whole)[:3],
+    )
+    await js(page, "document.querySelector('[data-graph-action=\"readable\"]').click()")
+    await asyncio.sleep(0.6)
+    again = await graph_info(page, "merged")
+    check_first_view_readable(report, "merged graph, Readable view button", again)
+    await js(page, "document.querySelector('[data-graph-action=\"fit\"]').click()")
+    await asyncio.sleep(0.6)
     report.check(
         "merged graph: the + button zooms in and Fit all brings the whole graph back",
         plus["scale"] > fitted["scale"] * 1.05 or plus["scale"] > actual_scale_hint(fitted),
@@ -3948,14 +4005,29 @@ async def check_pipeline(report: Report, page: Page, base: str, scan: str, api: 
         and all(x["font_px"] >= 11 for x in g["labels"]),
         (min(n["font_px"] for n in g["nodes"]), min(n["meta_font_px"] for n in g["nodes"])),
     )
-    report.fact(
-        "Auto-response pipeline at fit",
-        {
-            "zoom": round(g["zoom"], 3),
-            "label_px_on_screen": round(13 * g["zoom"], 1),
-            "nodes": len(g["nodes"]),
-            "edges": len(g["edges"]),
-        },
+    check_first_view_readable(report, "Auto-response pipeline", g)
+    first_zoom = g["zoom"]
+    await page.click('[data-action="fit"]')
+    await asyncio.sleep(0.6)
+    whole = await pipeline_graph(page)
+    report.check(
+        "Auto-response: Fit all puts every state and every edge label inside the diagram's frame",
+        not inside_stage(whole),
+        inside_stage(whole)[:3],
+    )
+    report.check(
+        "Auto-response: Fit all shows the whole pipeline, smaller than the opening view",
+        whole["zoom"] < first_zoom,
+        (round(whole["zoom"], 3), round(first_zoom, 3)),
+    )
+    await page.click('[data-action="start-view"]')
+    await asyncio.sleep(0.6)
+    back = await pipeline_graph(page)
+    check_first_view_readable(report, "Auto-response pipeline, Start of flow button", back)
+    report.check(
+        "Auto-response: the Start of flow button returns to the opening view",
+        abs(back["zoom"] - first_zoom) < 0.01,
+        (round(back["zoom"], 3), round(first_zoom, 3)),
     )
     # the face of each node: timed nodes print median, p95 and n; the others say they are not timed
     faces = await pipeline_faces(page)

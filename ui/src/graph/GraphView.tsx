@@ -18,6 +18,7 @@ import {
   type Highlight,
   type Selection,
 } from "./model";
+import { allTarget, pathTarget } from "./viewport";
 
 export interface GraphViewProps {
   /** Names this graph in the page (data-graph-id), for example "merged" or "before". */
@@ -114,6 +115,8 @@ export function GraphView({
   );
 
   const visible = useMemo(() => visibleSet(layoutInput, filters), [layoutInput, filters]);
+  const firstView = useMemo(() => pathTarget(layoutInput.nodes, layoutInput.edges, layout, reserveLabels), [layoutInput, layout, reserveLabels]);
+  const wholeView = useMemo(() => allTarget(layout, reserveLabels), [layout, reserveLabels]);
   const options = useMemo(() => new Map(paths.map((option) => [option.id, option])), [paths]);
 
   const highlight = useMemo<Highlight | null>(() => {
@@ -192,6 +195,8 @@ export function GraphView({
           fullscreen={fullscreen}
           onFullscreen={() => setFullscreen((value) => !value)}
           readable={readable}
+          firstView={firstView}
+          wholeView={wholeView}
           onReset={() => {
             setFilters(initialFilters);
             setPickedPath("");
@@ -223,6 +228,7 @@ export function GraphView({
               selection={selection}
               height={canvasHeight}
               fitKey={fitKey}
+              firstView={firstView}
               minimap={minimap && !compact}
               onSelect={select}
               onHover={onHover}

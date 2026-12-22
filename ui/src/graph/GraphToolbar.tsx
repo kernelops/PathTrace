@@ -5,6 +5,7 @@ import { formatNumber, titleCase } from "../lib/format";
 import type { PathOption } from "./DetailPanel";
 import { kindVar } from "./GraphCanvas";
 import { countBy, type GraphFilters } from "./model";
+import { useShowTarget, type ViewTarget } from "./viewport";
 
 export interface ToolbarProps {
   compact: boolean;
@@ -29,6 +30,9 @@ export interface ToolbarProps {
   onFullscreen: () => void;
   /** Where "100%" should centre: the selected node, else the first node. */
   readable: { x: number; y: number } | null;
+  /** The first view (attack-path nodes, readable text) and the whole graph. */
+  firstView: ViewTarget;
+  wholeView: ViewTarget;
   onReset: () => void;
   filtersActive: boolean;
 }
@@ -42,7 +46,8 @@ function toggle(set: ReadonlySet<string>, value: string): Set<string> {
 
 /** Search, filters, path highlight and the view buttons for one graph. */
 export function GraphToolbar(props: ToolbarProps) {
-  const { fitView, setCenter } = useReactFlow();
+  const { setCenter } = useReactFlow();
+  const show = useShowTarget();
   const { zoom } = useViewport();
   const { filters, onFilters, nodes, edges, compact } = props;
   const kindCounts = countBy(nodes, (node) => node.kind);
@@ -158,8 +163,23 @@ export function GraphToolbar(props: ToolbarProps) {
         </div>
       )}
       <div className="graph-toolbar-row graph-toolbar-view">
-        <button type="button" className="btn btn-small" onClick={() => void fitView({ padding: 0.05, minZoom: 0.05, maxZoom: 1, duration: 200 })} data-graph-action="fit">
+        <button
+          type="button"
+          className="btn btn-small"
+          title="Show the whole graph, however small the text gets"
+          onClick={() => show(props.wholeView, 200)}
+          data-graph-action="fit"
+        >
           Fit all
+        </button>
+        <button
+          type="button"
+          className="btn btn-small"
+          title="Back to the opening view: the nodes on attack paths, with text at least 9 px"
+          onClick={() => show(props.firstView, 200)}
+          data-graph-action="readable"
+        >
+          Readable view
         </button>
         <button
           type="button"

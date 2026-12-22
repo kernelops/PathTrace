@@ -6,6 +6,7 @@ import { SearchBox, ToggleChips } from "../components/controls";
 import { Field, FieldList } from "../components/Drawer";
 import { Text } from "../components/Text";
 import { layoutGraph, type LayoutNodeInput } from "../graph/layout";
+import { allTarget, flowTarget, useShowTarget, type ViewTarget } from "../graph/viewport";
 import { formatDuration, formatNumber } from "../lib/format";
 import { PipelineCanvas, type PipelineSelection } from "./PipelineCanvas";
 import {
@@ -296,12 +297,17 @@ function Zoom100({ focus, label }: { focus: { x: number; y: number } | null; lab
   );
 }
 
-function Fit() {
-  const { fitView } = useReactFlow();
+function ViewButtons({ whole, first }: { whole: ViewTarget; first: ViewTarget }) {
+  const show = useShowTarget();
   return (
-    <button type="button" className="btn btn-small" data-action="fit" onClick={() => void Promise.resolve(fitView({ padding: 0.04, minZoom: 0.05, maxZoom: 1, duration: 200 })).catch(() => undefined)}>
-      Fit all
-    </button>
+    <>
+      <button type="button" className="btn btn-small" data-action="fit" title="Show the whole pipeline, however small the text gets" onClick={() => show(whole, 200)}>
+        Fit all
+      </button>
+      <button type="button" className="btn btn-small" data-action="start-view" title="Back to the opening view: the start of the flow, with text at least 9 px" onClick={() => show(first, 200)}>
+        Start of flow
+      </button>
+    </>
   );
 }
 
@@ -356,6 +362,8 @@ export function PipelineView({
   const selectedEdge = selection?.kind === "edge" ? pipeline.edges.find((edge) => edge.id === selection.id) : undefined;
   const focusBox = layout.nodes.get(selectedNode?.id ?? pipeline.start_at);
   const focus = focusBox ? { x: focusBox.x + focusBox.width / 2, y: focusBox.y + focusBox.height / 2 } : null;
+  const firstView = useMemo(() => flowTarget(layout, pipeline.start_at, direction), [layout, pipeline.start_at, direction]);
+  const wholeView = useMemo(() => allTarget(layout, true), [layout]);
   const timedCount = pipeline.nodes.filter((node) => node.timed).length;
   const fitKey = `${[...kindsOff].sort().join(",")}|${direction}|${layout.width}|${layout.height}`;
   const kindCounts = EDGE_KINDS.map((item) => ({ ...item, count: pipeline.edges.filter((edge) => edge.kind === item.kind).length }));
@@ -379,7 +387,7 @@ export function PipelineView({
             <button type="button" className="btn btn-small" aria-pressed={minimap} onClick={() => setMinimap(!minimap)} data-action="minimap">
               Overview map
             </button>
-            <Fit />
+            <ViewButtons whole={wholeView} first={firstView} />
             <Zoom100 focus={focus} label={selectedNode ? selectedNode.label : "the first state"} />
             <button type="button" className="btn btn-small" onClick={() => { setMode("type"); setKindsOff(new Set(INITIAL_OFF)); setSearch(""); setSelection(null); setMinimap(false); }} data-action="reset">
               Reset
@@ -431,6 +439,7 @@ export function PipelineView({
               selection={selection}
               height={direction === "TB" ? 900 : 640}
               fitKey={fitKey}
+              firstView={firstView}
               minimap={minimap}
               onSelect={setSelection}
             />

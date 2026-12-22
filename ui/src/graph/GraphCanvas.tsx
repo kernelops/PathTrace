@@ -8,16 +8,16 @@ import {
   MiniMap,
   Position,
   ReactFlow,
-  useReactFlow,
   type Edge,
   type EdgeProps,
   type Node,
   type NodeProps,
 } from "@xyflow/react";
-import { memo, useEffect, useId, useMemo, type KeyboardEvent } from "react";
+import { memo, useId, useMemo, type KeyboardEvent } from "react";
 import type { GraphEdgeItem, GraphNodeItem } from "../api/types";
 import { routePath, type Box, type LayoutResult } from "./layout";
 import { edgeKey, type Highlight, type Selection } from "./model";
+import { useFirstView, useShowTarget, type ViewTarget } from "./viewport";
 
 export type ViewState = "normal" | "highlight" | "dim";
 
@@ -168,8 +168,10 @@ export interface GraphCanvasProps {
   highlight: Highlight | null;
   selection: Selection | null;
   height: number;
-  /** Changes when the picture should be fitted to the window again. */
+  /** Changes when the picture should be shown from its first view again. */
   fitKey: string;
+  /** What the first view shows: the nodes on attack paths at a readable zoom. */
+  firstView: ViewTarget;
   minimap: boolean;
   onSelect: (selection: Selection | null) => void;
   onHover: (hover: { kind: "node" | "edge"; id: string; x: number; y: number } | null) => void;
@@ -186,12 +188,13 @@ export function GraphCanvas({
   selection,
   height,
   fitKey,
+  firstView,
   minimap,
   onSelect,
   onHover,
 }: GraphCanvasProps) {
   const markerId = `pt${useId().replace(/[^a-zA-Z0-9]/g, "")}`;
-  const { fitView } = useReactFlow();
+  const show = useShowTarget();
   const renderAll = nodes.length <= RENDER_ALL_NODES && edges.length <= RENDER_ALL_EDGES;
 
   const flowNodes = useMemo<FlowNode[]>(
@@ -208,7 +211,7 @@ export function GraphCanvas({
           width,
           height,
           // The size is fixed by the layout, so React Flow need not wait to measure it. Without this a node
-          // that is replaced by a new object counts as "not measured" and fitView never runs.
+          // that is replaced by a new object counts as "not measured" until React Flow has measured it again.
           measured: { width, height },
           // Where the handles are, so edges can be drawn before (and without) any measuring.
           handles: [
@@ -262,13 +265,8 @@ export function GraphCanvas({
     [edges, layout, highlight, selection, showLabels, markerId, onSelect],
   );
 
-  useEffect(() => {
-    // Fit after React Flow has taken the new nodes in.
-    const timer = window.setTimeout(() => {
-      void Promise.resolve(fitView({ padding: 0.05, minZoom: 0.05, maxZoom: 1, duration: 0 })).catch(() => undefined);
-    }, 120);
-    return () => window.clearTimeout(timer);
-  }, [fitKey, fitView]);
+  // Open at a readable zoom after React Flow has taken the new nodes in.
+  useFirstView(firstView, fitKey, show);
 
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     if (event.key === "Escape") {
@@ -298,8 +296,6 @@ export function GraphCanvas({
         edgeTypes={EDGE_TYPES}
         minZoom={0.05}
         maxZoom={2.5}
-        fitView
-        fitViewOptions={{ padding: 0.05, minZoom: 0.05, maxZoom: 1 }}
         onlyRenderVisibleElements={!renderAll}
         nodesDraggable={false}
         nodesConnectable={false}

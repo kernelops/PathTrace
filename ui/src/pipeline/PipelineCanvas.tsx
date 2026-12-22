@@ -8,16 +8,16 @@ import {
   MiniMap,
   Position,
   ReactFlow,
-  useReactFlow,
   type Edge,
   type EdgeProps,
   type Node,
   type NodeProps,
 } from "@xyflow/react";
-import { memo, useEffect, useId, useMemo } from "react";
+import { memo, useId, useMemo } from "react";
 import type { PipelineEdge, PipelineNode } from "../api/types";
 import { Markers } from "../graph/GraphCanvas";
 import { routePath, type Box, type LayoutResult } from "../graph/layout";
+import { useFirstView, useShowTarget, type ViewTarget } from "../graph/viewport";
 import { faceTiming, KIND_OF_TYPE, type ColorBy } from "./model";
 
 type ViewState = "normal" | "highlight" | "dim";
@@ -134,14 +134,16 @@ export interface PipelineCanvasProps {
   selection: PipelineSelection | null;
   height: number;
   fitKey: string;
+  /** What the first view shows: the start of the flow at a readable zoom. */
+  firstView: ViewTarget;
   minimap: boolean;
   onSelect: (selection: PipelineSelection | null) => void;
 }
 
 /** The React Flow canvas of the pipeline. Positions come from the layout; nothing here moves a node. */
-export function PipelineCanvas({ nodes, edges, layout, mode, heat, highlight, selection, height, fitKey, minimap, onSelect }: PipelineCanvasProps) {
+export function PipelineCanvas({ nodes, edges, layout, mode, heat, highlight, selection, height, fitKey, firstView, minimap, onSelect }: PipelineCanvasProps) {
   const markerId = `pl${useId().replace(/[^a-zA-Z0-9]/g, "")}`;
-  const { fitView } = useReactFlow();
+  const show = useShowTarget();
   const flowNodes = useMemo<FlowNode[]>(
     () =>
       nodes.map((item) => {
@@ -198,12 +200,7 @@ export function PipelineCanvas({ nodes, edges, layout, mode, heat, highlight, se
       }),
     [edges, layout, highlight, selection, markerId, onSelect],
   );
-  useEffect(() => {
-    const timer = window.setTimeout(() => {
-      void Promise.resolve(fitView({ padding: 0.04, minZoom: 0.05, maxZoom: 1, duration: 0 })).catch(() => undefined);
-    }, 120);
-    return () => window.clearTimeout(timer);
-  }, [fitKey, fitView]);
+  useFirstView(firstView, fitKey, show);
   return (
     <div
       className="pt-flow"
@@ -234,8 +231,6 @@ export function PipelineCanvas({ nodes, edges, layout, mode, heat, highlight, se
         edgeTypes={EDGE_TYPES}
         minZoom={0.05}
         maxZoom={2.5}
-        fitView
-        fitViewOptions={{ padding: 0.04, minZoom: 0.05, maxZoom: 1 }}
         onlyRenderVisibleElements={false}
         nodesDraggable={false}
         nodesConnectable={false}

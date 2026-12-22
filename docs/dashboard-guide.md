@@ -50,6 +50,9 @@ This is the main page.
   **Red arrows are the cheapest fix.**
 - **What you can do:** drag to pan, Ctrl+scroll or the + button to zoom, hover for details. **Click a box** to see every path through
   it. Pick one path from the dropdown to light up just that route. Use the search box to find a resource.
+- **How a big graph opens:** at a size where the names can be read (13 px text at 70% zoom, about 9 px on screen), on the boxes that lie
+  on attack paths. A big graph therefore does not fit the window: drag to see the rest. **Fit all** shows the whole graph (the text
+  gets small) and **Readable view** goes back to the opening view. The small text on the arrows is about 8 px in the opening view.
 - **Ranked list:** the same paths as a table. Click a row to open it.
 - **One path in detail:** the chain, why it got its score (how exposed, how damaging, how easy), and the fix.
 
@@ -97,7 +100,8 @@ lane per rule. Each alert is joined to the attack paths it touches, with the pat
 ## 7. Auto-response: "how does the system fix things by itself?"
 
 The second mechanism. Inside AWS, EventBridge sees a dangerous change, a Step Functions workflow checks the
-safeguards, and a Lambda function undoes the change. The page draws that pipeline and prints, on each timed step, the median and p95 seconds over all saved runs.
+safeguards, and a Lambda function undoes the change. The page draws that pipeline, opened at a readable size on the start of the flow (**Fit all** shows all of it, **Start of flow**
+goes back), and prints, on each timed step, the median and p95 seconds over all saved runs.
 The **Runs** tab opens one run and draws its own four intervals. Other tabs list the runs, the 20 detection rules, the 10 remediation Lambdas, the
 safeguards (kill switch, a cooldown per resource, an hourly cap, a minimum severity, an approval timeout) and the
 actions that are only recorded, never done automatically. This page only reads saved runs and settings. It cannot
