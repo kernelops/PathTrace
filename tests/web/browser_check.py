@@ -4539,11 +4539,201 @@ async def check_auto_tabs(report: Report, page: Page, base: str, scan: str, api:
     )
 
 
+FRONT_DELIVERY = {
+    "EventBridge": "regional",
+    "IngestQueue": "regional",
+    "IngestFn": "regional",
+    "PollFn": "global",
+}
+
+
+def run_seconds(run: dict[str, Any], name: str) -> float | None:
+    for item in run["intervals"]:
+        if item["name"] == name:
+            return item["seconds"]  # type: ignore[no-any-return]
+    return None
+
+
+def on_route(node: dict[str, Any], run: dict[str, Any]) -> bool:
+    if node["group"] == "state":
+        return node["id"] in run["state_path"]
+    return FRONT_DELIVERY.get(node["id"]) == run["delivery"]
+
+
+def expected_face(node: dict[str, Any], run: dict[str, Any]) -> str:
+    """What a node must print for one run, worked out from the API's run and node, not from the page."""
+    if not on_route(node, run):
+        return "not reached"
+    own = [t for t in node["timing"] if not t.get("delivery") or t["delivery"] == run["delivery"]]
+    if own:
+        found: list[str] = []
+        missing: list[str] = []
+        for entry in own:
+            seconds = run_seconds(run, entry["interval"])
+            if seconds is None:
+                missing.append(entry["interval"])
+            else:
+                found.append(f"{entry['interval']} {fmt_duration(seconds)}")
+        return ", ".join(found + ([f"{', '.join(missing)}: no time"] if missing else []))
+    if node.get("within"):
+        name = node["within"]["interval"]
+        seconds = run_seconds(run, name)
+        return f"in {name}: no time" if seconds is None else f"in {name}: {fmt_duration(seconds)}"
+    return "not timed separately"
+
+
+def expected_route_kind(run: dict[str, Any]) -> str:
+    if run["effective_route"] == "remediate":
+        return "auto"
+    if run["effective_route"] == "approve":
+        return "human"
+    if run["declared_mode"] == "notify" or run["why_manual"] or run["status"] == "failed":
+        return "notify"
+    return "safeguard"
+
+
+async def check_pipeline_run_mode(
+    report: Report, page: Page, base: str, scan: str, api: dict[str, Any]
+) -> None:
+    """Show this run: every run switched on in turn, through the real select, read back from the DOM."""
+    runs, nodes = api["runs"], api["pipeline"]["nodes"]
+    await open_route(page, base, "/auto-response", scan)
+    await pipeline_graph(page)
+    options = await js(
+        page, "[...document.querySelector('[data-pipeline-control=\"run\"]').options].map(o => o.value)"
+    )
+    report.check(
+        "Auto-response: the Show control offers all runs (medians) and every run",
+        options == ["", *[r["run_id"] for r in runs]],
+        options,
+    )
+    before = await pipeline_faces(page)
+    report.check(
+        "Auto-response: with no run chosen the diagram shows medians and no run strip",
+        any("median" in (f["face"] or "") for f in before.values())
+        and await js(page, "document.querySelector('[data-run-strip]') === null"),
+    )
+    kinds = ("faces", "route", "marked", "times", "intervals", "readable", "clipped", "contrast", "overlap")
+    problems: dict[str, list[Any]] = {k: [] for k in kinds}
+    for number, run in enumerate(runs):
+        run_id = run["run_id"]
+        await select_option(page, '[data-pipeline-control="run"]', run_id)
+        await page.wait_for(f"!!document.querySelector('[data-run-strip=\"{run_id}\"]')")
+        await page.settle(0.4)
+        g = await pipeline_graph(page)
+        faces = await pipeline_faces(page)
+        wrong = [
+            (n["id"], faces[n["id"]]["face"], expected_face(n, run))
+            for n in nodes
+            if faces[n["id"]]["face"] != expected_face(n, run)
+        ]
+        problems["faces"] += [(run_id, *w) for w in wrong[:2]]
+        kind = await js(
+            page,
+            "((document.querySelector('[data-run-route]') || {getAttribute: () => null})"
+            ".getAttribute('data-run-route'))",
+        )
+        if kind != expected_route_kind(run):
+            problems["route"].append((run_id, kind, expected_route_kind(run)))
+        want_marked = {n["id"] for n in nodes if on_route(n, run)}
+        marked = {n["id"] for n in g["nodes"] if n["state"] == "highlight"}
+        dimmed = {n["id"] for n in g["nodes"] if n["state"] == "dim"}
+        if marked != want_marked or dimmed != {n["id"] for n in nodes} - want_marked:
+            problems["marked"].append((run_id, sorted(marked ^ want_marked)[:4]))
+        times = await js(
+            page,
+            "[...document.querySelectorAll('[data-run-time]')].map(e => [e.getAttribute('data-run-time'),"
+            " e.getAttribute('data-recorded'), e.textContent])",
+        )
+        for key, recorded, text in times:
+            has = run[key] is not None
+            if (recorded == "true") != has or has == ("not recorded" in text):
+                problems["times"].append((run_id, key, recorded, text))
+        shown = await js(
+            page,
+            "[...document.querySelectorAll('[data-run-interval], [data-run-metric]')].map(e => ["
+            "e.getAttribute('data-run-interval') || e.getAttribute('data-run-metric'),"
+            " e.getAttribute('data-recorded'), e.querySelector('.run-time-value').textContent])",
+        )
+        want = {i["name"]: i["seconds"] for i in run["intervals"]}
+        want |= {"mttd": run["mttd_s"], "mttr": run["mttr_s"]}
+        for key, recorded, text in shown:
+            seconds = want[key]
+            ok = (recorded == "false" and seconds is None and text.startswith("no time")) or (
+                recorded == "true" and seconds is not None and text == fmt_duration(seconds)
+            )
+            if not ok:
+                problems["intervals"].append((run_id, key, recorded, text))
+        if len(shown) != 6:
+            problems["intervals"].append((run_id, "count", len(shown)))
+        px = first_view_px(g)
+        if px is None or px < MIN_FIRST_VIEW_PX:
+            problems["readable"].append((run_id, px))
+        cut = [n["id"] for n in g["nodes"] if n["clipped"] or n["meta_clipped"]]
+        if cut or any(x["clipped"] for x in g["labels"]):
+            problems["clipped"].append((run_id, cut[:3]))
+        low = [n["id"] for n in g["nodes"] if n["contrast"] is None or n["contrast"] < 4.5]
+        if low:
+            problems["contrast"].append((run_id, low[:3]))
+        if g["node_overlaps"] or g["label_overlaps"] or g["label_node_overlaps"]:
+            problems["overlap"].append((run_id, g["node_overlaps"], g["label_overlaps"]))
+        if number == 0:
+            check_first_view_readable(report, f"Auto-response pipeline showing {run_id}", g)
+    messages = {
+        "faces": "every node prints what the API says for that run (its seconds, 'no time', 'not reached')",
+        "route": "the route word is auto, human, notify or safeguard, as the API's route and mode say",
+        "marked": "the route is the entry nodes of its delivery plus its state path, the rest are dimmed",
+        "times": "the five times show 'not recorded' exactly when the file has none",
+        "intervals": "the four intervals, MTTD and MTTR show the API's seconds, or 'no time' without one",
+        "readable": "node names stay at least 9px on screen",
+        "clipped": "no node or edge text is cut off",
+        "contrast": "every node label has contrast >= 4.5",
+        "overlap": "no two nodes or labels overlap",
+    }
+    for key, text in messages.items():
+        report.check(
+            f"Auto-response, each of {len(runs)} runs shown on its own: {text}",
+            not problems[key],
+            problems[key][:4],
+        )
+    unrecorded = sum(1 for r in runs for t in ("t0", "t1", "t2", "t3", "t4") if r[t] is None)
+    report.fact("Auto-response run mode", {"runs": len(runs), "unrecorded_times": unrecorded})
+    # the URL drives it too, and the drawer button on the runs table
+    await open_route(page, base, "/auto-response", scan, f"&show={quote(runs[0]['run_id'])}")
+    await page.wait_for(f"!!document.querySelector('[data-run-strip=\"{runs[0]['run_id']}\"]')")
+    report.check(
+        "Auto-response: ?show=<run> opens the pipeline on that run",
+        await js(page, "document.querySelector('[data-pipeline-control=\"run\"]').value")
+        == runs[0]["run_id"],
+    )
+    await open_route(page, base, "/auto-response", scan, "&tab=runs", '[data-table="auto-runs"]')
+    await page.click('[data-table="auto-runs"] tbody tr[data-row]', 0)
+    await page.wait_for("!!document.querySelector('[data-action=\"show-on-pipeline\"]')")
+    opened = await js(
+        page, "document.querySelector('[data-drawer-body=\"run\"]').getAttribute('data-run-id')"
+    )
+    await page.click('[data-action="show-on-pipeline"]')
+    await page.wait_for(f"!!document.querySelector('[data-run-strip=\"{opened}\"]')")
+    await pipeline_graph(page)
+    report.check(
+        "Auto-response: the button in a run's drawer on the runs table switches the pipeline to that run",
+        await js(page, "document.querySelector('[data-pipeline-control=\"run\"]').value") == opened,
+        opened,
+    )
+    # both themes: contrast and font size of the strip and the diagram in run mode
+    for theme in ("light", "dark"):
+        await set_theme(page, theme)
+        await pipeline_graph(page)
+        await measure_text(report, page, "Auto-response, one run shown")
+    await set_theme(page, "light")
+
+
 async def check_auto_response(report: Report, page: Page, base: str, scan: str, server: Server) -> None:
     api = server.get("/api/auto-response")
     if not report.check("Auto-response: the payload has runs", api["available"]):
         return
     await check_pipeline(report, page, base, scan, api)
+    await check_pipeline_run_mode(report, page, base, scan, api)
     await check_auto_tabs(report, page, base, scan, api)
     # theme: node fill in each colour mode, edge line, edge label, chart marks; contrast of the nodes
     seen: dict[str, dict[str, Any]] = {}
@@ -5214,6 +5404,28 @@ async def check_hostile_stage5(report: Report, page: Page, base: str, server: Se
         '[data-table="auto-runs"]',
     )
     await check_run_drawer_text(report, page, "Auto-response drawer", HOSTILE)
+    for run, kind in ((detail_run, "detail"), (resource_run, "resource")):
+        page.clear()
+        await open_route(
+            page, base, "/auto-response", scan, f"&show={quote(run['run_id'])}", '[data-graph-id="pipeline"]'
+        )
+        await page.wait_for(f"!!document.querySelector('[data-run-strip=\"{run['run_id']}\"]')")
+        await graph_ready(page, "pipeline")
+        strip = await js(page, "document.querySelector('[data-run-strip]').innerText")
+        facts = await js(page, "window.__pt.pageFacts()")
+        report.check(
+            f"hostile: the run {kind} is shown as text in the pipeline's run strip", HOSTILE in strip
+        )
+        report.check(
+            f"hostile: the pipeline in run mode creates no <img> and runs nothing ({kind})",
+            facts["images"] == 0 and facts["img_src_x"] == 0 and facts["pwn"] == "undefined",
+            facts["images"],
+        )
+        report.check(
+            f"hostile: no console error and no request to x with the {kind} shown on the pipeline",
+            not page.problems() and not any(u.endswith("/x") for u in page.requests),
+            page.problems()[:3],
+        )
     for run, kind in ((detail_run, "detail"), (resource_run, "resource")):
         for technique in run["techniques"][:1]:
             await open_route(

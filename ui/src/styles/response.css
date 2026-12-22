@@ -389,6 +389,69 @@ ul.chips .chip:not(.chip-mitre) {
 .pipeline-note {
   margin: 0;
 }
+.run-strip {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  padding: 0.75rem 0.9rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  min-width: 0;
+}
+.run-strip-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem 1rem;
+}
+.run-strip-head h3 {
+  margin: 0;
+  flex: 1 1 18rem;
+  min-width: 0;
+  font-size: 1rem;
+}
+.run-strip p {
+  margin: 0;
+}
+.run-times,
+.run-intervals {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.run-times li,
+.run-intervals li {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  min-width: 9rem;
+  padding: 0.35rem 0.6rem;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface-2);
+}
+.run-times li[data-recorded="false"],
+.run-intervals li[data-recorded="false"] {
+  border-style: dashed;
+}
+.run-time-key {
+  font-size: 0.75rem;
+  color: var(--text-muted);
+}
+.run-time-value {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.btn-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
 
 /* ---------- MITRE matrix ---------- */
 .mx-filters {

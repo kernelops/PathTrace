@@ -33,7 +33,16 @@ function Section({ title, id, children }: { title: string; id: string; children:
  * Everything the page knows about one run: its fields, the four intervals as a waterfall, the rule and the
  * event that started it, the techniques, the route and the safeguards, the change and how to undo it.
  */
-export function RunDetail({ run, where }: { run: RunFull; where: "response" | "auto-response" }) {
+export function RunDetail({
+  run,
+  where,
+  onShowOnPipeline,
+}: {
+  run: RunFull;
+  where: "response" | "auto-response";
+  /** On the Auto-response page: switch the pipeline diagram to this run. */
+  onShowOnPipeline?: () => void;
+}) {
   const { link } = useScan();
   const facts = patternFacts(run.rule.pattern);
   const target = where === "response" ? "/auto-response" : "/response";
@@ -173,7 +182,17 @@ export function RunDetail({ run, where }: { run: RunFull; where: "response" | "a
           <JsonTree value={run.undo.steps} defaultDepth={1} />
         </Section>
       )}
-      <p>
+      <p className="btn-row">
+        {onShowOnPipeline && (
+          <button type="button" className="btn" onClick={onShowOnPipeline} data-action="show-on-pipeline">
+            Show this run on the pipeline
+          </button>
+        )}
+        {where === "response" && (
+          <Link className="btn" to={link(`/auto-response?show=${encodeURIComponent(run.run_id)}`)} data-link="pipeline">
+            Show this run on the pipeline
+          </Link>
+        )}
         <Link
           className="btn"
           to={link(where === "response" ? `/auto-response?tab=runs&run=${encodeURIComponent(run.run_id)}` : `/response?open=${encodeURIComponent(run.run_id)}`)}

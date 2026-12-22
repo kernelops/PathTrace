@@ -22,6 +22,8 @@ import {
   wrapLabel,
   type ColorBy,
 } from "./model";
+import { FRONT_DELIVERY, routeHighlight, runFace, type RunFace } from "./runMode";
+import { RunStrip } from "./RunStrip";
 
 const CHAR_PX = 6.3;
 const WRAP_CHARS = 20;
@@ -32,7 +34,6 @@ const MODES: { id: ColorBy; label: string; help: string }[] = [
   { id: "median", label: "Median time", help: "Colour by the median time of the interval the node ends. States inside an interval have no time of their own and stay grey." },
   { id: "runs", label: "Run count", help: "Colour by how many runs went through the state." },
 ];
-const FRONT_DELIVERY: Record<string, string> = { EventBridge: "regional", IngestQueue: "regional", IngestFn: "regional", PollFn: "global" };
 
 function metaWidth(node: PipelineNode): number {
   const line = Math.max(faceTiming(node).length, `${node.type} ${node.runs} runs`.length + 4);
@@ -84,12 +85,17 @@ function StatsTable({ node }: { node: PipelineNode }) {
 function NodePanel({
   node,
   runs,
+  face,
+  shownRun,
   onJump,
   onOpenRun,
   onClose,
 }: {
   node: PipelineNode;
   runs: RunFull[];
+  /** What the shown run did at this node, when the diagram shows one run. */
+  face: RunFace | null;
+  shownRun: RunFull | null;
   onJump: (id: string) => void;
   onOpenRun: (id: string) => void;
   onClose: () => void;
@@ -174,6 +180,22 @@ function NodePanel({
           </ul>
         )}
       </section>
+      {face && shownRun && (
+        <section data-section="this-run">
+          <h3>
+            This run (<Text value={shownRun.run_id} mono />)
+          </h3>
+          <p data-field="run-face">
+            {face.reached ? (
+              <>
+                The run went through this state. Time: <strong>{face.text}</strong>.
+              </>
+            ) : (
+              <>The run did not reach this state (worked out from its status).</>
+            )}
+          </p>
+        </section>
+      )}
       <section data-section="timing">
         <h3>Time</h3>
         {node.timed ? (
@@ -315,10 +337,15 @@ export function PipelineView({
   pipeline,
   runs,
   onOpenRun,
+  shownRun,
+  onShowRun,
 }: {
   pipeline: AutoResponse["pipeline"];
   runs: RunFull[];
   onOpenRun: (id: string) => void;
+  /** The run the diagram shows on its own, or null for the medians of all runs. */
+  shownRun: RunFull | null;
+  onShowRun: (id: string | null) => void;
 }) {
   const [mode, setMode] = useState<ColorBy>("type");
   const [kindsOff, setKindsOff] = useState<Set<string>>(() => new Set(INITIAL_OFF));
@@ -347,7 +374,15 @@ export function PipelineView({
         .map((node) => node.id),
     );
   }, [pipeline.nodes, search]);
+  const faces = useMemo<ReadonlyMap<string, RunFace> | null>(
+    () => (shownRun ? new Map(pipeline.nodes.map((node) => [node.id, runFace(node, shownRun)])) : null),
+    [pipeline.nodes, shownRun],
+  );
   const highlight = useMemo(() => {
+    if (shownRun) {
+      const route = routeHighlight(pipeline.nodes, pipeline.edges, shownRun);
+      return matches ? { nodes: new Set([...route.nodes].filter((id) => matches.has(id))), edges: route.edges } : route;
+    }
     if (selection?.kind === "node") return neighbourhood(selection.id, edges);
     if (selection?.kind === "edge") {
       const edge = edges.find((item) => item.id === selection.id);
@@ -357,13 +392,14 @@ export function PipelineView({
       return { nodes: matches, edges: new Set(edges.filter((edge) => matches.has(edge.src) && matches.has(edge.dst)).map((edge) => edge.id)) };
     }
     return null;
-  }, [selection, edges, matches]);
+  }, [shownRun, pipeline.nodes, pipeline.edges, selection, edges, matches]);
   const selectedNode = selection?.kind === "node" ? pipeline.nodes.find((node) => node.id === selection.id) : undefined;
   const selectedEdge = selection?.kind === "edge" ? pipeline.edges.find((edge) => edge.id === selection.id) : undefined;
   const focusBox = layout.nodes.get(selectedNode?.id ?? pipeline.start_at);
   const focus = focusBox ? { x: focusBox.x + focusBox.width / 2, y: focusBox.y + focusBox.height / 2 } : null;
   const firstView = useMemo(() => flowTarget(layout, pipeline.start_at, direction), [layout, pipeline.start_at, direction]);
   const wholeView = useMemo(() => allTarget(layout, true), [layout]);
+  const hiddenRouteEdges = shownRun && highlight ? [...highlight.edges].filter((id) => !edges.some((edge) => edge.id === id)).length : 0;
   const timedCount = pipeline.nodes.filter((node) => node.timed).length;
   const fitKey = `${[...kindsOff].sort().join(",")}|${direction}|${layout.width}|${layout.height}`;
   const kindCounts = EDGE_KINDS.map((item) => ({ ...item, count: pipeline.edges.filter((edge) => edge.kind === item.kind).length }));
@@ -380,6 +416,17 @@ export function PipelineView({
                 </button>
               ))}
             </div>
+            <label className="select-filter" title="Show the medians of all runs, or the times and the route of one run">
+              <span>Show</span>
+              <select value={shownRun?.run_id ?? ""} onChange={(event) => onShowRun(event.target.value || null)} aria-label="Show" data-pipeline-control="run">
+                <option value="">All runs (medians)</option>
+                {runs.map((run) => (
+                  <option key={run.run_id} value={run.run_id}>
+                    {run.run_id} · {run.rule_id} · {run.status}
+                  </option>
+                ))}
+              </select>
+            </label>
             <SearchBox value={search} onChange={setSearch} label="Search states" placeholder="Search states" />
             <button type="button" className="btn btn-small" aria-pressed={direction === "LR"} onClick={() => setDirection(direction === "TB" ? "LR" : "TB")} data-action="direction" title="Lay the states out from top to bottom or from left to right">
               {direction === "TB" ? "Layout: top to bottom" : "Layout: left to right"}
@@ -389,7 +436,7 @@ export function PipelineView({
             </button>
             <ViewButtons whole={wholeView} first={firstView} />
             <Zoom100 focus={focus} label={selectedNode ? selectedNode.label : "the first state"} />
-            <button type="button" className="btn btn-small" onClick={() => { setMode("type"); setKindsOff(new Set(INITIAL_OFF)); setSearch(""); setSelection(null); setMinimap(false); }} data-action="reset">
+            <button type="button" className="btn btn-small" onClick={() => { setMode("type"); setKindsOff(new Set(INITIAL_OFF)); setSearch(""); setSelection(null); setMinimap(false); onShowRun(null); }} data-action="reset">
               Reset
             </button>
           </div>
@@ -413,13 +460,15 @@ export function PipelineView({
               {matches ? ` ${matches.size} match the search.` : ""}
             </span>
           </div>
-          <p className="graph-help">Click a node or an edge for its comment, retry policy and timing. Drag to pan, Ctrl and scroll to zoom. Choice and Catch edges carry their condition or error as a label.{kindsOff.has("catch") ? " Catch edges are switched off so the main flow stays readable: switch Catch on to see where each failure goes." : ""}</p>
+          <p className="graph-help">Click a node or an edge for its comment, retry policy and timing. Drag to pan, Ctrl and scroll to zoom. Choice and Catch edges carry their condition or error as a label. Pick a run in Show to mark its route and print its own times on each state.{hiddenRouteEdges > 0 ? ` The route of this run uses ${hiddenRouteEdges} Catch edge${hiddenRouteEdges === 1 ? "" : "s"} that ${hiddenRouteEdges === 1 ? "is" : "are"} switched off: switch Catch on to see ${hiddenRouteEdges === 1 ? "it" : "them"}.` : ""}{kindsOff.has("catch") ? " Catch edges are switched off so the main flow stays readable: switch Catch on to see where each failure goes." : ""}</p>
         </div>
+        {shownRun && <RunStrip run={shownRun} onClear={() => onShowRun(null)} />}
         <div className={`graph-main${selection ? " graph-main-split" : ""}`}>
           <div
             className="graph-stage"
             role="group"
             aria-label="Response pipeline"
+            data-shown-run={shownRun?.run_id ?? ""}
             data-chart="graph"
             data-graph-id="pipeline"
             data-nodes={pipeline.nodes.length}
@@ -435,6 +484,7 @@ export function PipelineView({
               layout={layout}
               mode={mode}
               heat={heat}
+              faces={faces}
               highlight={highlight}
               selection={selection}
               height={direction === "TB" ? 900 : 640}
@@ -448,6 +498,8 @@ export function PipelineView({
             <NodePanel
               node={selectedNode}
               runs={runs}
+              face={faces?.get(selectedNode.id) ?? null}
+              shownRun={shownRun}
               onJump={(id) => setSelection({ kind: "node", id })}
               onOpenRun={onOpenRun}
               onClose={() => setSelection(null)}

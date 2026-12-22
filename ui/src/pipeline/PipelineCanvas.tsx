@@ -19,6 +19,7 @@ import { Markers } from "../graph/GraphCanvas";
 import { routePath, type Box, type LayoutResult } from "../graph/layout";
 import { useFirstView, useShowTarget, type ViewTarget } from "../graph/viewport";
 import { faceTiming, KIND_OF_TYPE, type ColorBy } from "./model";
+import type { RunFace } from "./runMode";
 
 type ViewState = "normal" | "highlight" | "dim";
 
@@ -28,6 +29,8 @@ interface NodeData extends Record<string, unknown> {
   mode: ColorBy;
   state: ViewState;
   selected: boolean;
+  /** One run's face for this node, in "show this run" mode; null shows the medians of all runs. */
+  run: RunFace | null;
 }
 interface EdgeData extends Record<string, unknown> {
   item: PipelineEdge;
@@ -51,7 +54,7 @@ const STATUS_OF_KIND: Record<PipelineEdge["kind"], string> = {
 };
 
 const StepNode = memo(function StepNode({ data }: NodeProps<FlowNode>) {
-  const { item, heat, mode, state, selected } = data;
+  const { item, heat, mode, state, selected, run } = data;
   const timed = item.timed;
   return (
     <div
@@ -66,17 +69,25 @@ const StepNode = memo(function StepNode({ data }: NodeProps<FlowNode>) {
       data-runs={item.runs}
       data-state={state}
       data-selected={selected ? "true" : "false"}
+      data-run-state={run ? (run.reached ? "reached" : "not-reached") : undefined}
+      data-run-timed={run ? (run.timed ? "true" : "false") : undefined}
     >
       <Handle type="target" position={Position.Left} className="pt-handle" isConnectable={false} />
       <div className="pt-node-label">{item.label}</div>
       <div className="pt-node-meta">
         <span className="pt-node-type">{item.type}</span>
-        <span className="pt-badge" data-badge="runs" title="Runs that went through this state (worked out from each run's status)">
-          {item.runs} {item.runs === 1 ? "run" : "runs"}
-        </span>
+        {run ? (
+          <span className="pt-badge" data-badge="route" title="Whether this run went through the state (worked out from its status)">
+            {run.reached ? "on route" : "off route"}
+          </span>
+        ) : (
+          <span className="pt-badge" data-badge="runs" title="Runs that went through this state (worked out from each run's status)">
+            {item.runs} {item.runs === 1 ? "run" : "runs"}
+          </span>
+        )}
       </div>
       <div className="pt-node-counts" data-face="timing">
-        {faceTiming(item)}
+        {run ? run.text : faceTiming(item)}
       </div>
       <Handle type="source" position={Position.Right} className="pt-handle" isConnectable={false} />
     </div>
@@ -130,6 +141,8 @@ export interface PipelineCanvasProps {
   layout: LayoutResult;
   mode: ColorBy;
   heat: (node: PipelineNode) => number;
+  /** The faces of one run, by node id, in "show this run" mode; null shows the medians of all runs. */
+  faces: ReadonlyMap<string, RunFace> | null;
   highlight: { nodes: Set<string>; edges: Set<string> } | null;
   selection: PipelineSelection | null;
   height: number;
@@ -141,7 +154,7 @@ export interface PipelineCanvasProps {
 }
 
 /** The React Flow canvas of the pipeline. Positions come from the layout; nothing here moves a node. */
-export function PipelineCanvas({ nodes, edges, layout, mode, heat, highlight, selection, height, fitKey, firstView, minimap, onSelect }: PipelineCanvasProps) {
+export function PipelineCanvas({ nodes, edges, layout, mode, heat, faces, highlight, selection, height, fitKey, firstView, minimap, onSelect }: PipelineCanvasProps) {
   const markerId = `pl${useId().replace(/[^a-zA-Z0-9]/g, "")}`;
   const show = useShowTarget();
   const flowNodes = useMemo<FlowNode[]>(
@@ -152,6 +165,7 @@ export function PipelineCanvas({ nodes, edges, layout, mode, heat, highlight, se
         const boxHeight = box?.height ?? 70;
         const state: ViewState = !highlight ? "normal" : highlight.nodes.has(item.id) ? "highlight" : "dim";
         const selected = selection?.kind === "node" && selection.id === item.id;
+        const face = faces?.get(item.id) ?? null;
         return {
           id: item.id,
           type: "step",
@@ -166,11 +180,11 @@ export function PipelineCanvas({ nodes, edges, layout, mode, heat, highlight, se
           draggable: false,
           connectable: false,
           selected,
-          ariaLabel: `${item.label}, ${item.type}, ${faceTiming(item)}`,
-          data: { item, heat: heat(item), mode, state, selected },
+          ariaLabel: `${item.label}, ${item.type}, ${face ? face.text : faceTiming(item)}`,
+          data: { item, heat: heat(item), mode, state, selected, run: face },
         };
       }),
-    [nodes, layout, highlight, selection, mode, heat],
+    [nodes, layout, highlight, selection, mode, heat, faces],
   );
   const flowEdges = useMemo<FlowEdge[]>(
     () =>

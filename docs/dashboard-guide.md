@@ -102,7 +102,15 @@ lane per rule. Each alert is joined to the attack paths it touches, with the pat
 The second mechanism. Inside AWS, EventBridge sees a dangerous change, a Step Functions workflow checks the
 safeguards, and a Lambda function undoes the change. The page draws that pipeline, opened at a readable size on the start of the flow (**Fit all** shows all of it, **Start of flow**
 goes back), and prints, on each timed step, the median and p95 seconds over all saved runs.
-The **Runs** tab opens one run and draws its own four intervals. Other tabs list the runs, the 20 detection rules, the 10 remediation Lambdas, the
+**Show** (above the diagram) switches it to one run: the diagram then prints that run's own seconds on each step (received, alerted,
+verified, and the time the states in between sat inside "acted"), marks the run's route and dims what it did not reach, and a strip
+above it gives the route in words (**Automatic**, **Human approval**, **Notify only**, **Skipped by a safeguard**), the five times t0 to t4,
+the four intervals, MTTD and MTTR. A time the file does not hold says "not recorded", an interval without a time says "no time" and a
+state the run never reached says "not reached"; none of them is shown as zero. The route and the state path are worked out from the
+run's status and times, because the file keeps five times per run, not one per state. "Skipped by a safeguard" is only said for a run
+whose rule would have acted; the file records which safeguard stopped it only when it was the minimum severity. A run's drawer on the
+**Runs** tab has **Show this run on the pipeline**, and **Back to all runs** returns to the medians. The **Runs** tab also draws a run's
+four intervals. Other tabs list the runs, the 20 detection rules, the 10 remediation Lambdas, the
 safeguards (kill switch, a cooldown per resource, an hourly cap, a minimum severity, an approval timeout) and the
 actions that are only recorded, never done automatically. This page only reads saved runs and settings. It cannot
 change AWS.

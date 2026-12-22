@@ -89,7 +89,7 @@ A React web app with nine pages and a light and a dark theme (the switch is at t
 | Verification | the V0 to V6 checks for a fix, the patch, the path before and after, the evidence bundle |
 | Alerts | detection alerts on a timeline, joined to the attack paths they touch, with the before and after path score |
 | Response | what the response plane did on its own, MTTD and MTTR distributions, Approve, Deny and Undo |
-| Auto-response | the second mechanism drawn as a pipeline: EventBridge, Step Functions and the remediation Lambdas that patch the account on their own, with the timing of each step, the rules, the safeguards and the approval queue |
+| Auto-response | the second mechanism drawn as a pipeline: EventBridge, Step Functions and the remediation Lambdas that patch the account on their own, with the timing of each step (medians of all runs, or one chosen run's own times and route), the rules, the safeguards and the approval queue |
 | MITRE ATT&CK | the IaaS matrix (ATT&CK v20.1) coloured by what PathTrace detects, checks and finds, coverage, gaps and a drawer per technique with its sources |
 The page and the API listen on `127.0.0.1` only. Nothing is loaded from the internet. Account text is always shown as plain text. Approve and Undo are the only buttons that change AWS: each asks for a fresh MFA code and works only as the scoped fix role.
 The built app is committed in `src/pathtrace/web/static/`, so `pip install -e ".[dashboard]"` is enough to run it. Node 22 is only needed to change the UI: `make ui-install`, `make ui-dev`, `make ui-build`, `make ui-check` (see `ui/README.md`). The old Streamlit dashboard is still there as `pathtrace dashboard --legacy`.

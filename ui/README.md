@@ -60,7 +60,7 @@ src/pages/     one file per page; pages/runs/ holds the Response run table and d
 src/api/       typed fetch client, hooks, types, and fixtures/*.json (real API output, see below)
 src/charts/    the SVG charts (bars, lines, scatter, heat map, waterfall, swim lane, timeline)
 src/graph/     the attack-path diagram: model, dagre layout, canvas, toolbar, details panel, first view (`viewport.ts`: a graph opens at zoom 0.7 or more, so node names are at least 9 px on screen)
-src/pipeline/  the Auto-response pipeline diagram
+src/pipeline/  the Auto-response pipeline diagram; `runMode.ts` and `RunStrip.tsx` are "show this run" (a run's own times, route and faces on the diagram)
 src/mitre/     the matrix, coverage chart, technique drawer, sources
 src/theme/     light and dark colours as CSS variables, and the switch
 ```

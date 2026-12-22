@@ -435,6 +435,7 @@ function AutoBody({ data }: { data: AutoData }) {
   const lambdaName = query.get("lambda") || null;
   const route = query.get("route");
   const run = data.runs.find((item) => item.run_id === runId) ?? null;
+  const shownRun = data.runs.find((item) => item.run_id === query.get("show")) ?? null;
   const rule = data.rules.find((item) => item.id === ruleId) ?? null;
   const lambda = data.lambdas.find((item) => item.action === lambdaName) ?? null;
   const openRun = (id: string) => query.set({ run: id }, false);
@@ -454,8 +455,8 @@ function AutoBody({ data }: { data: AutoData }) {
       </MetricGrid>
       <Tabs label="Auto-response views" value={tab} onChange={(id) => query.set({ tab: id === "pipeline" ? null : id, run: null, rule: null, lambda: null, route: null }, false)} tabs={TABS.map((item) => ({ ...item, count: item.id === "runs" ? data.runs.length : item.id === "rules" ? data.rules.length : item.id === "lambdas" ? data.lambdas.length : item.id === "queue" ? data.queue.length + data.undoable.length : undefined }))} />
       {tab === "pipeline" && (
-        <Card title="Pipeline" subtitle="EventBridge and the poll Lambda feed the queue and the ingest Lambda, which starts the Step Functions state machine. Medians and p95 are of the interval each timed node ends." id="pipeline-card">
-          <PipelineView pipeline={data.pipeline} runs={data.runs} onOpenRun={openRun} />
+        <Card title="Pipeline" subtitle="EventBridge and the poll Lambda feed the queue and the ingest Lambda, which starts the Step Functions state machine. Medians and p95 are of the interval each timed node ends; pick one run in Show for its own times and route." id="pipeline-card">
+          <PipelineView pipeline={data.pipeline} runs={data.runs} onOpenRun={openRun} shownRun={shownRun} onShowRun={(id) => query.set({ show: id }, false)} />
         </Card>
       )}
       {tab === "runs" && (
@@ -523,7 +524,7 @@ function AutoBody({ data }: { data: AutoData }) {
       {tab === "safeguards" && <SafeguardsTab data={data} />}
       {tab === "queue" && <QueueTab data={data} />}
       <Drawer open={run !== null} onClose={() => query.set({ run: null }, false)} wide title={run ? <Text value={run.run_id} mono /> : ""} subtitle={run ? <Text value={`${run.rule_id} ${run.title}`} /> : undefined}>
-        {run && <RunDetail run={run} where="auto-response" />}
+        {run && <RunDetail run={run} where="auto-response" onShowOnPipeline={() => query.set({ tab: null, run: null, show: run.run_id }, false)} />}
       </Drawer>
       <RuleDrawer rule={rule} runs={data.runs} onClose={() => query.set({ rule: null }, false)} onRun={(id) => query.set({ rule: null, run: id }, false)} />
       <LambdaDrawer item={lambda} runs={data.runs} onClose={() => query.set({ lambda: null }, false)} onRule={(id) => query.set({ lambda: null, tab: "rules", rule: id }, false)} onRun={(id) => query.set({ lambda: null, run: id }, false)} />
