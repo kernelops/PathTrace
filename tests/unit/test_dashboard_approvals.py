@@ -248,3 +248,20 @@ def test_the_prompt_says_what_the_person_must_do():
     assert gate().confirmation_prompt(PATCH_ID) == f"MFA code to apply {PATCH_ID}"
     assert gate().confirmation_prompt("pt-auto-4", "undo") == "MFA code to undo pt-auto-4"
     assert not Approvals(None).mfa_required and Approvals(None).bundle is None
+
+
+def test_an_executor_built_from_another_copy_of_the_class_still_loads(monkeypatch):
+    """A bundle built from a second copy of ExecutorBundle (a module imported twice) is still a bundle."""
+    import sys
+    import types
+
+    class OtherCopy:  # the same shape, but not the current ExecutorBundle class
+        executor, authenticate, label, mfa_required = object(), staticmethod(lambda code: None), "other", True
+
+    module = types.ModuleType("second_copy_bundle")
+    module.make = OtherCopy
+    monkeypatch.setitem(sys.modules, "second_copy_bundle", module)
+    assert load_executor("second_copy_bundle:make").label == "other"
+    module.make = lambda: object()
+    with pytest.raises(TypeError, match="ExecutorBundle"):
+        load_executor("second_copy_bundle:make")

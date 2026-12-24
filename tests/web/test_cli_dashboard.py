@@ -1,8 +1,7 @@
-"""`pathtrace dashboard`: the web UI by default, Streamlit with --legacy. Nothing is started."""
+"""`pathtrace dashboard` starts the web UI. Nothing is really started."""
 
 import importlib.util
 import subprocess
-import sys
 from pathlib import Path
 
 import pytest
@@ -51,7 +50,7 @@ def test_missing_build_exits_2_and_says_how_to_build(monkeypatch, capsys):
     monkeypatch.setattr(serve, "run", lambda *a, **k: pytest.fail("must not serve without a build"))
     assert main(["dashboard"]) == 2
     err = capsys.readouterr().err
-    assert "make ui-build" in err and "--legacy" in err
+    assert "make ui-build" in err and "--legacy" not in err
 
 
 def test_missing_workspace_and_busy_port_exit_2(monkeypatch, tmp_path, capsys):
@@ -71,16 +70,6 @@ def test_missing_starlette_or_uvicorn_says_what_to_install(monkeypatch, capsys):
     monkeypatch.setattr(importlib.util, "find_spec", lambda name: None)
     assert main(["dashboard"]) == 2
     assert "pathtrace[dashboard]" in capsys.readouterr().err
-
-
-def test_legacy_starts_streamlit_and_not_the_web_server(monkeypatch, tmp_path):
-    seen: dict = {}
-    monkeypatch.setattr(serve, "run", lambda *a, **k: pytest.fail("--legacy must not start the web server"))
-    monkeypatch.setattr(
-        subprocess, "call", lambda command, env=None, cwd=None: seen.update(command=command) or 0
-    )
-    assert main(["dashboard", "--legacy", "--workspace", str(tmp_path)]) == 0
-    assert seen["command"][:4] == [sys.executable, "-m", "streamlit", "run"]
 
 
 def test_makefile_dashboard_target_runs_pathtrace_dashboard():

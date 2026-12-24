@@ -1,8 +1,5 @@
 """`pathtrace report` and `pathtrace dashboard`. The dashboard test mocks the process; nothing is started."""
 
-import importlib.util
-import subprocess
-import sys
 from pathlib import Path
 
 import pytest
@@ -60,44 +57,3 @@ def test_report_reports_bad_input_with_exit_code_2(tmp_path, capsys, extra, mess
 def test_report_error_text_cannot_carry_control_characters(tmp_path, capsys):
     assert main(["report", "--workspace", str(tmp_path / "x\x1b[31m"), "--out", str(tmp_path / "o")]) == 2
     assert "\x1b" not in capsys.readouterr().err
-
-
-# ---------- dashboard ----------
-
-
-def test_dashboard_says_what_to_install_when_streamlit_is_missing(monkeypatch, capsys):
-    monkeypatch.setattr(importlib.util, "find_spec", lambda name: None)
-    called = []
-    monkeypatch.setattr(subprocess, "call", lambda *a, **k: called.append(a) or 0)
-    assert main(["dashboard", "--legacy"]) == 2
-    assert "pathtrace[dashboard]" in capsys.readouterr().err and called == []
-
-
-def test_dashboard_starts_streamlit_on_localhost_with_the_workspace(monkeypatch, tmp_path):
-    seen: dict = {}
-    monkeypatch.setattr(importlib.util, "find_spec", lambda name: object())
-
-    def fake_call(command, env=None, cwd=None):
-        seen.update(command=command, env=env, cwd=cwd)
-        return 0
-
-    monkeypatch.setattr(subprocess, "call", fake_call)
-    assert main(["dashboard", "--legacy", "--workspace", str(tmp_path), "--port", "8765"]) == 0
-    command = seen["command"]
-    assert command[:4] == [sys.executable, "-m", "streamlit", "run"]
-    assert command[4].replace("\\", "/").endswith("pathtrace/dashboard/app.py")
-    assert command[command.index("--server.address") + 1] == "127.0.0.1"
-    assert command[command.index("--server.port") + 1] == "8765"
-    assert seen["env"]["PATHTRACE_WORKSPACE"] == str(tmp_path.resolve())
-    assert (Path(seen["cwd"]) / ".streamlit" / "config.toml").is_file()  # so the theme is read
-
-
-def test_dashboard_without_options_leaves_the_workspace_and_port_alone(monkeypatch):
-    seen: dict = {}
-    monkeypatch.setattr(importlib.util, "find_spec", lambda name: object())
-    monkeypatch.delenv("PATHTRACE_WORKSPACE", raising=False)
-    monkeypatch.setattr(
-        subprocess, "call", lambda command, env=None, cwd=None: seen.update(command=command, env=env) or 0
-    )
-    assert main(["dashboard", "--legacy"]) == 0
-    assert "--server.port" not in seen["command"] and "PATHTRACE_WORKSPACE" not in seen["env"]

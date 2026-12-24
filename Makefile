@@ -46,7 +46,7 @@ fmt:           ## auto-format
 typecheck:     ## mypy
 	mypy
 
-dashboard:     ## run the web dashboard on the demo data at http://127.0.0.1:8501 (--legacy for Streamlit)
+dashboard:     ## run the web dashboard on the demo data at http://127.0.0.1:8501
 	pathtrace dashboard
 
 live-dashboard: ## dashboard on YOUR lab results (data/live), with Approve/Undo on live AWS via pt-apply + MFA

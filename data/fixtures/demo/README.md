@@ -4,7 +4,7 @@ Hand-made data for the dashboard and the reports, built from the synthetic lab
 (`tests/unit/lab_builder.py`). It stands in for the real snapshots (handoff H3), the response runs (N6),
 the sweeper (N1) and provenance (N5) until those exist. Nothing here came from AWS.
 
-    streamlit run src/pathtrace/dashboard/app.py          # opens on this folder
+    pathtrace dashboard --workspace data/fixtures/demo    # opens on this folder
     pathtrace report --workspace data/fixtures/demo --out reports
 
 | Path | What it is |

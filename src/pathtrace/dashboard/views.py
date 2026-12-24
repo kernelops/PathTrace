@@ -1,12 +1,11 @@
 """What each page shows, as plain Python (phase S9, task S9.1).
 
-Every function takes a `Workspace` and returns dicts, lists and numbers. Nothing here imports Streamlit, so
-each page's content is tested without a browser, and the report generator reads the same views the dashboard
-does, so the two cannot disagree. The Streamlit files in `pages/` only lay these values out.
+Every function takes a `Workspace` and returns dicts, lists and numbers. Nothing here draws anything, so each
+page's content is tested without a browser, and the web API and the report generator read the same views, so
+they cannot disagree.
 
 Text that came from the account (names, tags, descriptions, pulse names, details) is passed through unchanged
-and is only ever shown as plain text. The pages never render it as markdown or HTML, and the report escapes
-it.
+and is only ever shown as plain text. The UI never renders it as markup, and the report escapes it.
 """
 
 import io

@@ -26,7 +26,6 @@ PACKAGES = [
     "pathtrace.agent",
     "pathtrace.agent.providers",
     "pathtrace.dashboard",
-    "pathtrace.dashboard.pages",
     "pathtrace.report",
 ]
 

@@ -180,8 +180,7 @@ Nine pages, in a React app with a light and a dark theme. Open it with `make liv
 the internet. The sidebar has the page list; the top bar has the **Scan** selector and the theme switch (Light, Dark or
 System; System, the default, follows the computer's colour scheme live; the choice is remembered). The Attack paths, Provenance and Verification pages also have an **Attack path**
 picker, named by route ("62 internet → s3:pt-customer-data (4 hops)": risk score, start, target, length). Clicking a
-row in any path table or a node in the big graph opens it too. The old Streamlit dashboard is still available as
-`pathtrace dashboard --legacy`.
+row in any path table or a node in the big graph opens it too.
 
 | Page | What's on it | What to say |
 |---|---|---|

@@ -1039,9 +1039,7 @@ def _report(args: argparse.Namespace) -> int:
 
 
 def _dashboard(args: argparse.Namespace) -> int:
-    """Start the dashboard on this machine only: the React UI, or Streamlit with --legacy."""
-    if args.legacy:
-        return _dashboard_legacy(args)
+    """Start the dashboard (the React UI and its API) on this machine only."""
     import importlib.util
 
     if any(importlib.util.find_spec(name) is None for name in ("starlette", "uvicorn")):
@@ -1055,8 +1053,7 @@ def _dashboard(args: argparse.Namespace) -> int:
 
     if not serve.ui_built():
         print(
-            "pathtrace: error: the web UI is not built. Run `make ui-build` (needs Node 22), "
-            "or use `pathtrace dashboard --legacy` for the Streamlit dashboard.",
+            "pathtrace: error: the web UI is not built. Run `make ui-build` (needs Node 22).",
             file=sys.stderr,
         )
         return 2
@@ -1073,33 +1070,6 @@ def _dashboard(args: argparse.Namespace) -> int:
     except KeyboardInterrupt:
         pass
     return 0
-
-
-def _dashboard_legacy(args: argparse.Namespace) -> int:
-    """Start the Streamlit dashboard on this machine only. Needs `pip install 'pathtrace[dashboard]'`."""
-    import importlib.util
-    import os
-    import subprocess  # noqa: S404 - runs Streamlit with a fixed argument list
-
-    from pathtrace.dashboard.workspace import REPO
-
-    if importlib.util.find_spec("streamlit") is None:
-        print(
-            "pathtrace: error: the dashboard needs Streamlit: pip install 'pathtrace[dashboard]'",
-            file=sys.stderr,
-        )
-        return 2
-    env = dict(os.environ)
-    if args.workspace:
-        env["PATHTRACE_WORKSPACE"] = str(Path(args.workspace).resolve())
-    app = REPO / "src" / "pathtrace" / "dashboard" / "app.py"
-    command = [sys.executable, "-m", "streamlit", "run", str(app), "--server.address", "127.0.0.1"]
-    # The page modules live in dashboard/pages/, which Streamlit would list as a second, broken menu.
-    command += ["--client.showSidebarNavigation", "false"]
-    if args.port:
-        command += ["--server.port", str(args.port)]
-    # From the repository root, so Streamlit reads .streamlit/config.toml (theme, localhost only).
-    return subprocess.call(command, env=env, cwd=REPO)  # noqa: S603 - our interpreter, fixed arguments
 
 
 def _precompute(args: argparse.Namespace) -> int:
@@ -1438,12 +1408,7 @@ def build_parser() -> argparse.ArgumentParser:
     dashboard.add_argument(
         "--workspace", metavar="DIR", help="a workspace folder (default: data/fixtures/demo)"
     )
-    dashboard.add_argument(
-        "--port", type=int, help="port to listen on (default: 8501 for the web UI, Streamlit's for --legacy)"
-    )
-    dashboard.add_argument(
-        "--legacy", action="store_true", help="run the old Streamlit dashboard instead of the web UI"
-    )
+    dashboard.add_argument("--port", type=int, help="port to listen on (default: 8501)")
     dashboard.set_defaults(handler=_dashboard)
 
     pre = commands.add_parser(

@@ -15,7 +15,7 @@ make dashboard          # demo data, http://127.0.0.1:8501
 make live-dashboard     # your own results (data/live), with Approve and Undo on live AWS
 ```
 
-Both run `pathtrace dashboard`. `pathtrace dashboard --legacy` starts the old Streamlit dashboard instead. If
+Both run `pathtrace dashboard`. If
 `static/index.html` is missing, `pathtrace dashboard` says so and exits with code 2; run `make ui-build`.
 
 ## Change it (needs Node 22 or newer)

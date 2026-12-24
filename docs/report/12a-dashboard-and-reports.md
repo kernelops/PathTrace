@@ -4,7 +4,7 @@
 
 ## What it is
 
-A Streamlit dashboard with eight pages and a report generator that writes one HTML and one PDF file per scan.
+A React dashboard with nine pages, served by a small local Python API, and a report generator that writes one HTML and one PDF file per scan.
 Both work offline from a folder of saved scans, called a workspace. Neither calls AWS. The one action that can
 change an account is Approve (and Undo) on the Response page, and it is switched off unless an executor is
 connected.
@@ -22,13 +22,13 @@ connected.
 
 ## Design decisions
 
-**One data layer.** The pages call plain functions in `dashboard/views.py` that return data. The report
-generator calls the same functions, so the dashboard and the report cannot disagree. Streamlit is an optional
-dependency, and the tests for the data layer and the reports run without it.
+**One data layer.** The web API calls plain functions in `dashboard/views.py` that return data. The report
+generator calls the same functions, so the dashboard and the report cannot disagree. Starlette and uvicorn (which
+serve the React app) are an optional dependency, and the tests for the data layer and the reports run without them.
 
 **Account text is never rendered as markup.** Names, tags and evidence can contain text an attacker chose. The
-pages show it only through `st.text`, `st.code` and dataframes, and never through `st.markdown`, `st.write` or
-`st.html`. The HTML report escapes every string, and carries a Content-Security-Policy that allows no script
+React pages show it only as text, including inside graph labels and tooltips, and the source never injects HTML
+(no `dangerouslySetInnerHTML` or `innerHTML`). The HTML report escapes every string, and carries a Content-Security-Policy that allows no script
 and no outside resource. The tests plant `<script>` and attribute-breaking text in bucket names and read the
 output.
 
@@ -68,8 +68,8 @@ that came from fixtures. A reader can tell from the report what it does not know
 ## How it was tested
 
 The data layer has unit tests on the demo workspace (three scans of the synthetic lab with attack events,
-OTX fixtures and response runs). The pages are run with Streamlit's `AppTest`, which executes the app without a
-browser. The approval gate has tests for each refusal (no executor, wrong state, verifier rejection, bad MFA
+OTX fixtures and response runs). The web API has its own tests (`tests/web`), and a script drives every page in a real
+headless Chrome against the demo and live data, checking what is drawn, the theme switch and a hostile-name case. The approval gate has tests for each refusal (no executor, wrong state, verifier rejection, bad MFA
 code). The PDF is checked by parsing its structure, and by `pypdf` where installed.
 
 ## Limits

@@ -29,7 +29,7 @@ Rules for the day:
   two live SSH demos, or show N6 first and N7 second.
 - Credentials last about an hour. Load them just before the live parts.
 - If AWS or the network fails, run `make dashboard`. It opens the built-in demo data and needs no AWS.
-- The dashboard is the React web app at **http://127.0.0.1:8501** (this computer only). Use the theme switch in the top bar (Light, Dark or System, which follows the computer): dark reads better on a projector, light on paper. If it says the UI is not built, run `make ui-build` (needs Node 22). `pathtrace dashboard --legacy` is the old Streamlit version.
+- The dashboard is the React web app at **http://127.0.0.1:8501** (this computer only). Use the theme switch in the top bar (Light, Dark or System, which follows the computer): dark reads better on a projector, light on paper. If it says the UI is not built, run `make ui-build` (needs Node 22).
 
 ## 1. Overview page (1 minute)
 

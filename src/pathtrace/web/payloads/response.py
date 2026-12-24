@@ -1,7 +1,7 @@
 """The Response page: every field of every response run, the approval queue, undo, the audit log.
 
 The runs come from `responses.json`. A click on Approve, Deny or Undo is kept by the approval gate
-(`Approvals.status`) for the session, and it overrides the file's status here, as in the Streamlit page.
+(`Approvals.status`) for the session, and it overrides the file's status here.
 """
 
 from typing import Any

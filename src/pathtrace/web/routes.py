@@ -66,7 +66,7 @@ def _find_run(ws: Workspace, run_id: str) -> ResponseRun | None:
 
 
 def _verify_hook(ws: Workspace, scan: str) -> Callable[[Any], Any]:
-    """The verifier the gate runs before Approve (as `dashboard/app.py` builds it for Streamlit)."""
+    """The verifier the gate runs before Approve against the scan the page is showing)."""
 
     def verify(patch: Any) -> Any:
         verifier = ws.verifier(scan)

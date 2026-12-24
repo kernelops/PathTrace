@@ -1,48 +1,40 @@
-# Dashboard and reports (phase S9)
-> **The default dashboard is now the React app** (`pathtrace dashboard`, `make dashboard`, `make live-dashboard`;
-> source in `ui/`, server in `src/pathtrace/web/`, built files in `src/pathtrace/web/static/`, see `ui/README.md`).
-> It listens on `127.0.0.1:8501` only. This folder is the **Streamlit legacy dashboard**, kept working behind
-> `pathtrace dashboard --legacy`, plus the code the web API reuses: `views.py`, `workspace.py`,
-> `approvals.py` (the Approve and Undo gate, unchanged) and `precompute.py`. The rest of this page describes
-> the Streamlit version.
->
-> To build the React app: `make ui-install` (npm packages, Node 22), `make ui-build` (writes
-> `src/pathtrace/web/static/`, which is committed) and `make ui-check` (lint, type check, tests, build). `make ui-dev`
-> runs the hot-reload dev server. Running the app needs no Node, only `pip install -e ".[dashboard]"`.
+# Dashboard data layer and reports (phase S9)
 
-A Streamlit dashboard with six pages, and an HTML and PDF report generator. Both work offline from a
-folder of saved scans (a *workspace*). Neither calls AWS. The one action that can change an account is
-Approve (and Undo) on the Response page, and it is off unless an executor is connected.
+The dashboard you open is the React app: `pathtrace dashboard`, `make dashboard` (demo data) and `make live-dashboard`
+(your own results). Its source is in `ui/`, its server in `src/pathtrace/web/`, and its built files in
+`src/pathtrace/web/static/` (see `ui/README.md`). It listens on `127.0.0.1:8501` only.
+
+This folder is what that server and `pathtrace report` read from. Nothing here draws a page:
+
+| File | What it is |
+|---|---|
+| `workspace.py` | reads a workspace folder (below), builds each scan's graph and paths, keeps an optional `cache/` |
+| `views.py` | each page's content as plain dicts and numbers; the web API and the report both call it, so they cannot disagree |
+| `approvals.py` | the Approve and Undo gate in front of the executor (below) |
+| `precompute.py` | `pathtrace precompute`: saves every path's verified fix so pages open instantly |
+| `inputs.py` | the shapes of the input files (below) |
+
+It and the report work offline from a folder of saved scans (a *workspace*). Neither calls AWS. The one action that
+can change an account is Approve (and Undo) on the Response page, and it is off unless an executor is connected.
 
 ## Run it
 
 ```
 pip install -e ".[dashboard]"
-pathtrace dashboard --legacy                     # the demo workspace, data/fixtures/demo
-pathtrace dashboard --legacy --workspace my-scans --port 8600
+pathtrace dashboard                              # the demo workspace, data/fixtures/demo
+pathtrace dashboard --workspace my-scans --port 8600
 pathtrace report --workspace my-scans --out reports      # HTML and PDF for every scan
 pathtrace report --from snapshot.json --out reports --formats html
 ```
 
-For your own lab results, `make live-dashboard` gathers them into `data/live`, runs `pathtrace precompute` and
-starts the React dashboard with the live executor. Precompute builds each scan's attack graph and verifies a fix for
-every path once (about 2 to 3 minutes per scan on 8 processes) and saves them in `<workspace>/cache/`, so every
-page and every path opens instantly, even after a restart. A saved result is checked against a fingerprint of
-the snapshot, the assumed-breach list and the replay set, and is ignored when they change. Without a `cache/`
-folder nothing is written and pages compute on first view, as before.
+For your own lab results, `make live-dashboard` gathers them into `data/live`, runs `pathtrace precompute` and starts
+the dashboard with the live executor. Precompute builds each scan's attack graph and verifies a fix for every path
+once (about 2 to 3 minutes per scan on 8 processes) and saves them in `<workspace>/cache/`, so every page and every
+path opens instantly, even after a restart. A saved result is checked against a fingerprint of the snapshot, the
+assumed-breach list and the replay set, and is ignored when they change. Without a `cache/` folder nothing is written
+and fixes are computed on first view.
 
-The look (dark theme) comes from `.streamlit/config.toml`, which Streamlit reads when started from the
-repository root; `pathtrace dashboard --legacy` does that.
-
-The attack-path graphs are block diagrams drawn by vis-network (installed with `pyvis`, so nothing is fetched
-from the internet): boxes coloured by kind joined by labelled arrows. Drag a box, scroll to zoom, drag the
-background to pan, hover for details. Click a box or an arrow to see what it is and highlight the attack paths
-that use it, pick a whole path from the list, or search for a resource by name. The code is
-`dashboard/graphview.py`; account names reach it only as escaped JSON and are shown with `textContent` or on a
-canvas, never as HTML. The bar charts are Altair. Click a row in a path table to open that path.
-
-The dashboard binds to 127.0.0.1 only. `PATHTRACE_WORKSPACE` sets the folder when you run
-`streamlit run src/pathtrace/dashboard/app.py` yourself.
+The server binds to 127.0.0.1 only. Text that came from the account is shown as plain text and never as markup.
 
 ## Workspace layout
 
@@ -61,26 +53,17 @@ The dashboard binds to 127.0.0.1 only. `PATHTRACE_WORKSPACE` sets the folder whe
 ```
 
 A missing optional file only hides what it feeds. A file that cannot be read or does not fit its contract is
-listed in the sidebar and on the page that needs it. It never crashes the dashboard.
+listed on the page that needs it. It never crashes the dashboard.
 
 `replay.yaml` and `assumed_breach.yaml` fall back to `labs/replay_manual.yaml` and
 `labs/assumed_breach.yaml`.
 
-## Pages
+## What the pages read
 
-| Page | Shows |
-| --- | --- |
-| Overview | counts by severity, trend across scans, spend (when hygiene.json exists) |
-| Findings | posture findings, filterable, grouped by CIS area |
-| Attack paths | every path merged into one interactive block diagram, the ranked list, and one path: its chain, score breakdown, cheapest fix, proposed fix |
-| Provenance | who made each edge of a path possible, and how sure we are |
-| Response | pipeline runs, MTTD and MTTR, Approve and Undo |
-| Verification | a pass/fail badge per check V0 to V6, the patch, the chain before and after, what changed, the evidence bundle |
-
-Alerts and hygiene are not pages: they appear in the report (`pathtrace report`), which reads the same
-`views.py`. The pages call `views.py`, which is plain data. The report generator uses the same views, so the dashboard
-and the report cannot disagree. Text that came from the account is only ever shown with `st.text`,
-`st.code` or a dataframe, never as Markdown or HTML.
+The web UI has nine pages (see `ui/README.md` and `docs/dashboard-guide.md`). Each one is a view in `views.py` or a
+payload in `src/pathtrace/web/payloads/`: Overview, Findings, Alerts, Attack paths, Provenance, Verification,
+Response, Auto-response and MITRE ATT&CK. The report (`pathtrace report`) reads the same views, so the UI and the
+report cannot disagree.
 
 ## Input files for other phases
 
@@ -98,7 +81,7 @@ EventBridge, `t2` alert recorded (MTTD = t2 - t0), `t3` action done, `t4` verifi
 
 `delivery` is `regional` (the event reached EventBridge) or `global` (the event was an IAM, global STS or console
 sign-in call, recorded in us-east-1 where this account cannot run EventBridge, so it was found by polling
-CloudTrail). It defaults to `regional`. The Response page and the report give MTTD and MTTR for each separately,
+CloudTrail). It defaults to `regional`. The Response and Auto-response pages and the report give MTTD and MTTR for each separately,
 because polled events are detected minutes later. `mode` is `auto`, `human` or `notify`. `status` is `done`, `awaiting_approval`, `approved`, `denied`,
 `failed` or `undone`. A run that waits for approval carries its `patch` in the 14-operation language. A
 run that can be undone carries its `undo` record.
@@ -157,8 +140,7 @@ replay set, edges with no provenance, fixes without V5 and V6, recorded OTX answ
 
 * N5, N6 and N1 and N8: produce the three input files above.
 * N7: provide an `ExecutorBundle` factory for `PATHTRACE_EXECUTOR`.
-* `pyproject.toml` already has a `dashboard` extra with `streamlit` and `pyvis`. `pyvis` is not used;
-  graphs are drawn with `st.graphviz_chart`.
+* `pyproject.toml` has a `dashboard` extra with `starlette` and `uvicorn`, which serve the React app.
 * There is no `report/asff.py`. It would export findings to Security Hub, which the Free plan does not allow.
 
 ## Demo data

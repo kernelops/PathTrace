@@ -1,4 +1,4 @@
-"""What each dashboard page shows. The views are plain data, so no Streamlit or browser is needed."""
+"""What each dashboard page shows. The views are plain data, so no browser is needed."""
 
 import json
 import shutil

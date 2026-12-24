@@ -14,7 +14,6 @@ selector and the **theme switch** with three choices: **Light**, **Dark** and **
 computer's colour scheme and changes with it while the page is open; Light and Dark stay as they are. Your choice is remembered.
 Everything can be clicked: table headers sort, charts show the exact numbers when you hover, and rows, boxes and
 bars open a detail panel. `Esc` closes a panel. If the page says the UI is not built, run `make ui-build`.
-The old Streamlit version is `pathtrace dashboard --legacy`.
 
 ## The two selectors
 
