@@ -278,4 +278,22 @@ describe("MITRE ATT&CK", () => {
     expect(document.querySelector('[data-field="assumptions"]')?.textContent).toBe(String(fixtures.mitreSources.counts.assumptions));
     expect(fixtures.mitreSources.rows.filter((row) => row.assumption).every((row) => row.reason)).toBe(true);
   });
+  it("says where the lines of the Sources table come from, so no two numbers answer one question", async () => {
+    renderApp("/mitre?scan=vuln&tab=sources");
+    await waitFor(() => expect(document.querySelector('[data-field="from-rules"]')).not.toBeNull());
+    const rows = fixtures.mitreSources.rows;
+    const fromRules = rows.filter((row) => row.table === "detections").length;
+    expect(document.querySelector('[data-field="rows"]')?.textContent).toBe(String(rows.length));
+    expect(document.querySelector('[data-field="from-rules"]')?.textContent).toBe(String(fromRules));
+    expect(document.querySelector('[data-field="from-files"]')?.textContent).toBe(String(rows.length - fromRules));
+    expect(document.body.textContent).toContain("Lines in the table below");
+    expect(document.body.textContent).not.toContain("Mapping rows");
+  });
+  it("names the Overview tile for what it counts: items in the mapping files", async () => {
+    renderApp("/mitre?scan=vuln");
+    await waitFor(() => expect(document.querySelector('[data-metric="rows"]')).not.toBeNull());
+    const tile = document.querySelector('[data-metric="rows"]');
+    expect(tile?.textContent).toContain("Items in the mapping files");
+    expect(tile?.textContent).toContain(`${fixtures.mitre.totals.mapping_entries} technique entries`);
+  });
 });

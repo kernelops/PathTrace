@@ -25,6 +25,8 @@ const MARGIN = { top: 10, right: 28, bottom: 46, left: 168 };
 const DOT = 10;
 const STEP = DOT + 2;
 const MIN_ROW = 66;
+const TICK_GAP = 58;
+const LOG_TICKS = [0, 1, 2, 5, 10, 20, 30, 60, 120, 300, 600, 1800, 3600, 7200, 14400, 43200, 86400];
 
 /** The first free height for a dot at x: slots go 0, -1, +1, -2, +2 ... steps from the lane's centre. */
 function place(placed: { x: number; y: number }[], x: number): number {
@@ -69,17 +71,30 @@ export function Distribution({
   const wide = top > 0 && top / Math.max(low, 0.5) > 25;
   const kind = override ?? (wide ? "log" : "linear");
   const innerWidth = Math.max(240, width - MARGIN.left - MARGIN.right);
-  const domainMax = top > 0 ? top * 1.04 : 1;
+  // The axis ends on a label, so the largest value can always be read from it. A log axis ends on the first of
+  // the usual times at or above the largest value; a linear one is rounded up to a tick with `nice`.
+  const wantTicks = Math.max(3, Math.floor(innerWidth / 110));
+  let domainMax = 1;
+  let candidates: number[] = [0, 1];
+  if (kind === "log") {
+    domainMax = top > 0 ? (LOG_TICKS.find((tick) => tick >= top) ?? top) : 1;
+    candidates = LOG_TICKS.filter((tick) => tick <= domainMax);
+  } else {
+    const nice = scaleLinear().domain([0, top > 0 ? top : 1]).nice(wantTicks);
+    domainMax = nice.domain()[1] ?? 1;
+    candidates = nice.ticks(wantTicks);
+  }
+  if (candidates[candidates.length - 1] !== domainMax) candidates.push(domainMax);
   const x = kind === "log" ? scaleSymlog().constant(1).domain([0, domainMax]).range([0, innerWidth]) : scaleLinear().domain([0, domainMax]).range([0, innerWidth]);
-  const candidates =
-    kind === "log"
-      ? [0, 1, 2, 5, 10, 20, 30, 60, 120, 300, 600, 1800, 3600, 7200, 14400, 43200, 86400].filter((tick) => tick <= domainMax)
-      : (scaleLinear().domain([0, domainMax]).ticks(Math.max(3, Math.floor(innerWidth / 110))) as number[]);
-  // keep a tick only when there is room for its label after the one before
+  // keep a tick only when there is room for its label after the one before, but never drop the last one
   const ticks: number[] = [];
   for (const tick of candidates) {
     const last = ticks[ticks.length - 1];
-    if (last === undefined || x(tick) - x(last) >= 58) ticks.push(tick);
+    if (last === undefined || x(tick) - x(last) >= TICK_GAP) ticks.push(tick);
+  }
+  if (ticks[ticks.length - 1] !== domainMax) {
+    while (ticks.length > 1 && x(domainMax) - x(ticks[ticks.length - 1] ?? 0) < TICK_GAP) ticks.pop();
+    ticks.push(domainMax);
   }
   // Lay out each lane: dots dodge each other, so the lane is as tall as its tallest stack needs.
   const measured = groups.map((group) => {
@@ -105,7 +120,7 @@ export function Distribution({
     show(event, point.title, [{ label: "Time", value: tickLabel(point.value), color }, ...point.lines], onSelect ? "Click to open the run" : undefined);
 
   return (
-    <div className="dist" ref={ref} role="group" aria-label={ariaLabel} data-chart="distribution" data-scale={kind} data-groups={groups.length} data-points={all.length}>
+    <div className="dist" ref={ref} role="group" aria-label={ariaLabel} data-chart="distribution" data-scale={kind} data-groups={groups.length} data-points={all.length} data-axis-max={domainMax}>
       <div className="dist-tools">
         <span className="dist-unit">Time in {unit}</span>
         <div className="button-row dist-scale" role="group" aria-label="Scale">

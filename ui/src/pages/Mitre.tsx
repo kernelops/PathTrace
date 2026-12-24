@@ -116,8 +116,10 @@ function filtersFrom(query: ReturnType<typeof useQuery>): MatrixFilters {
 function SourcesTab() {
   const sources = useMitreSources();
   return (
-    <Async state={sources} what="the mapping rows">
-      {(data) => (
+    <Async state={sources} what="the mapping lines">
+      {(data) => {
+        const fromRules = data.rows.filter((row) => row.table === "detections").length;
+        return (
         <>
           <Card title="Dataset" subtitle="The ATT&CK subset this page reads. It is committed in the repository and never fetched while you use the interface.">
             <FieldList>
@@ -131,14 +133,15 @@ function SourcesTab() {
               <Field label="Dataset file"><Text value={data.files.dataset} mono /></Field>
               <Field label="Mapping tables"><Text value={data.files.tables.join(", ")} mono /></Field>
               <Field label="Detection rules"><Text value={data.files.detections} mono /></Field>
-              <Field label="Mapping rows"><span data-field="rows">{data.counts.rows}</span> ({data.counts.sourced} sourced, <span data-field="assumptions">{data.counts.assumptions}</span> assumptions)</Field>
+              <Field label="Lines in the table below"><span data-field="rows">{data.counts.rows}</span> ({data.counts.sourced} sourced, <span data-field="assumptions">{data.counts.assumptions}</span> assumptions)</Field>
+              <Field label="Where the lines come from"><span data-field="from-files">{data.rows.length - fromRules}</span> technique entries in the mapping files, <span data-field="from-rules">{fromRules}</span> from the detection rules</Field>
             </FieldList>
             <p className="mx-copyright" data-field="copyright">
               <Text value={data.source.copyright} />
             </p>
           </Card>
-          <Card title={`Every mapping row (${data.rows.length})`} subtitle="Each row says which technique it maps to, where the claim comes from, and, for an assumption, why it is one. A row that is not an assumption is stated by this project's own rule or script, or by MITRE's description of the technique.">
-            <DataTable id="mapping-rows" label="Mapping rows" rows={data.rows} columns={mappingColumns()} rowKey={(r, i) => `${r.source}-${r.id}-${r.technique}-${i}`} pageSize={25} exportName="attack-mapping-rows" initialSort={{ column: "source", dir: "asc" }} />
+          <Card title={`Every mapping line (${data.rows.length})`} subtitle="Each line says which technique it maps to, where the claim comes from, and, for an assumption, why it is one. A line that is not an assumption is stated by this project's own rule or script, or by MITRE's description of the technique.">
+            <DataTable id="mapping-rows" label="Mapping lines" rows={data.rows} columns={mappingColumns()} rowKey={(r, i) => `${r.source}-${r.id}-${r.technique}-${i}`} pageSize={25} exportName="attack-mapping-rows" initialSort={{ column: "source", dir: "asc" }} />
           </Card>
           <Card title={`Checks and paths with no technique (${data.no_technique.length})`} subtitle="These have no honest technique, so none is forced on them.">
             <DataTable
@@ -157,7 +160,8 @@ function SourcesTab() {
             />
           </Card>
         </>
-      )}
+        );
+      }}
     </Async>
   );
 }
@@ -367,7 +371,7 @@ function MitreBody({ data, techniqueId }: { data: MitreAnswer; techniqueId: stri
         <Metric id="gaps" label="Gaps" value={formatNumber(gaps)} sub="IaaS techniques with no evidence" tone={gaps > 0 ? "warn" : "ok"} to={`?${new URLSearchParams({ ...Object.fromEntries(query.params), tab: "gaps" }).toString()}`} />
         <Metric id="assumption-only" label="Assumption only" value={formatNumber(data.totals.assumption_only)} sub="every mapping to them is a judgement call" />
         <Metric id="tactics" label="Tactics with techniques" value={formatNumber(data.tactics.filter((t) => !t.empty).length)} sub={`of ${data.tactics.length}; ${data.empty_tactics.length} have no IaaS technique`} />
-        <Metric id="rows" label="Mapping rows" value={formatNumber(data.totals.mapping_rows)} sub={`${data.totals.assumption_entries} of ${data.totals.mapping_entries} entries are assumptions`} />
+        <Metric id="rows" label="Items in the mapping files" value={formatNumber(data.totals.mapping_rows)} sub={`${data.totals.mapping_entries} technique entries, ${data.totals.assumption_entries} of them assumptions`} />
         <Metric id="rules" label="Detection rules" value={formatNumber(data.totals.detection_rules)} />
         <Metric id="version" label="ATT&CK version" value={data.source.version} text sub={data.source.name} />
       </MetricGrid>

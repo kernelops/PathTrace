@@ -3395,6 +3395,22 @@ def check_distribution(
     report.check(
         f"{where}: no two labels overlap", chart["texts_overlapping"] == 0, chart["texts_overlapping"]
     )
+    ticks = chart.get("ticks") or []
+    if dots and report.check(f"{where}: the axis has labels", bool(ticks)):
+        last = max(ticks, key=lambda tick: tick["value"])
+        largest = max(d["value"] for d in dots)
+        report.check(
+            f"{where}: the last axis label reaches the largest value",
+            last["value"] >= largest - 1e-9,
+            (last["value"], largest),
+        )
+        rightmost = max((d["box"]["left"] + d["box"]["right"]) / 2 for d in dots)
+        label_centre = (last["box"]["left"] + last["box"]["right"]) / 2
+        report.check(
+            f"{where}: no dot is drawn to the right of the last axis label",
+            rightmost <= label_centre + 1.5,
+            (round(rightmost, 1), round(label_centre, 1)),
+        )
     groups_with_dots = sorted({d["group"] for d in dots})
     fills = {g: {d["fill"] for d in dots if d["group"] == g} for g in groups_with_dots}
     report.check(
@@ -5380,6 +5396,17 @@ async def check_mitre_tabs(
     # Sources
     await open_route(page, base, "/mitre", scan, "&tab=sources", '[data-table="mapping-rows"]')
     src = server.get("/api/mitre/sources")
+    sources_text = await js(page, "document.body.innerText")
+    from_rules = sum(1 for r in src["rows"] if r["table"] == "detections")
+    report.check(
+        "MITRE: Sources says how many lines there are and where they come from",
+        await text_of(page, "[data-field=rows]") == str(len(src["rows"]))
+        and await text_of(page, "[data-field=from-rules]") == str(from_rules)
+        and await text_of(page, "[data-field=from-files]") == str(len(src["rows"]) - from_rules)
+        and "Lines in the table below" in sources_text
+        and "Mapping rows" not in sources_text,
+        (len(src["rows"]), from_rules),
+    )
     report.check(
         "MITRE: Sources shows the dataset version",
         await text_of(page, "[data-field=version]") == api["source"]["version"] == "20.1",
