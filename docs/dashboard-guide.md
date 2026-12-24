@@ -92,7 +92,8 @@ human.
 
 Each alert is one detection rule firing on a CloudTrail event (for example "a security group was opened to the
 world"). The page needs the scan's events file; without it the page says so and why. Alerts sit on a timeline, one
-lane per rule. Each alert is joined to the attack paths it touches, with the path's score before and after.
+lane per ATT&CK tactic, grouped by session (the calls one actor made). Each alert is joined to the attack
+paths it touches, with the path's score before and after.
 
 > "Not every change matters. These do, because each one opens or widens a route to data."
 
