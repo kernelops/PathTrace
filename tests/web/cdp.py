@@ -11,11 +11,15 @@ requests, and every URL the page asked for. Nothing here is specific to PathTrac
         print(await page.eval("document.title"), page.console_errors)
 
 `websockets` is imported inside `Browser.start`, so importing this module never needs it.
+Downloads never reach the person's own folders. A page that offers an export (a CSV, a zip) saves it into
+the browser's throw-away folder, which is deleted with the profile, and Chrome is started with a throw-away
+HOME as well. The checks read an export's text from the page itself, so they never need the saved file.
 """
 
 import asyncio
 import base64
 import json
+import os
 import shutil
 import socket
 import subprocess
@@ -320,6 +324,10 @@ class Browser:
         self.chrome = chrome or find_chrome()
         self.port = free_port()
         self._profile = tempfile.TemporaryDirectory(prefix="pathtrace-chrome-", ignore_cleanup_errors=True)
+        # Chrome's download folder is a setting of the user's account, not of the profile: left alone, every
+        # export click writes into ~/Downloads. So Chrome gets its own HOME, and downloads go inside it.
+        self.home = Path(self._profile.name) / "home"
+        self.downloads = self.home / "Downloads"
         self._process: subprocess.Popen[bytes] | None = None
         self._sockets: list[Any] = []
         self._pages: list[Page] = []
@@ -329,6 +337,15 @@ class Browser:
             raise CdpError("Chrome is not installed (looked for google-chrome and chromium)")
         import websockets  # noqa: F401 - fail early with a clear message when the package is missing
 
+        self.downloads.mkdir(parents=True, exist_ok=True)
+        environment = {
+            **os.environ,
+            "HOME": str(self.home),
+            "XDG_CONFIG_HOME": str(self.home / ".config"),
+            "XDG_CACHE_HOME": str(self.home / ".cache"),
+            "XDG_DATA_HOME": str(self.home / ".local" / "share"),
+            "XDG_DOWNLOAD_DIR": str(self.downloads),
+        }
         self._process = subprocess.Popen(  # noqa: S603 - fixed arguments, our own temp profile
             [
                 self.chrome,
@@ -345,14 +362,37 @@ class Browser:
             ],
             stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,
+            env=environment,
         )
         for _ in range(100):
             try:
-                with urllib.request.urlopen(f"http://127.0.0.1:{self.port}/json/version", timeout=2):  # noqa: S310
-                    return self
+                with urllib.request.urlopen(f"http://127.0.0.1:{self.port}/json/version", timeout=2) as reply:  # noqa: S310
+                    version = json.load(reply)
+                break
             except Exception:  # noqa: BLE001 - Chrome is still starting
                 await asyncio.sleep(0.2)
-        raise CdpError("Chrome did not start")
+        else:
+            raise CdpError("Chrome did not start")
+        await self._send_downloads_to_the_temporary_folder(version["webSocketDebuggerUrl"])
+        return self
+
+    async def _send_downloads_to_the_temporary_folder(self, browser_socket_url: str) -> None:
+        """Tell Chrome where downloads go; if it refuses, stop rather than risk the real folders."""
+        import websockets
+
+        async with websockets.connect(browser_socket_url, max_size=None) as socket_:
+            await socket_.send(
+                json.dumps(
+                    {
+                        "id": 1,
+                        "method": "Browser.setDownloadBehavior",
+                        "params": {"behavior": "allow", "downloadPath": str(self.downloads)},
+                    }
+                )
+            )
+            reply = json.loads(await asyncio.wait_for(socket_.recv(), timeout=10))
+        if "error" in reply:
+            raise CdpError(f"Chrome refused to move its downloads to a temporary folder: {reply['error']}")
 
     async def new_page(self, width: int = 1360, height: int = 900) -> Page:
         import websockets
