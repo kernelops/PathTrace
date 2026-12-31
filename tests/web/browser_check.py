@@ -46,7 +46,6 @@ ROUTES = [
     ("/paths", "Attack paths"),
     ("/provenance", "Provenance"),
     ("/verification", "Verification"),
-    ("/alerts", "Alerts"),
     ("/response", "Response"),
     ("/auto-response", "Auto-response"),
     ("/mitre", "MITRE ATT&CK"),
@@ -58,7 +57,6 @@ BUILT = {
     "/paths",
     "/provenance",
     "/verification",
-    "/alerts",
     "/response",
     "/auto-response",
     "/mitre",
@@ -67,7 +65,6 @@ BUILT = {
 READY = {
     "/": '[data-metric="findings"]',
     "/findings": '[data-table="findings"]',
-    "/alerts": '[data-table="alerts"], [data-empty]',
     "/paths": '[data-graph-id="merged"] .react-flow__node, [data-empty]',
     "/provenance": '[data-table="provenance"], [data-empty]',
     "/verification": '[data-list="checks"], [data-empty]',
@@ -3141,7 +3138,7 @@ async def check_hostile(
             prov_path = found["path_id"]
             break
     report.check("hostile: one path's provenance carries the actor text", prov_path is not None)
-    for route, kinds in {**HOSTILE_EXPECTED, "/alerts": []}.items():
+    for route, kinds in HOSTILE_EXPECTED.items():
         page.clear()
         query = f"&path={quote(prov_path)}" if route == "/provenance" and prov_path else ""
         query = query or HOSTILE_QUERY.get(route, "")
@@ -3172,19 +3169,6 @@ async def check_hostile(
     await show_all_rows(page, "findings")
     csv_text = await blob_text(page, menu_click("findings", "Export", "CSV"))
     report.check("hostile: the CSV holds the text as a cell, not markup to run", HOSTILE in csv_text)
-    # a cell that starts with = must reach the CSV as text, not as a formula
-    await open_route(page, base, "/alerts", scan)
-    await show_all_rows(page, "alerts")
-    alerts_csv = list(csv.reader(io.StringIO(await blob_text(page, menu_click("alerts", "Export", "CSV")))))
-    cells = [cell for line in alerts_csv for cell in line]
-    report.check(
-        "hostile: no CSV cell starts with =", not any(c.startswith("=") for c in cells), len(alerts_csv)
-    )
-    report.check(
-        "hostile: a formula-looking cell is prefixed with a quote in the CSV",
-        any(c.startswith("'=HYPERLINK") for c in cells),
-        [c[:30] for c in cells if "HYPERLINK" in c][:2],
-    )
     await open_route(page, base, "/findings", scan, f"&q={quote('pt-')}")
     facts = await js(page, "window.__pt.pageFacts()")
     report.check(
@@ -5184,7 +5168,6 @@ async def check_technique_drawer(
         ("graph", "graph"),
         ("scan-paths", "scan_paths"),
         ("runs", "runs"),
-        ("alerts", "alerts"),
     ):
         got = await count_of(page, f'{body} [data-section="{section}"] [data-evidence]')
         report.check(
@@ -5467,7 +5450,6 @@ async def check_mitre_chips(report: Report, page: Page, base: str, scan: str) ->
         ("/findings", "", '[data-table="findings"]'),
         ("/response", "", '[data-table="runs"]'),
         ("/auto-response", "&tab=rules", '[data-table="rules"]'),
-        ("/alerts", "", '[data-table="alerts"], [data-empty]'),
     ):
         await open_route(page, base, route, scan, query, sentinel)
         chips = await js(
@@ -5635,7 +5617,6 @@ PageCheck = Callable[[Report, Page, str, str, "Server"], Awaitable[None]]
 PAGE_CHECKS: list[tuple[str, PageCheck]] = [
     ("Overview", check_overview),
     ("Findings", check_findings),
-    ("Alerts", check_alerts),
     ("Attack paths", check_paths),
     ("Provenance", check_provenance),
     ("Verification", check_verification),

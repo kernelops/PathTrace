@@ -1,6 +1,5 @@
 import type { ReactNode } from "react";
 import type { IconName } from "../components/Icon";
-import { Alerts } from "../pages/Alerts";
 import { PathsRoute } from "../pages/AttackPaths";
 import { Findings } from "../pages/Findings";
 import { AutoResponse } from "../pages/AutoResponse";
@@ -20,7 +19,7 @@ export interface RouteSpec {
   extra?: string[];
 }
 
-/** The nine pages, in sidebar order. */
+/** The eight pages, in sidebar order. */
 export const ROUTES: RouteSpec[] = [
   { label: "Overview", path: "/", icon: "overview", element: <Overview /> },
   { label: "Findings", path: "/findings", icon: "findings", element: <Findings /> },
@@ -33,7 +32,6 @@ export const ROUTES: RouteSpec[] = [
   },
   { label: "Provenance", path: "/provenance", icon: "provenance", element: <Provenance /> },
   { label: "Verification", path: "/verification", icon: "verification", element: <Verification /> },
-  { label: "Alerts", path: "/alerts", icon: "alerts", element: <Alerts /> },
   { label: "Response", path: "/response", icon: "response", element: <Response /> },
   { label: "Auto-response", path: "/auto-response", icon: "auto", element: <AutoResponse /> },
   {

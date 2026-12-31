@@ -17,13 +17,13 @@ function dataRows(id: string): HTMLElement[] {
 beforeEach(() => stubApi());
 
 describe("shell", () => {
-  it("lists the nine pages in order and keeps the scan in the links", async () => {
+  it("lists the eight pages in order and keeps the scan in the links", async () => {
     renderApp("/?scan=vuln");
     await screen.findByRole("heading", { name: "Overview" });
     const names = within(screen.getByRole("navigation", { name: "Pages" }))
       .getAllByRole("link")
       .map((link) => link.textContent);
-    expect(names).toEqual(["Overview", "Findings", "Attack paths", "Provenance", "Verification", "Alerts", "Response", "Auto-response", "MITRE ATT&CK"]);
+    expect(names).toEqual(["Overview", "Findings", "Attack paths", "Provenance", "Verification", "Response", "Auto-response", "MITRE ATT&CK"]);
     expect(screen.getByRole("link", { name: "Findings" }).getAttribute("href")).toBe("/findings?scan=vuln");
   });
 
@@ -139,31 +139,3 @@ describe("Findings", () => {
   });
 });
 
-describe("Alerts", () => {
-  it("shows every alert, the sessions and the re-scored paths", async () => {
-    renderApp("/alerts?scan=vuln");
-    await screen.findByRole("heading", { name: "Alerts" });
-    await waitFor(() => expect(dataRows("alerts").length).toBeGreaterThan(0));
-    expect(dataRows("alerts")).toHaveLength(fixtures.alerts.alerts.length);
-    expect(dataRows("rescored")).toHaveLength(fixtures.alerts.paths.length);
-    expect(document.querySelector('[data-chart="swimlane"]')).not.toBeNull();
-    const steps = fixtures.alerts.sessions.reduce((sum, s) => sum + s.steps.length, 0);
-    expect(document.querySelectorAll(".swimlane-step")).toHaveLength(steps);
-  });
-
-  it("says what is missing when there is no events file", async () => {
-    stubApi({
-      "/api/scans/vuln/alerts": {
-        ...fixtures.alerts,
-        available: false,
-        reason: "no events/vuln.json in the workspace",
-        alerts: [],
-        sessions: [],
-        paths: [],
-      },
-    });
-    renderApp("/alerts?scan=vuln");
-    expect(await screen.findByText("No events file for this scan")).toBeInTheDocument();
-    expect(screen.getByText(/no events\/vuln.json in the workspace/)).toBeInTheDocument();
-  });
-});

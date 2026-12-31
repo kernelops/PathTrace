@@ -67,7 +67,6 @@ function evidenceFiles(detail: MitreDetail): string[] {
   }
   for (const rule of detail.rules) files.add(rule.file);
   if (detail.runs.length > 0) files.add("responses.json (the runs listed above)");
-  if (detail.alerts.length > 0 && detail.scan) files.add(`events/${detail.scan}.json (the alerts listed above)`);
   if (detail.scan_paths.length > 0 && detail.scan) files.add(`snapshots/${detail.scan}.json (the attack paths listed above)`);
   return [...files];
 }
@@ -236,20 +235,6 @@ function TechniqueBody({ detail, runRows }: { detail: MitreDetail; runRows: Map<
               </li>
             );
           })}
-        </ul>
-      </Group>
-      <Group title="Alerts" count={detail.alerts.length} id="alerts" empty={detail.scan ? "No alert of this scan carries the technique (or the scan has no events file)." : "No scan is selected."}>
-        <ul className="evidence-list">
-          {detail.alerts.map((item, index) => (
-            <li key={`${item.rule_id}-${item.time}-${index}`} className="evidence-item" data-evidence={`${item.rule_id}-${index}`}>
-              <div className="technique-head">
-                <Link to={link("/alerts")} data-link="alert">
-                  {item.rule_id}
-                </Link>
-                <span>{formatTime(item.time)}</span>
-              </div>
-            </li>
-          ))}
         </ul>
       </Group>
       <section data-section="where">
